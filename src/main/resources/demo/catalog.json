@@ -1,0 +1,37 @@
+{
+  "activationTypeId": "20000000-0000-4000-8000-000000000001",
+  "emailChannel": {
+    "connectorId": "30000000-0000-4000-8000-000000000001",
+    "credentialId": "40000000-0000-4000-8000-000000000001",
+    "type": "BIZ_MAIL",
+    "senderEmail": "tuyensinh@example.org"
+  },
+  "segments": {
+    "cntt_quan_tam": {
+      "id": "50000000-0000-4000-8000-000000000001",
+      "description": "Thí sinh quan tâm ngành Công nghệ thông tin"
+    }
+  },
+  "templates": {
+    "gioi_thieu_cntt": {
+      "id": "60000000-0000-4000-8000-000000000001",
+      "description": "Email giới thiệu ngành CNTT, có nút Đăng ký"
+    },
+    "hoan_tat_ho_so": {
+      "id": "60000000-0000-4000-8000-000000000002",
+      "description": "Email hướng dẫn hoàn tất hồ sơ đăng ký"
+    },
+    "nhac_dang_ky": {
+      "id": "60000000-0000-4000-8000-000000000003",
+      "description": "Email nhắc đăng ký"
+    },
+    "moi_tu_van": {
+      "id": "60000000-0000-4000-8000-000000000004",
+      "description": "Email mời tham gia buổi tư vấn"
+    },
+    "nhac_doc_email": {
+      "id": "60000000-0000-4000-8000-000000000005",
+      "description": "Email nhắc đọc thông tin tuyển sinh"
+    }
+  }
+}

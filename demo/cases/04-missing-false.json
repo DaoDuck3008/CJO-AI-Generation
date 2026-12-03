@@ -1,0 +1,11 @@
+{
+  "caseId": "04-missing-false",
+  "input": {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 24 giờ, kiểm tra đã bấm liên kết chưa. Nếu đã bấm thì gửi mẫu hướng dẫn hoàn tất hồ sơ (hoan_tat_ho_so)."
+  },
+  "expected": {
+    "modelStatus": "NEEDS_INPUT",
+    "issue": "Cần biết hành động cho nhánh chưa có CLICK.",
+    "nodeRequests": []
+  }
+}
