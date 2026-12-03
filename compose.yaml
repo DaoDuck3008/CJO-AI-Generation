@@ -1,6 +1,6 @@
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.13
     environment:
       MYSQL_DATABASE: cjo_ai_poc
       MYSQL_USER: cjo_poc
@@ -9,7 +9,11 @@ services:
     ports:
       - "127.0.0.1:${CJO_DB_PORT:-33306}:3306"
     healthcheck:
-      test: ["CMD-SHELL", "mysql --protocol=tcp -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null 2>&1"]
+      test:
+        [
+          "CMD-SHELL",
+          'mysql --protocol=tcp -h 127.0.0.1 -u"$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" -e ''SELECT 1'' >/dev/null 2>&1',
+        ]
       interval: 3s
       timeout: 4s
       retries: 25
