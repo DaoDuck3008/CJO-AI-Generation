@@ -1,0 +1,206 @@
+[
+  {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 24 giờ, kiểm tra người nhận đã bấm liên kết Đăng ký trong email giới thiệu chưa. Có thì gửi mẫu hướng dẫn hoàn tất hồ sơ (hoan_tat_ho_so), không thì gửi mẫu nhắc đăng ký (nhac_dang_ky).",
+    "result": {
+      "status": "GENERATED",
+      "name": "Tuyển sinh CNTT theo lượt bấm",
+      "segmentKey": "cntt_quan_tam",
+      "nodes": [
+        {
+          "key": "start",
+          "type": "SCHEDULED",
+          "name": "Bắt đầu",
+          "configuration": {
+            "scheduled": {
+              "startAt": "2027-01-15T08:00:00+07:00"
+            }
+          }
+        },
+        {
+          "key": "intro",
+          "previousKey": "start",
+          "previousCheck": null,
+          "type": "EMAIL",
+          "name": "Gửi email giới thiệu CNTT",
+          "templateKey": "gioi_thieu_cntt"
+        },
+        {
+          "key": "wait",
+          "previousKey": "intro",
+          "type": "WAIT_DURATION",
+          "name": "Chờ",
+          "configuration": {
+            "waitDuration": {
+              "amount": 24,
+              "unit": "HOURS"
+            }
+          }
+        },
+        {
+          "key": "check",
+          "previousKey": "wait",
+          "type": "CHECK_INTERACTION",
+          "name": "Kiểm tra CLICK",
+          "configuration": {
+            "checkInteraction": {
+              "action": "CLICK"
+            }
+          }
+        },
+        {
+          "key": "yes",
+          "previousKey": "check",
+          "previousCheck": true,
+          "type": "EMAIL",
+          "name": "Email hướng dẫn hoàn tất hồ sơ đăng ký",
+          "templateKey": "hoan_tat_ho_so"
+        },
+        {
+          "key": "no",
+          "previousKey": "check",
+          "previousCheck": false,
+          "type": "EMAIL",
+          "name": "Email nhắc đăng ký",
+          "templateKey": "nhac_dang_ky"
+        }
+      ]
+    }
+  },
+  {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 2 ngày, kiểm tra lượt mở email giới thiệu. Có thì gửi mẫu mời tư vấn (moi_tu_van), không thì gửi mẫu nhắc đọc email (nhac_doc_email).",
+    "result": {
+      "status": "GENERATED",
+      "name": "Tuyển sinh CNTT theo lượt mở",
+      "segmentKey": "cntt_quan_tam",
+      "nodes": [
+        {
+          "key": "start",
+          "type": "SCHEDULED",
+          "name": "Bắt đầu",
+          "configuration": {
+            "scheduled": {
+              "startAt": "2027-01-15T08:00:00+07:00"
+            }
+          }
+        },
+        {
+          "key": "intro",
+          "previousKey": "start",
+          "previousCheck": null,
+          "type": "EMAIL",
+          "name": "Gửi email giới thiệu CNTT",
+          "templateKey": "gioi_thieu_cntt"
+        },
+        {
+          "key": "wait",
+          "previousKey": "intro",
+          "type": "WAIT_DURATION",
+          "name": "Chờ",
+          "configuration": {
+            "waitDuration": {
+              "amount": 2,
+              "unit": "DAYS"
+            }
+          }
+        },
+        {
+          "key": "check",
+          "previousKey": "wait",
+          "type": "CHECK_INTERACTION",
+          "name": "Kiểm tra VIEW",
+          "configuration": {
+            "checkInteraction": {
+              "action": "VIEW"
+            }
+          }
+        },
+        {
+          "key": "yes",
+          "previousKey": "check",
+          "previousCheck": true,
+          "type": "EMAIL",
+          "name": "Email mời tham gia buổi tư vấn",
+          "templateKey": "moi_tu_van"
+        },
+        {
+          "key": "no",
+          "previousKey": "check",
+          "previousCheck": false,
+          "type": "EMAIL",
+          "name": "Email nhắc đọc thông tin tuyển sinh",
+          "templateKey": "nhac_doc_email"
+        }
+      ]
+    }
+  },
+  {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Ngay sau đó kiểm tra email giới thiệu đã gửi thành công chưa. Thành công thì gửi mẫu mời tư vấn (moi_tu_van), nếu không có log gửi thành công thì gửi mẫu nhắc đăng ký (nhac_dang_ky).",
+    "result": {
+      "status": "GENERATED",
+      "name": "Tuyển sinh CNTT theo kết quả gửi",
+      "segmentKey": "cntt_quan_tam",
+      "nodes": [
+        {
+          "key": "start",
+          "type": "SCHEDULED",
+          "name": "Bắt đầu",
+          "configuration": {
+            "scheduled": {
+              "startAt": "2027-01-15T08:00:00+07:00"
+            }
+          }
+        },
+        {
+          "key": "intro",
+          "previousKey": "start",
+          "previousCheck": null,
+          "type": "EMAIL",
+          "name": "Gửi email giới thiệu CNTT",
+          "templateKey": "gioi_thieu_cntt"
+        },
+        {
+          "key": "check",
+          "previousKey": "intro",
+          "type": "CHECK_INTERACTION",
+          "name": "Kiểm tra SENT",
+          "configuration": {
+            "checkInteraction": {
+              "action": "SENT",
+              "status": "SUCCESS"
+            }
+          }
+        },
+        {
+          "key": "yes",
+          "previousKey": "check",
+          "previousCheck": true,
+          "type": "EMAIL",
+          "name": "Email mời tham gia buổi tư vấn",
+          "templateKey": "moi_tu_van"
+        },
+        {
+          "key": "no",
+          "previousKey": "check",
+          "previousCheck": false,
+          "type": "EMAIL",
+          "name": "Email nhắc đăng ký",
+          "templateKey": "nhac_dang_ky"
+        }
+      ]
+    }
+  },
+  {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 24 giờ, kiểm tra đã bấm liên kết chưa. Nếu đã bấm thì gửi mẫu hướng dẫn hoàn tất hồ sơ (hoan_tat_ho_so).",
+    "result": {
+      "status": "NEEDS_INPUT",
+      "issues": ["Cần biết hành động cho nhánh chưa có CLICK."]
+    }
+  },
+  {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 24 giờ, kiểm tra đã mở email chưa. Ai đã mở thì gửi mẫu mời tư vấn (moi_tu_van), ai chưa mở thì gửi tin nhắn ZNS nhắc đăng ký.",
+    "result": {
+      "status": "UNSUPPORTED",
+      "issues": ["ZNS nằm ngoài danh mục kênh demo."]
+    }
+  }
+]
