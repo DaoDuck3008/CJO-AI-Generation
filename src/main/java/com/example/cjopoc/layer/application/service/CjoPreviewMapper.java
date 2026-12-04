@@ -38,7 +38,7 @@ public class CjoPreviewMapper {
                     : result.issues().stream()
                             .filter(Objects::nonNull).map(String::strip).filter(issue -> !issue.isEmpty()).toList();
             require(!issues.isEmpty(), "Kết quả sinh thiếu lý do.");
-            return new Preview(result.status(), null, null, List.of(), String.join(" ", issues));
+            return new Preview(result.status(), null, null, List.of(), String.join(" ", issues), result.usage());
         }
 
         require(validName(result.name()), "Tên activation chưa hợp lệ.");
@@ -63,7 +63,7 @@ public class CjoPreviewMapper {
         }
 
         var activation = new ActivationRequest(draft.campaignId(), result.name(), resources.activationTypeId(), false);
-        return new Preview(Outcome.GENERATED, result.segmentKey(), activation, List.copyOf(requests), null);
+        return new Preview(Outcome.GENERATED, result.segmentKey(), activation, List.copyOf(requests), null, result.usage());
     }
 
     private List<Node> orderedNodes(List<Node> nodes) {

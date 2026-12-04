@@ -1,0 +1,127 @@
+package com.example.cjopoc.layer.infrastructure.adapter.outbound.deepseek;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import com.example.cjopoc.layer.application.port.outbound.CjoGenerationPort;
+import com.example.cjopoc.layer.domain.model.CjoDraft.GenerationUsage;
+import com.example.cjopoc.layer.domain.model.DemoResources;
+import com.example.cjopoc.layer.domain.model.PromptVersion;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+public class DeepSeekCjoGenerator implements CjoGenerationPort {
+    private final RestClient client;
+    private final ObjectMapper json;
+    private final String model;
+    private final int maxTokens;
+
+    public DeepSeekCjoGenerator(RestClient client, ObjectMapper json, String model, int maxTokens) {
+        this.client = client;
+        this.json = json;
+        this.model = model;
+        this.maxTokens = maxTokens;
+    }
+
+    @Override
+    public Result generate(String description, PromptVersion prompt, DemoResources resources) {
+        var payload = Map.of(
+                "model", model,
+                "messages", List.of(
+                        Map.of("role", "system", "content", buildSystemPrompt(prompt, resources)),
+                        Map.of("role", "user", "content", description)),
+                "thinking", Map.of("type", "disabled"),
+                "response_format", Map.of("type", "json_object"),
+                "max_tokens", maxTokens,
+                "stream", false);
+
+        ChatResponse response;
+        try {
+            response = client.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
+                    .body(payload).retrieve().body(ChatResponse.class);
+        } catch (RestClientResponseException ex) {
+            throw new IllegalArgumentException("DeepSeek trả HTTP " + ex.getStatusCode().value() + ".");
+        } catch (ResourceAccessException ex) {
+            throw new IllegalArgumentException("Không kết nối được DeepSeek hoặc đã hết thời gian chờ.");
+        } catch (RestClientException ex) {
+            throw new IllegalArgumentException("Không đọc được phản hồi HTTP của DeepSeek.");
+        }
+        return readResult(response);
+    }
+
+    private String buildSystemPrompt(PromptVersion prompt, DemoResources resources) {
+        var allowed = Map.of("channel", "EMAIL", "segments", descriptions(resources.segments()),
+                "emailTemplates", descriptions(resources.templates()));
+        try {
+            return prompt.content() + "\n\nDanh mục tài nguyên được phép dùng (JSON):\n"
+                    + json.writeValueAsString(allowed);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalArgumentException("Không đọc được danh mục tài nguyên.");
+        }
+    }
+
+    private Map<String, String> descriptions(Map<String, DemoResources.Resource> resources) {
+        return resources.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().description()));
+    }
+
+    private Result readResult(ChatResponse response) {
+        var usage = response == null ? null : readUsage(response);
+        if (response == null || response.choices() == null || response.choices().isEmpty()
+                || response.choices().getFirst() == null) {
+            throw new GenerationException("DeepSeek không trả kết quả.", usage);
+        }
+
+        var choice = response.choices().getFirst();
+        if (!"stop".equals(choice.finishReason())) {
+            throw new GenerationException("DeepSeek dừng trước khi hoàn tất JSON.", usage);
+        }
+        if (choice.message() == null || choice.message().content() == null || choice.message().content().isBlank()) {
+            throw new GenerationException("DeepSeek trả JSON rỗng.", usage);
+        }
+
+        try {
+            Result result = json.readerFor(Result.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readValue(choice.message().content());
+            if (result == null || result.status() == null) {
+                throw new GenerationException("JSON từ DeepSeek thiếu trạng thái sinh CJO.", usage);
+            }
+            return new Result(result.status(), result.name(), result.segmentKey(), result.nodes(), result.issues(), usage);
+        } catch (JsonProcessingException ex) {
+            throw new GenerationException("JSON từ DeepSeek sai định dạng CJO.", usage);
+        }
+    }
+
+    private GenerationUsage readUsage(ChatResponse response) {
+        String usedModel = response.model() == null || response.model().isBlank() ? model : response.model();
+        var details = response.usage();
+        if (details == null || !details.isObject()) {
+            return new GenerationUsage(usedModel, null, null, null, null);
+        }
+        return new GenerationUsage(usedModel, tokenCount(details.path("prompt_tokens")),
+                tokenCount(details.path("completion_tokens")), tokenCount(details.path("total_tokens")), details);
+    }
+
+    private Integer tokenCount(JsonNode count) {
+        return count.isIntegralNumber() && count.canConvertToInt() && count.intValue() >= 0 ? count.intValue() : null;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record ChatResponse(String model, List<Choice> choices, JsonNode usage) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Choice(AssistantMessage message, @JsonProperty("finish_reason") String finishReason) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record AssistantMessage(String content) {}
+
+}

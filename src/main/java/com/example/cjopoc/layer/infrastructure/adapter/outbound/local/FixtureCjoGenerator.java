@@ -10,10 +10,12 @@ import com.example.cjopoc.layer.domain.model.DemoResources;
 import com.example.cjopoc.layer.domain.model.PromptVersion;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(prefix = "cjo.generation", name = "provider", havingValue = "fixture", matchIfMissing = true)
 public class FixtureCjoGenerator implements CjoGenerationPort {
     private final Map<String, Result> results;
 

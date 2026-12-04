@@ -17,3 +17,11 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+
+cjo:
+  generation:
+    provider: ${CJO_GENERATION_PROVIDER:fixture}
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY:sk-b36f784c9cb44b3bb8a7fdf3ff91451b}
+      model: ${DEEPSEEK_MODEL:deepseek-v4-pro}
+      max-tokens: ${DEEPSEEK_MAX_TOKENS:2000}

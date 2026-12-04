@@ -21,7 +21,16 @@ public record CjoDraft(
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public record Preview(
                         Outcome modelStatus, String segmentKey, ActivationRequest activationRequest,
-                        List<NodeRequest> nodeRequests, String issue) {
+                        List<NodeRequest> nodeRequests, String issue, GenerationUsage usage) {
+                public Preview withUsage(GenerationUsage updatedUsage) {
+                        return new Preview(modelStatus, segmentKey, activationRequest, nodeRequests, issue, updatedUsage);
+                }
+        }
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public record GenerationUsage(
+                        String model, Integer promptTokens, Integer completionTokens,
+                        Integer totalTokens, JsonNode details) {
         }
 
         public record ActivationRequest(UUID campaignId, String name, UUID activationTypeId, boolean hasDataSource) {

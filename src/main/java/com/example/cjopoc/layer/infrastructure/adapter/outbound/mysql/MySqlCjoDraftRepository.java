@@ -6,11 +6,13 @@ import java.util.Optional;
 import java.util.UUID;
 import com.example.cjopoc.layer.application.port.outbound.CjoDraftRepositoryPort;
 import com.example.cjopoc.layer.domain.model.CjoDraft;
+import com.example.cjopoc.layer.domain.model.CjoDraft.GenerationUsage;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Preview;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Status;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -18,10 +20,12 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
+@DependsOn("cjoDraftUsageMigration")
 @RequiredArgsConstructor
 public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
     private static final String SELECT_DRAFT = """
-            SELECT id, campaign_id, prompt_version_id, user_request, status, generated_payload, generation_error
+            SELECT id, campaign_id, prompt_version_id, user_request, status, generated_payload, generation_error,
+                generation_model, prompt_tokens, completion_tokens, total_tokens, generation_usage
             FROM activations WHERE id = :id
             """;
 
@@ -52,12 +56,25 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
     @Override
     public boolean transition(UUID id, Status expected, Status next, Preview preview, String error) {
         var name = preview == null || preview.activationRequest() == null ? null : preview.activationRequest().name();
+        var usage = preview == null ? null : preview.usage();
         return jdbc.update("""
                 UPDATE activations SET status = :next, generated_payload = :payload,
-                    generation_error = :error, name = COALESCE(:name, name), updated_at = CURRENT_TIMESTAMP
+                    generation_error = :error, name = COALESCE(:name, name),
+                    generation_model = COALESCE(:model, generation_model),
+                    prompt_tokens = COALESCE(:promptTokens, prompt_tokens),
+                    completion_tokens = COALESCE(:completionTokens, completion_tokens),
+                    total_tokens = COALESCE(:totalTokens, total_tokens),
+                    generation_usage = COALESCE(:usageDetails, generation_usage),
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE id = :id AND status = :expected
                 """, idParameter(id).addValue("next", next.name()).addValue("expected", expected.name())
-                .addValue("payload", writeJson(preview)).addValue("error", error).addValue("name", name)) == 1;
+                .addValue("payload", writeJson(preview == null ? null : preview.withUsage(null)))
+                .addValue("error", error).addValue("name", name)
+                .addValue("model", usage == null ? null : usage.model())
+                .addValue("promptTokens", usage == null ? null : usage.promptTokens())
+                .addValue("completionTokens", usage == null ? null : usage.completionTokens())
+                .addValue("totalTokens", usage == null ? null : usage.totalTokens())
+                .addValue("usageDetails", usage == null ? null : writeJson(usage.details()))) == 1;
     }
 
     @Override
@@ -82,10 +99,20 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
     private CjoDraft readDraft(ResultSet row, int index) throws SQLException {
         String payload = row.getString("generated_payload");
         try {
+            var preview = payload == null ? null : json.readValue(payload, Preview.class);
+            var model = row.getString("generation_model");
+            var promptTokens = row.getObject("prompt_tokens", Integer.class);
+            var completionTokens = row.getObject("completion_tokens", Integer.class);
+            var totalTokens = row.getObject("total_tokens", Integer.class);
+            var details = row.getString("generation_usage");
+            if (preview != null && (model != null || promptTokens != null || completionTokens != null
+                    || totalTokens != null || details != null)) {
+                preview = preview.withUsage(new GenerationUsage(model, promptTokens, completionTokens, totalTokens,
+                        details == null ? null : json.readTree(details)));
+            }
             return new CjoDraft(UUID.fromString(row.getString("id")), UUID.fromString(row.getString("campaign_id")),
                     row.getLong("prompt_version_id"), row.getString("user_request"),
-                    Status.valueOf(row.getString("status")),
-                    payload == null ? null : json.readValue(payload, Preview.class), row.getString("generation_error"));
+                    Status.valueOf(row.getString("status")), preview, row.getString("generation_error"));
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Could not read the stored CJO preview", ex);
         }

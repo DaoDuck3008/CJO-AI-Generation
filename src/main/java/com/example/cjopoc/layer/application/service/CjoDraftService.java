@@ -1,16 +1,20 @@
 package com.example.cjopoc.layer.application.service;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import com.example.cjopoc.layer.application.port.inbound.CjoDraftUseCase;
 import com.example.cjopoc.layer.application.port.outbound.CjoDraftRepositoryPort;
 import com.example.cjopoc.layer.application.port.outbound.CjoGenerationPort;
+import com.example.cjopoc.layer.application.port.outbound.CjoGenerationPort.GenerationException;
+import com.example.cjopoc.layer.application.port.outbound.CjoGenerationPort.Result;
 import com.example.cjopoc.layer.application.port.outbound.DemoResourcesPort;
 import com.example.cjopoc.layer.application.port.outbound.DemoSeedRepositoryPort;
 import com.example.cjopoc.layer.domain.model.CjoDraft;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Outcome;
+import com.example.cjopoc.layer.domain.model.CjoDraft.Preview;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Status;
 import com.example.cjopoc.layer.domain.model.PromptVersion;
 import lombok.RequiredArgsConstructor;
@@ -58,9 +62,11 @@ public class CjoDraftService implements CjoDraftUseCase {
         if (!drafts.transition(id, Status.PENDING, Status.RUNNING, null, null)) {
             return;
         }
+        Result result = null;
         try {
             var catalog = resources.read();
-            var preview = mapper.map(draft, generator.generate(draft.description(), prompt, catalog), catalog);
+            result = generator.generate(draft.description(), prompt, catalog);
+            var preview = mapper.map(draft, result, catalog);
             var status = switch (preview.modelStatus()) {
                 case GENERATED -> Status.READY_FOR_REVIEW;
                 case NEEDS_INPUT -> Status.NEEDS_INPUT;
@@ -68,7 +74,12 @@ public class CjoDraftService implements CjoDraftUseCase {
             };
             drafts.transition(id, Status.RUNNING, status, preview, null);
         } catch (IllegalArgumentException ex) {
-            drafts.transition(id, Status.RUNNING, Status.FAILED, null, ex.getMessage());
+            var usage = ex instanceof GenerationException generationError
+                    ? generationError.usage()
+                    : result == null ? null : result.usage();
+            var rejected = usage == null ? null
+                    : new Preview(result == null ? null : result.status(), null, null, List.of(), ex.getMessage(), usage);
+            drafts.transition(id, Status.RUNNING, Status.FAILED, rejected, ex.getMessage());
         } catch (RuntimeException ex) {
             log.error("CJO generation failed for {}", id, ex);
             drafts.transition(id, Status.RUNNING, Status.FAILED, null, "Worker không thể hoàn thành yêu cầu.");
