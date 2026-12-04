@@ -10,6 +10,14 @@
     "cntt_quan_tam": {
       "id": "50000000-0000-4000-8000-000000000001",
       "description": "Thí sinh quan tâm ngành Công nghệ thông tin"
+    },
+    "khach_hang_than_thiet": {
+      "id": "50000000-0000-4000-8000-000000000011",
+      "description": "Khách hàng tham gia chương trình thành viên thân thiết"
+    },
+    "khach_da_dat_lich_bao_duong": {
+      "id": "50000000-0000-4000-8000-000000000012",
+      "description": "Khách hàng đã đặt lịch bảo dưỡng xe"
     }
   },
   "templates": {
@@ -32,6 +40,18 @@
     "nhac_doc_email": {
       "id": "60000000-0000-4000-8000-000000000005",
       "description": "Email nhắc đọc thông tin tuyển sinh"
+    },
+    "gioi_thieu_uu_dai_thanh_vien": {
+      "id": "60000000-0000-4000-8000-000000000011",
+      "description": "Email giới thiệu ưu đãi dành cho thành viên thân thiết"
+    },
+    "huong_dan_doi_uu_dai": {
+      "id": "60000000-0000-4000-8000-000000000012",
+      "description": "Email hướng dẫn thành viên nhận ưu đãi"
+    },
+    "nhac_xem_uu_dai": {
+      "id": "60000000-0000-4000-8000-000000000013",
+      "description": "Email nhắc thành viên mở lại thư giới thiệu ưu đãi"
     }
   },
   "znsChannel": {
@@ -44,16 +64,28 @@
       "id": "zns-demo-101",
       "description": "Mẫu xác nhận lịch tư vấn tuyển sinh",
       "requiredParameters": ["ho_ten", "lich_tu_van"]
+    },
+    "zns_xac_nhan_bao_duong": {
+      "id": "zns-demo-102",
+      "description": "Mẫu ZNS xác nhận lịch bảo dưỡng xe",
+      "requiredParameters": [
+        "ho_ten",
+        "lich_bao_duong"
+      ]
     }
   },
   "cdpFields": {
     "ho_ten": {
       "id": "70000000-0000-4000-8000-000000000011",
-      "description": "Họ và tên thí sinh"
+      "description": "Họ và tên người nhận"
     },
     "lich_tu_van": {
       "id": "70000000-0000-4000-8000-000000000012",
       "description": "Thời gian tư vấn đã hẹn"
+    },
+    "lich_bao_duong": {
+      "id": "70000000-0000-4000-8000-000000000013",
+      "description": "Thời gian bảo dưỡng xe đã đặt"
     }
   }
 }

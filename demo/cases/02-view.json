@@ -1,15 +1,16 @@
 {
   "caseId": "02-view",
   "input": {
-    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 2 ngày, kiểm tra lượt mở email giới thiệu. Có thì gửi mẫu mời tư vấn (moi_tu_van), không thì gửi mẫu nhắc đọc email (nhac_doc_email).",
-    "segmentIds": ["50000000-0000-4000-8000-000000000001"]
+    "campaignId": "10000000-0000-4000-8000-000000000002",
+    "description": "Dùng segment khách hàng thân thiết (khach_hang_than_thiet). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi email giới thiệu ưu đãi thành viên (gioi_thieu_uu_dai_thanh_vien). Chờ 2 ngày, kiểm tra khách hàng đã mở email chưa. Nếu đã mở thì gửi email hướng dẫn đổi ưu đãi (huong_dan_doi_uu_dai), nếu chưa mở thì gửi email nhắc xem ưu đãi (nhac_xem_uu_dai).",
+    "segmentIds": ["50000000-0000-4000-8000-000000000011"]
   },
   "expected": {
     "modelStatus": "GENERATED",
-    "segmentKey": "cntt_quan_tam",
+    "segmentKey": "khach_hang_than_thiet",
     "activationRequest": {
-      "campaignId": "10000000-0000-4000-8000-000000000001",
-      "name": "Tuyển sinh CNTT theo lượt mở",
+      "campaignId": "10000000-0000-4000-8000-000000000002",
+      "name": "Ưu đãi thành viên theo lượt mở",
       "activationTypeId": "20000000-0000-4000-8000-000000000001",
       "hasDataSource": false
     },
@@ -37,14 +38,14 @@
         "referenceId": "80000000-0000-4000-8000-000000000002",
         "body": {
           "activationId": "70000000-0000-4000-8000-000000000001",
-          "name": "Gửi email giới thiệu CNTT",
+          "name": "Gửi email giới thiệu ưu đãi",
           "category": "CHANNEL",
           "type": "EMAIL",
           "previousId": "80000000-0000-4000-8000-000000000001",
           "previousCheck": null,
           "connectorId": "30000000-0000-4000-8000-000000000001",
           "credentialId": "40000000-0000-4000-8000-000000000001",
-          "emailTemplateId": "60000000-0000-4000-8000-000000000001",
+          "emailTemplateId": "60000000-0000-4000-8000-000000000011",
           "hasDataSource": false,
           "configuration": {
             "email": {
@@ -95,14 +96,14 @@
         "referenceId": "80000000-0000-4000-8000-000000000005",
         "body": {
           "activationId": "70000000-0000-4000-8000-000000000001",
-          "name": "Email mời tham gia buổi tư vấn",
+          "name": "Email hướng dẫn đổi ưu đãi",
           "category": "CHANNEL",
           "type": "EMAIL",
           "previousId": "80000000-0000-4000-8000-000000000004",
           "previousCheck": true,
           "connectorId": "30000000-0000-4000-8000-000000000001",
           "credentialId": "40000000-0000-4000-8000-000000000001",
-          "emailTemplateId": "60000000-0000-4000-8000-000000000004",
+          "emailTemplateId": "60000000-0000-4000-8000-000000000012",
           "hasDataSource": false,
           "configuration": {
             "email": {
@@ -116,14 +117,14 @@
         "referenceId": "80000000-0000-4000-8000-000000000006",
         "body": {
           "activationId": "70000000-0000-4000-8000-000000000001",
-          "name": "Email nhắc đọc thông tin tuyển sinh",
+          "name": "Email nhắc xem ưu đãi",
           "category": "CHANNEL",
           "type": "EMAIL",
           "previousId": "80000000-0000-4000-8000-000000000004",
           "previousCheck": false,
           "connectorId": "30000000-0000-4000-8000-000000000001",
           "credentialId": "40000000-0000-4000-8000-000000000001",
-          "emailTemplateId": "60000000-0000-4000-8000-000000000005",
+          "emailTemplateId": "60000000-0000-4000-8000-000000000013",
           "hasDataSource": false,
           "configuration": {
             "email": {

@@ -67,11 +67,11 @@
     }
   },
   {
-    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 2 ngày, kiểm tra lượt mở email giới thiệu. Có thì gửi mẫu mời tư vấn (moi_tu_van), không thì gửi mẫu nhắc đọc email (nhac_doc_email).",
+    "description": "Dùng segment khách hàng thân thiết (khach_hang_than_thiet). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi email giới thiệu ưu đãi thành viên (gioi_thieu_uu_dai_thanh_vien). Chờ 2 ngày, kiểm tra khách hàng đã mở email chưa. Nếu đã mở thì gửi email hướng dẫn đổi ưu đãi (huong_dan_doi_uu_dai), nếu chưa mở thì gửi email nhắc xem ưu đãi (nhac_xem_uu_dai).",
     "result": {
       "status": "GENERATED",
-      "name": "Tuyển sinh CNTT theo lượt mở",
-      "segmentKey": "cntt_quan_tam",
+      "name": "Ưu đãi thành viên theo lượt mở",
+      "segmentKey": "khach_hang_than_thiet",
       "nodes": [
         {
           "key": "start",
@@ -88,8 +88,8 @@
           "previousKey": "start",
           "previousCheck": null,
           "type": "EMAIL",
-          "name": "Gửi email giới thiệu CNTT",
-          "templateKey": "gioi_thieu_cntt"
+          "name": "Gửi email giới thiệu ưu đãi",
+          "templateKey": "gioi_thieu_uu_dai_thanh_vien"
         },
         {
           "key": "wait",
@@ -119,16 +119,16 @@
           "previousKey": "check",
           "previousCheck": true,
           "type": "EMAIL",
-          "name": "Email mời tham gia buổi tư vấn",
-          "templateKey": "moi_tu_van"
+          "name": "Email hướng dẫn đổi ưu đãi",
+          "templateKey": "huong_dan_doi_uu_dai"
         },
         {
           "key": "no",
           "previousKey": "check",
           "previousCheck": false,
           "type": "EMAIL",
-          "name": "Email nhắc đọc thông tin tuyển sinh",
-          "templateKey": "nhac_doc_email"
+          "name": "Email nhắc xem ưu đãi",
+          "templateKey": "nhac_xem_uu_dai"
         }
       ]
     }
@@ -204,11 +204,11 @@
     }
   },
   {
-    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận tư vấn (zns_xac_nhan_tu_van) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_tu_van từ field lich_tu_van.",
+    "description": "Dùng segment khách đã đặt lịch bảo dưỡng (khach_da_dat_lich_bao_duong). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận lịch bảo dưỡng (zns_xac_nhan_bao_duong) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_bao_duong từ field lich_bao_duong.",
     "result": {
       "status": "GENERATED",
-      "name": "Xác nhận tư vấn qua ZNS",
-      "segmentKey": "cntt_quan_tam",
+      "name": "Xác nhận lịch bảo dưỡng qua ZNS",
+      "segmentKey": "khach_da_dat_lich_bao_duong",
       "nodes": [
         {
           "key": "start",
@@ -224,8 +224,8 @@
           "key": "zns",
           "previousKey": "start",
           "type": "ZNS",
-          "name": "Xác nhận tư vấn qua ZNS",
-          "templateKey": "zns_xac_nhan_tu_van",
+          "name": "Xác nhận lịch bảo dưỡng qua ZNS",
+          "templateKey": "zns_xac_nhan_bao_duong",
           "configuration": {
             "zns": {
               "fieldMappings": [
@@ -234,8 +234,8 @@
                   "fieldKey": "ho_ten"
                 },
                 {
-                  "outputField": "lich_tu_van",
-                  "fieldKey": "lich_tu_van"
+                  "outputField": "lich_bao_duong",
+                  "fieldKey": "lich_bao_duong"
                 }
               ]
             }
@@ -259,6 +259,24 @@
       "status": "UNSUPPORTED",
       "issues": [
         "Mẫu email ngoai_danh_muc nằm ngoài danh mục."
+      ]
+    }
+  },
+  {
+    "description": "Cho segment khách hàng thân thiết (khach_hang_than_thiet), gửi email giới thiệu ưu đãi thành viên (gioi_thieu_uu_dai_thanh_vien).",
+    "result": {
+      "status": "NEEDS_INPUT",
+      "issues": [
+        "Cần bổ sung ngày, giờ bắt đầu hành trình và múi giờ."
+      ]
+    }
+  },
+  {
+    "description": "Dùng segment khách đã đặt lịch bảo dưỡng (khach_da_dat_lich_bao_duong). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi tin nhắn SMS xác nhận lịch bảo dưỡng tới số điện thoại, bắt buộc dùng kênh SMS.",
+    "result": {
+      "status": "UNSUPPORTED",
+      "issues": [
+        "Kênh SMS chưa được hỗ trợ trong danh mục hiện tại."
       ]
     }
   }

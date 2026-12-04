@@ -1,0 +1,13 @@
+{
+  "caseId": "09-missing-start",
+  "input": {
+    "campaignId": "10000000-0000-4000-8000-000000000002",
+    "description": "Cho segment khách hàng thân thiết (khach_hang_than_thiet), gửi email giới thiệu ưu đãi thành viên (gioi_thieu_uu_dai_thanh_vien).",
+    "segmentIds": ["50000000-0000-4000-8000-000000000011"]
+  },
+  "expected": {
+    "modelStatus": "NEEDS_INPUT",
+    "issue": "Cần bổ sung ngày, giờ bắt đầu hành trình và múi giờ.",
+    "nodeRequests": []
+  }
+}

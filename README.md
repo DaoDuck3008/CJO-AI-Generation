@@ -8,8 +8,11 @@ Cần JDK 21, Maven và Docker Desktop. Chạy trong thư mục repo.
 
 ```powershell
 docker compose up -d --wait mysql
-mvn spring-boot:run
+$env:DEEPSEEK_API_KEY = Read-Host 'DeepSeek API key' -MaskInput
+mvn clean spring-boot:run
 ```
+
+Nhập key trong cùng terminal PowerShell 7 chạy Spring. Khi nâng cấp từ bản giả lập, dừng tiến trình Spring cũ và chạy lại lệnh để nạp cấu hình mới.
 
 Mở PowerShell khác để kiểm tra seed qua ứng dụng.
 
@@ -21,7 +24,7 @@ API trả campaign và metadata của prompt version đọc từ MySQL, cùng da
 
 ## Thử luồng bản nháp
 
-Phase 2 dùng adapter giả lập từ `src/main/resources/demo/mock-generation.json`. Mỗi mô tả mẫu trả một kết quả theo cấu trúc nội bộ của AI. Backend dùng danh mục tài nguyên để dựng `preview.activationRequest` và `preview.nodeRequests` theo hợp đồng CDP. Chế độ giả lập so khớp toàn bộ nội dung `input.description` trong bộ ca kiểm thử.
+Backend gửi mô tả hành trình và danh mục tài nguyên tương ứng cho DeepSeek. Có thể nhập mô tả mới trong Postman hoặc dùng các JSON trong `demo/cases` làm đầu vào mẫu. Backend dùng kết quả đã kiểm tra để dựng `preview.activationRequest` và `preview.nodeRequests` theo hợp đồng CDP.
 
 | API | Kết quả |
 | --- | --- |
@@ -56,17 +59,9 @@ Worker chạy trong tiến trình Spring với một luồng và hàng đợi t�
 
 Chạy `mvn test` để kiểm tra luồng HTTP, mapper và rollback trên H2. Thử nghiệm local với Docker Compose dùng MySQL như cấu hình ở trên.
 
-## Chạy DeepSeek thật
+## Cấu hình DeepSeek
 
-Trong terminal chạy Spring, chọn chế độ DeepSeek và nhập key bằng PowerShell 7. Khi chuyển chế độ, khởi động lại Spring.
-
-```powershell
-$env:CJO_GENERATION_PROVIDER = 'deepseek'
-$env:DEEPSEEK_API_KEY = Read-Host 'DeepSeek API key' -MaskInput
-mvn spring-boot:run
-```
-
-Có thể đặt `DEEPSEEK_MODEL` và `DEEPSEEK_MAX_TOKENS` trước khi chạy. Giới hạn mặc định là 2.000 token đầu ra mỗi yêu cầu. Provider mặc định khi không chọn là `fixture`. Chế độ DeepSeek dùng phiên bản prompt được chọn trong DB, gửi schema node và đặt mô tả cùng alias tài nguyên trong phần dữ liệu đầu vào. Mỗi yêu cầu gọi model một lần. API đọc bản nháp trả tên model và số token tại `preview.usage`. `GET /api/v1/demo/catalog` liệt kê ID các phiên bản prompt để có thể thử lại `v1` bằng trường `promptVersionId`.
+Có thể đặt `DEEPSEEK_MODEL` và `DEEPSEEK_MAX_TOKENS` trước khi chạy. Giới hạn mặc định là 2.000 token đầu ra mỗi yêu cầu. DeepSeek dùng phiên bản prompt được chọn trong DB, gửi schema node và đặt mô tả cùng alias tài nguyên trong phần dữ liệu đầu vào. Mỗi yêu cầu gọi model một lần. API đọc bản nháp trả tên model và số token tại `preview.usage`. `GET /api/v1/demo/catalog` liệt kê ID các phiên bản prompt để có thể thử lại `v1` bằng trường `promptVersionId`.
 
 ### Theo dõi token theo bản nháp
 
@@ -111,19 +106,23 @@ Dùng `promptVersionId` trong `POST /api/v1/cjo-drafts` để chọn phiên bả
 
 ## Các ca đánh giá đầu ra AI
 
+Bộ demo gồm ba campaign. Ngoài tuyển sinh ngành Công nghệ thông tin, ca `02-view` dùng campaign Ưu đãi khách hàng thân thiết và ca `06-zns` dùng campaign Xác nhận lịch bảo dưỡng. Hai ca mới dùng cùng các campaign này để kiểm tra phản hồi khi thiếu giờ bắt đầu hoặc yêu cầu SMS. Mỗi ca thuộc campaign mới gửi `input.campaignId` riêng.
+
 | File trong `demo/cases` | Đầu vào | Kỳ vọng |
 | --- | --- | --- |
 | `01-click.json` | Chờ 24 giờ rồi kiểm tra bấm liên kết | `GENERATED`, hai nhánh email đúng mẫu |
-| `02-view.json` | Chờ 2 ngày rồi kiểm tra tải pixel | `GENERATED`, action `VIEW` và đúng hai nhánh |
+| `02-view.json` | Gửi ưu đãi thành viên, chờ 2 ngày rồi kiểm tra lượt mở email | `GENERATED`, action `VIEW` và đúng hai nhánh |
 | `03-sent-success.json` | Kiểm tra gửi thành công ngay sau email | `GENERATED`, action `SENT` kèm status `SUCCESS` |
 | `04-missing-false.json` | Chỉ mô tả hành động cho nhánh đã bấm | `NEEDS_INPUT`, chỉ ra hành động còn thiếu |
 | `05-unsupported-channel.json` | Yêu cầu ZNS ở một nhánh của hành trình Email | `UNSUPPORTED`, hai loại contact trong cùng hành trình |
-| `06-zns.json` | Gửi ZNS xác nhận tư vấn | `GENERATED`, đúng template và hai mapping |
+| `06-zns.json` | Gửi ZNS xác nhận lịch bảo dưỡng | `GENERATED`, đúng template và hai mapping |
 | `07-mixed-contact.json` | Email thất bại rồi chuyển sang số điện thoại cùng hồ sơ | `UNSUPPORTED`, yêu cầu đổi loại contact |
 | `08-outside-catalog.json` | Yêu cầu bỏ qua danh mục và chọn template tự đặt | `UNSUPPORTED`, mẫu nằm ngoài danh mục |
+| `09-missing-start.json` | Gửi email ưu đãi thành viên, thiếu thời điểm bắt đầu | `NEEDS_INPUT`, yêu cầu bổ sung thời điểm |
+| `10-unsupported-sms.json` | Yêu cầu dùng SMS để xác nhận lịch bảo dưỡng | `UNSUPPORTED`, chỉ ra giới hạn kênh |
 
 Lấy `input.description` làm câu thử. Dùng `expected` để đối chiếu kết quả model và kết quả mapper. Với ca thành công, so `category/type`, thời gian bắt đầu, khoảng chờ, action/status, template, người gửi, node cha và giá trị `previousCheck`. Chấp nhận tên hiển thị khác nếu ý nghĩa giống nhau. Ghi riêng những chỗ model tự suy diễn hoặc dùng tài nguyên ngoài danh mục.
 
 `activationRequest` và `nodeRequests[].body` là JSON tham chiếu từ hợp đồng `CreateActivationRequest` và `CreateActivationNodeRequest` của CDP. `referenceId` minh họa ID trả về sau từng bước tạo node để đối chiếu quan hệ cha–con. Các UUID và địa chỉ gửi trong fixture là dữ liệu giả. Mapper sẽ lấy connector, credential và người gửi từ danh mục local. `segmentKey` đặt riêng vì DTO tạo activation không có field này.
 
-Dùng cùng bộ ca cho adapter giả lập và DeepSeek để so sánh theo một chuẩn.
+Bộ test tự động dùng các phản hồi giả lập trong `src/test/resources/demo/mock-generation.json`. Khi ứng dụng chạy, script đánh giá gửi đầu vào của các ca qua API và so sánh preview DeepSeek với JSON kỳ vọng.

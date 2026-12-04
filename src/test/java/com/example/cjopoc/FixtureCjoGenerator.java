@@ -1,4 +1,4 @@
-package com.example.cjopoc.layer.infrastructure.adapter.outbound.local;
+package com.example.cjopoc;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -10,16 +10,12 @@ import com.example.cjopoc.layer.domain.model.DemoResources;
 import com.example.cjopoc.layer.domain.model.PromptVersion;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.stereotype.Component;
 
-@Component
-@ConditionalOnProperty(prefix = "cjo.generation", name = "provider", havingValue = "fixture", matchIfMissing = true)
-public class FixtureCjoGenerator implements CjoGenerationPort {
+final class FixtureCjoGenerator implements CjoGenerationPort {
     private final Map<String, Result> results;
 
-    public FixtureCjoGenerator(ObjectMapper json) throws IOException {
+    FixtureCjoGenerator(ObjectMapper json) throws IOException {
         var byDescription = new HashMap<String, Result>();
         try (var input = new ClassPathResource("demo/mock-generation.json").getInputStream()) {
             var fixtures = json.readValue(input, new TypeReference<List<Fixture>>() {});

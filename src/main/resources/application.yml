@@ -20,8 +20,7 @@ spring:
 
 cjo:
   generation:
-    provider: ${CJO_GENERATION_PROVIDER:fixture}
     deepseek:
-      api-key: ${DEEPSEEK_API_KEY:sk-b36f784c9cb44b3bb8a7fdf3ff91451b}
+      api-key: ${DEEPSEEK_API_KEY:sk-2d9e032fddef4b499db1bf92c357810b}
       model: ${DEEPSEEK_MODEL:deepseek-v4-pro}
       max-tokens: ${DEEPSEEK_MAX_TOKENS:2000}

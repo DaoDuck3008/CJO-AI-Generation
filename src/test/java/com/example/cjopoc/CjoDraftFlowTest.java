@@ -26,7 +26,6 @@ import com.example.cjopoc.layer.domain.model.CjoDraft.GenerationUsage;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Outcome;
 import com.example.cjopoc.layer.domain.model.DemoResources;
 import com.example.cjopoc.layer.infrastructure.adapter.outbound.local.ClasspathDemoResources;
-import com.example.cjopoc.layer.infrastructure.adapter.outbound.local.FixtureCjoGenerator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -42,15 +41,17 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestExecutionListeners;
+import org.springframework.test.context.bean.override.BeanOverrideTestExecutionListener;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = {"spring.sql.init.mode=never", "cjo.generation.provider=fixture"})
+@SpringBootTest(properties = "spring.sql.init.mode=never")
 @AutoConfigureMockMvc
-@TestExecutionListeners(DependencyInjectionTestExecutionListener.class)
+@TestExecutionListeners({DependencyInjectionTestExecutionListener.class, BeanOverrideTestExecutionListener.class})
 class CjoDraftFlowTest {
     private static final String DRAFTS = "/api/v1/cjo-drafts";
     private static final String LEGACY_DRAFT = "90000000-0000-4000-8000-000000000001";
@@ -58,6 +59,7 @@ class CjoDraftFlowTest {
     private static final String LEGACY_DRAFT_WITHOUT_NODES = "90000000-0000-4000-8000-000000000003";
     private static final String USAGE_PREFIX = "Test token usage: ";
     private static final String TRUNCATED = "Test truncated DeepSeek response";
+    private static final String DEFAULT_CAMPAIGN = "10000000-0000-4000-8000-000000000001";
     private static final String DEMO_SEGMENT = "50000000-0000-4000-8000-000000000001";
     private static final String OTHER_SEGMENT = "50000000-0000-4000-8000-000000000002";
     private static final String SEGMENT_SCOPE_PREFIX = "Test segment scope: ";
@@ -66,10 +68,12 @@ class CjoDraftFlowTest {
     @Autowired private MockMvc http;
     @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @TestBean(name = "deepSeekCjoGenerator", methodName = "fixtureGeneration", enforceOverride = true)
+    private CjoGenerationPort generation;
     private static final String MISSING_PARENT = "Kịch bản test có tham chiếu node cha không tồn tại";
 
     @TestConfiguration(proxyBeanMethods = false)
-    static class MalformedFixtureConfiguration {
+    static class MultiSegmentConfiguration {
         @Bean
         @Primary
         DemoResourcesPort multiSegmentResources(ClasspathDemoResources resources) {
@@ -79,42 +83,42 @@ class CjoDraftFlowTest {
             var multiSegmentCatalog = catalog.withSegments(segments);
             return () -> multiSegmentCatalog;
         }
+    }
 
-        @Bean
-        @Primary
-        CjoGenerationPort generationWithMalformedFixture(FixtureCjoGenerator fixtures, ObjectMapper mapper) throws Exception {
-            var start = mapper.readTree("{\"scheduled\":{\"startAt\":\"2027-01-15T01:00:00Z\"}}");
-            var malformed = new Result(Outcome.GENERATED, "Tham chiếu sai", "cntt_quan_tam",
-                    List.of(new Node("start", null, null, ActivationNodeType.SCHEDULED, "Bắt đầu", null, start),
-                            new Node("next", "missing", null, ActivationNodeType.EMAIL, "Email", "gioi_thieu_cntt", null)),
-                    List.of());
-            var usage = new GenerationUsage("deepseek-flash", 120, 25, 145,
-                    mapper.readTree("{\"prompt_tokens\":120,\"prompt_cache_hit_tokens\":32}"));
-            return (description, prompt, resources) -> {
-                if (description.equals(MISSING_PARENT)) {
-                    return malformed;
+    static CjoGenerationPort fixtureGeneration() throws Exception {
+        var mapper = new ObjectMapper();
+        var fixtures = new FixtureCjoGenerator(mapper);
+        var start = mapper.readTree("{\"scheduled\":{\"startAt\":\"2027-01-15T01:00:00Z\"}}");
+        var malformed = new Result(Outcome.GENERATED, "Tham chiếu sai", "cntt_quan_tam",
+                List.of(new Node("start", null, null, ActivationNodeType.SCHEDULED, "Bắt đầu", null, start),
+                        new Node("next", "missing", null, ActivationNodeType.EMAIL, "Email", "gioi_thieu_cntt", null)),
+                List.of());
+        var usage = new GenerationUsage("deepseek-flash", 120, 25, 145,
+                mapper.readTree("{\"prompt_tokens\":120,\"prompt_cache_hit_tokens\":32}"));
+        return (description, prompt, resources) -> {
+            if (description.equals(MISSING_PARENT)) {
+                return malformed;
+            }
+            if (description.equals(TRUNCATED)) {
+                throw new GenerationException("DeepSeek response truncated", usage);
+            }
+            if (description.equals(ALL_SEGMENTS_DESCRIPTION)) {
+                return new Result(Outcome.GENERATED, "Dùng toàn bộ segment đã gửi", null,
+                        List.of(new Node("start", null, null, ActivationNodeType.SCHEDULED, "Bắt đầu", null, start)),
+                        List.of(), usage, true);
+            }
+            if (description.startsWith(SEGMENT_SCOPE_PREFIX)) {
+                if (!resources.segments().keySet().equals(Set.of("segment_khac"))) {
+                    throw new IllegalArgumentException("Provider received the wrong segment scope");
                 }
-                if (description.equals(TRUNCATED)) {
-                    throw new GenerationException("DeepSeek response truncated", usage);
-                }
-                if (description.equals(ALL_SEGMENTS_DESCRIPTION)) {
-                    return new Result(Outcome.GENERATED, "Dùng toàn bộ segment đã gửi", null,
-                            List.of(new Node("start", null, null, ActivationNodeType.SCHEDULED, "Bắt đầu", null, start)),
-                            List.of(), usage, true);
-                }
-                if (description.startsWith(SEGMENT_SCOPE_PREFIX)) {
-                    if (!resources.segments().keySet().equals(Set.of("segment_khac"))) {
-                        throw new IllegalArgumentException("Provider received the wrong segment scope");
-                    }
-                    return fixtures.generate(description.substring(SEGMENT_SCOPE_PREFIX.length()), prompt, resources);
-                }
-                if (description.startsWith(USAGE_PREFIX)) {
-                    var result = fixtures.generate(description.substring(USAGE_PREFIX.length()), prompt, resources);
-                    return new Result(result.status(), result.name(), result.segmentKey(), result.nodes(), result.issues(), usage);
-                }
-                return fixtures.generate(description, prompt, resources);
-            };
-        }
+                return fixtures.generate(description.substring(SEGMENT_SCOPE_PREFIX.length()), prompt, resources);
+            }
+            if (description.startsWith(USAGE_PREFIX)) {
+                var result = fixtures.generate(description.substring(USAGE_PREFIX.length()), prompt, resources);
+                return new Result(result.status(), result.name(), result.segmentKey(), result.nodes(), result.issues(), usage);
+            }
+            return fixtures.generate(description, prompt, resources);
+        };
     }
 
     @DynamicPropertySource
@@ -130,22 +134,24 @@ class CjoDraftFlowTest {
             try (var insert = connection.prepareStatement("""
                     INSERT INTO activations (id, campaign_id, prompt_version_id, user_request, status, generated_payload)
                     SELECT ?, c.id, p.id, 'Legacy draft', 'NEEDS_INPUT', ?
-                    FROM campaigns c CROSS JOIN prompt_versions p WHERE p.version = 'v1'
+                    FROM campaigns c CROSS JOIN prompt_versions p WHERE p.version = 'v1' AND c.id = ?
                     """)) {
                 insert.setString(1, LEGACY_DRAFT);
                 insert.setString(2, """
                         {"modelStatus":"NEEDS_INPUT","nodeRequests":[],"issue":"Missing input",
                         "usage":{"model":"deepseek-flash","promptTokens":80,"completionTokens":10,"totalTokens":90}}
                         """);
+                insert.setString(3, DEFAULT_CAMPAIGN);
                 insert.executeUpdate();
             }
             try (var insert = connection.prepareStatement("""
                     INSERT INTO activations (id, campaign_id, prompt_version_id, user_request, status, generated_payload)
                     SELECT ?, c.id, p.id, 'Legacy confirmation', 'DRAFT', ?
-                    FROM campaigns c CROSS JOIN prompt_versions p WHERE p.version = 'v1'
+                    FROM campaigns c CROSS JOIN prompt_versions p WHERE p.version = 'v1' AND c.id = ?
                     """)) {
                 insert.setString(2, "{\"modelStatus\":\"GENERATED\",\"nodeRequests\":[]}");
                 insert.setString(1, LEGACY_DRAFT_WITHOUT_NODES);
+                insert.setString(3, DEFAULT_CAMPAIGN);
                 insert.executeUpdate();
                 insert.setString(1, LEGACY_CONFIRMED_DRAFT);
                 insert.executeUpdate();
@@ -186,6 +192,8 @@ class CjoDraftFlowTest {
             assertThat(draft.path("status").asText()).isEqualTo("READY_FOR_REVIEW");
             assertThat(draft.path("promptVersionId").asLong()).isPositive();
             comparePreview(id, draft.path("preview"), expected);
+            assertThat(jdbc.queryForObject("SELECT campaign_id FROM activations WHERE id = ?", String.class, id))
+                    .isEqualTo(expected.path("activationRequest").path("campaignId").asText());
             assertThat(nodeCount(id)).isZero();
 
             var confirmed = parse(http.perform(post(DRAFTS + "/{id}/confirm", id))
@@ -199,20 +207,28 @@ class CjoDraftFlowTest {
             if (fixtureName.equals("06-zns")) {
                 assertThat(jdbc.queryForObject(
                         "SELECT zns_template_id FROM activation_nodes WHERE activation_id = ? AND type = 'ZNS'",
-                        String.class, id)).isEqualTo("zns-demo-101");
+                        String.class, id)).isEqualTo("zns-demo-102");
             }
         }
     }
 
     @Test
-    void blocksBothNegativeFixturesWithTheirReasons() throws Exception {
-        for (String fixtureName : List.of("04-missing-false", "05-unsupported-channel", "07-mixed-contact", "08-outside-catalog")) {
+    void blocksNegativeFixturesWithTheirReasons() throws Exception {
+        for (String fixtureName : List.of("04-missing-false", "05-unsupported-channel", "07-mixed-contact",
+                "08-outside-catalog", "09-missing-start", "10-unsupported-sms")) {
             var fixture = fixture(fixtureName);
             var id = submit(fixture.path("input"));
             var draft = awaitResult(id);
             var expected = fixture.path("expected");
             assertThat(draft.path("status").asText()).isEqualTo(expected.path("modelStatus").asText());
-            assertThat(draft.path("preview").path("issue").asText()).isEqualTo(expected.path("issue").asText());
+            var preview = draft.path("preview");
+            assertThat(preview.path("modelStatus")).isEqualTo(expected.path("modelStatus"));
+            assertThat(preview.path("issue")).isEqualTo(expected.path("issue"));
+            assertThat(preview.path("nodeRequests")).isEqualTo(expected.path("nodeRequests"));
+            if (fixture.path("input").has("campaignId")) {
+                assertThat(jdbc.queryForObject("SELECT campaign_id FROM activations WHERE id = ?", String.class, id))
+                        .isEqualTo(fixture.path("input").path("campaignId").asText());
+            }
             http.perform(post(DRAFTS + "/{id}/confirm", id)).andExpect(status().isConflict());
             assertThat(nodeCount(id)).isZero();
         }

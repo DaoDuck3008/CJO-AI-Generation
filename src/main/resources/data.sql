@@ -1,5 +1,7 @@
 INSERT INTO campaigns (id, name)
-VALUES ('10000000-0000-4000-8000-000000000001', 'Tuyển sinh ngành Công nghệ thông tin')
+VALUES ('10000000-0000-4000-8000-000000000001', 'Tuyển sinh ngành Công nghệ thông tin'),
+       ('10000000-0000-4000-8000-000000000002', 'Ưu đãi khách hàng thân thiết'),
+       ('10000000-0000-4000-8000-000000000003', 'Xác nhận lịch bảo dưỡng')
 ON DUPLICATE KEY UPDATE name = campaigns.name;
 
 INSERT INTO prompt_versions (version, content)

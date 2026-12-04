@@ -1,15 +1,16 @@
 {
   "caseId": "06-zns",
   "input": {
-    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận tư vấn (zns_xac_nhan_tu_van) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_tu_van từ field lich_tu_van.",
-    "segmentIds": ["50000000-0000-4000-8000-000000000001"]
+    "campaignId": "10000000-0000-4000-8000-000000000003",
+    "description": "Dùng segment khách đã đặt lịch bảo dưỡng (khach_da_dat_lich_bao_duong). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận lịch bảo dưỡng (zns_xac_nhan_bao_duong) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_bao_duong từ field lich_bao_duong.",
+    "segmentIds": ["50000000-0000-4000-8000-000000000012"]
   },
   "expected": {
     "modelStatus": "GENERATED",
-    "segmentKey": "cntt_quan_tam",
+    "segmentKey": "khach_da_dat_lich_bao_duong",
     "activationRequest": {
-      "campaignId": "10000000-0000-4000-8000-000000000001",
-      "name": "Xác nhận tư vấn qua ZNS",
+      "campaignId": "10000000-0000-4000-8000-000000000003",
+      "name": "Xác nhận lịch bảo dưỡng qua ZNS",
       "activationTypeId": "20000000-0000-4000-8000-000000000001",
       "hasDataSource": false
     },
@@ -37,14 +38,14 @@
         "referenceId": "80000000-0000-4000-8000-000000000002",
         "body": {
           "activationId": "70000000-0000-4000-8000-000000000001",
-          "name": "Xác nhận tư vấn qua ZNS",
+          "name": "Xác nhận lịch bảo dưỡng qua ZNS",
           "category": "CHANNEL",
           "type": "ZNS",
           "previousId": "80000000-0000-4000-8000-000000000001",
           "previousCheck": null,
           "connectorId": "30000000-0000-4000-8000-000000000002",
           "credentialId": "40000000-0000-4000-8000-000000000002",
-          "znsTemplateId": "zns-demo-101",
+          "znsTemplateId": "zns-demo-102",
           "configuration": {
             "zns": {
               "fieldMappings": [
@@ -53,8 +54,8 @@
                   "cdpFieldId": "70000000-0000-4000-8000-000000000011"
                 },
                 {
-                  "outputField": "lich_tu_van",
-                  "cdpFieldId": "70000000-0000-4000-8000-000000000012"
+                  "outputField": "lich_bao_duong",
+                  "cdpFieldId": "70000000-0000-4000-8000-000000000013"
                 }
               ]
             }

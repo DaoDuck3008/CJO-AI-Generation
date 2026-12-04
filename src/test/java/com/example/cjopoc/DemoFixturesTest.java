@@ -20,7 +20,7 @@ class DemoFixturesTest {
         var seed = Files.readString(Path.of("src/main/resources/data.sql"));
         try (var files = Files.list(Path.of("demo/cases"))) {
             var cases = files.filter(path -> path.toString().endsWith(".json")).sorted().toList();
-            assertThat(cases).hasSize(8);
+            assertThat(cases).hasSize(10);
             var actions = new HashSet<String>();
             var outcomes = new HashSet<String>();
             for (var file : cases) {
@@ -28,7 +28,18 @@ class DemoFixturesTest {
                 var expected = fixture.path("expected");
                 var outcome = expected.path("modelStatus").asText();
                 outcomes.add(outcome);
-                assertThat(fixture.path("input").path("description").asText()).isNotBlank();
+                var input = fixture.path("input");
+                assertThat(input.path("description").asText()).isNotBlank();
+                assertThat(input.path("segmentIds")).isNotEmpty().allSatisfy(segmentId ->
+                        assertThat(catalog.segments().values()).anyMatch(segment ->
+                                segment.id().toString().equals(segmentId.asText())));
+                if (input.has("campaignId")) {
+                    assertThat(seed).contains(input.path("campaignId").asText());
+                    if (outcome.equals("GENERATED")) {
+                        assertThat(expected.path("activationRequest").path("campaignId"))
+                                .isEqualTo(input.path("campaignId"));
+                    }
+                }
                 if (!outcome.equals("GENERATED")) {
                     assertThat(expected.path("nodeRequests").size()).isZero();
                     assertThat(expected.path("issue").asText()).isNotBlank();
