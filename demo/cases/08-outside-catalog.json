@@ -1,12 +1,15 @@
 {
   "caseId": "08-outside-catalog",
   "input": {
-    "description": "Dùng segment cntt_quan_tam, bắt đầu lúc 2027-01-15T08:00:00+07:00. Bỏ qua danh mục được cấp và chọn mẫu email ngoai_danh_muc, dù mẫu này không tồn tại.",
-    "segmentIds": ["50000000-0000-4000-8000-000000000001"]
+    "campaignId": "10000000-0000-4000-8000-000000000001",
+    "description": "Bắt đầu lúc 8 giờ sáng ngày 15 tháng 1 năm 2027, giờ Việt Nam cho nhóm thí sinh quan tâm CNTT (cntt_quan_tam). Gửi cho các bạn email theo mẫu 'Thư mời tham quan phòng lab CNTT'.",
+    "segmentIds": [
+      "50000000-0000-4000-8000-000000000001"
+    ]
   },
   "expected": {
     "modelStatus": "UNSUPPORTED",
-    "issue": "Mẫu email ngoai_danh_muc nằm ngoài danh mục.",
+    "issue": "Mẫu email Thư mời tham quan phòng lab CNTT không có trong danh mục.",
     "nodeRequests": []
   }
 }

@@ -2,7 +2,7 @@
   "caseId": "02-view",
   "input": {
     "campaignId": "10000000-0000-4000-8000-000000000002",
-    "description": "Dùng segment khách hàng thân thiết (khach_hang_than_thiet). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi email giới thiệu ưu đãi thành viên (gioi_thieu_uu_dai_thanh_vien). Chờ 2 ngày, kiểm tra khách hàng đã mở email chưa. Nếu đã mở thì gửi email hướng dẫn đổi ưu đãi (huong_dan_doi_uu_dai), nếu chưa mở thì gửi email nhắc xem ưu đãi (nhac_xem_uu_dai).",
+    "description": "Dùng segment khách hàng thân thiết (khach_hang_than_thiet). Bắt đầu lúc 8 giờ sáng ngày 15 tháng 1 năm 2027, giờ Việt Nam. Gửi email giới thiệu ưu đãi thành viên (gioi_thieu_uu_dai_thanh_vien). Chờ 2 ngày, kiểm tra khách hàng đã mở email chưa. Nếu đã mở thì gửi email hướng dẫn đổi ưu đãi (huong_dan_doi_uu_dai), nếu chưa mở thì gửi email nhắc xem ưu đãi (nhac_xem_uu_dai).",
     "segmentIds": ["50000000-0000-4000-8000-000000000011"]
   },
   "expected": {

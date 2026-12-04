@@ -1,7 +1,9 @@
 package com.example.cjopoc.layer.application.service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import com.example.cjopoc.layer.domain.enum_constant.ActivationNodeType;
 import com.example.cjopoc.layer.domain.model.DemoResources;
 
@@ -11,6 +13,8 @@ public final class CjoNodeCatalog {
     public static final List<String> ZNS_ACTIONS = List.of("SENT");
     public static final List<String> SEND_STATUSES = List.of("SUCCESS", "FAILED");
 
+    private static final Set<String> EARLIER_PROMPTS = Set.of("v1", "v2", "v3", "v3.1", "v4");
+
     private static final List<NodeSpec> NODE_TYPES = List.of(
             new NodeSpec(ActivationNodeType.SCHEDULED, null, Map.of(
                     "configuration", Map.of("scheduled", Map.of("startAt", "2027-01-15T08:00:00+07:00")))),
@@ -18,6 +22,11 @@ public final class CjoNodeCatalog {
                     "configuration", Map.of("waitDuration", Map.of("amount", 24, "unit", "HOURS")))),
             new NodeSpec(ActivationNodeType.CHECK_INTERACTION, null, Map.of(
                     "configuration", Map.of("checkInteraction", Map.of("action", "SENT", "status", "SUCCESS")))),
+            new NodeSpec(ActivationNodeType.CHECK_CONDITION, null, Map.of(
+                    "configuration", Map.of("checkCondition", Map.of("logicalOperator", "AND",
+                            "conditionGroups", List.of(Map.of("logicalOperator", "AND",
+                                    "conditionItems", List.of(Map.of("fieldKey", "<cdp-field-alias>",
+                                            "comparisonOperator", "EQUAL", "cdpFieldValue", "Gold")))))))),
             new NodeSpec(ActivationNodeType.EMAIL, "EMAIL", Map.of("templateKey", "<email-template-alias>")),
             new NodeSpec(ActivationNodeType.ZNS, "PHONE", Map.of(
                     "templateKey", "<zns-template-alias>", "configuration", Map.of(
@@ -26,9 +35,14 @@ public final class CjoNodeCatalog {
 
     private CjoNodeCatalog() {}
 
-    public static List<NodeSpec> available(DemoResources resources) {
+    public static boolean supportsExtendedJourney(String promptVersion) {
+        return !EARLIER_PROMPTS.contains(promptVersion);
+    }
+
+    public static List<NodeSpec> available(DemoResources resources, boolean extendedJourney) {
         return NODE_TYPES.stream()
                 .filter(spec -> switch (spec.type()) {
+                    case CHECK_CONDITION -> extendedJourney && !resources.cdpFields().isEmpty();
                     case EMAIL -> resources.emailChannel() != null && !resources.templates().isEmpty();
                     case ZNS -> resources.znsChannel() != null && !resources.znsTemplates().isEmpty();
                     default -> true;
@@ -36,9 +50,24 @@ public final class CjoNodeCatalog {
                 .toList();
     }
 
-    public static Map<String, Object> generationContract(DemoResources resources) {
+    public static Map<String, Object> generationCapabilities(DemoResources resources, boolean extendedJourney) {
+        var types = available(resources, extendedJourney).stream().map(NodeSpec::type).toList();
+        var actions = new LinkedHashMap<String, List<String>>();
+        if (types.contains(ActivationNodeType.EMAIL)) {
+            actions.put("EMAIL", EMAIL_ACTIONS);
+        }
+        if (types.contains(ActivationNodeType.ZNS)) {
+            actions.put("ZNS", ZNS_ACTIONS);
+        }
         return Map.of(
-                "nodeTypes", available(resources).stream().map(spec -> Map.of(
+                "nodeTypes", types.stream().map(ActivationNodeType::name).toList(),
+                "interactionActions", actions,
+                "cdpFields", resources.cdpFields().keySet().stream().sorted().toList());
+    }
+
+    public static Map<String, Object> generationContract(DemoResources resources, boolean extendedJourney) {
+        return Map.of(
+                "nodeTypes", available(resources, extendedJourney).stream().map(spec -> Map.of(
                         "type", spec.type().name(), "category", spec.type().getCategory().name(),
                         "contactType", spec.contactType() == null ? "ANY" : spec.contactType(),
                         "exampleFields", spec.exampleFields())).toList(),
@@ -50,7 +79,9 @@ public final class CjoNodeCatalog {
                 "waitUnits", WAIT_UNITS,
                 "interactionActions", Map.of("EMAIL", EMAIL_ACTIONS, "ZNS", ZNS_ACTIONS),
                 "sentStatuses", SEND_STATUSES,
-                "channelPolicy", "One contact type per journey. Do not mix EMAIL and ZNS.");
+                "channelPolicy", extendedJourney
+                        ? "Each CHANNEL uses its own contact type on the same profile."
+                        : "One contact type per journey. Do not mix EMAIL and ZNS.");
     }
 
     public record NodeSpec(ActivationNodeType type, String contactType, Map<String, Object> exampleFields) {}

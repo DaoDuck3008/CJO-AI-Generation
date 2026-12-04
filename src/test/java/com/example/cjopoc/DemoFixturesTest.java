@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import com.example.cjopoc.layer.domain.enum_constant.ActivationNodeType;
 import com.example.cjopoc.layer.infrastructure.adapter.outbound.local.ClasspathDemoResources;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,9 +19,10 @@ class DemoFixturesTest {
         var mapper = new ObjectMapper();
         var catalog = new ClasspathDemoResources(mapper).read();
         var seed = Files.readString(Path.of("src/main/resources/data.sql"));
+        var campaignSeed = seed.split("INSERT INTO prompt_versions", 2)[0];
         try (var files = Files.list(Path.of("demo/cases"))) {
             var cases = files.filter(path -> path.toString().endsWith(".json")).sorted().toList();
-            assertThat(cases).hasSize(10);
+            assertThat(cases).hasSize(13);
             var actions = new HashSet<String>();
             var outcomes = new HashSet<String>();
             for (var file : cases) {
@@ -33,12 +35,13 @@ class DemoFixturesTest {
                 assertThat(input.path("segmentIds")).isNotEmpty().allSatisfy(segmentId ->
                         assertThat(catalog.segments().values()).anyMatch(segment ->
                                 segment.id().toString().equals(segmentId.asText())));
-                if (input.has("campaignId")) {
-                    assertThat(seed).contains(input.path("campaignId").asText());
-                    if (outcome.equals("GENERATED")) {
-                        assertThat(expected.path("activationRequest").path("campaignId"))
-                                .isEqualTo(input.path("campaignId"));
-                    }
+                var campaignId = input.path("campaignId").asText();
+                assertThat(campaignId).as("campaignId in %s", file).hasSize(36)
+                        .isEqualTo(UUID.fromString(campaignId).toString());
+                assertThat(campaignSeed).contains("'" + campaignId + "'");
+                if (outcome.equals("GENERATED")) {
+                    assertThat(expected.path("activationRequest").path("campaignId"))
+                            .isEqualTo(input.path("campaignId"));
                 }
                 if (!outcome.equals("GENERATED")) {
                     assertThat(expected.path("nodeRequests").size()).isZero();
@@ -46,12 +49,14 @@ class DemoFixturesTest {
                     continue;
                 }
 
-                assertThat(catalog.segments()).containsKey(expected.path("segmentKey").asText());
+                var segmentKey = expected.path("segmentKey").asText();
+                assertThat(catalog.segments()).containsKey(segmentKey);
+                assertThat(input.path("segmentIds")).anySatisfy(id ->
+                        assertThat(id.asText()).isEqualTo(catalog.segments().get(segmentKey).id().toString()));
                 assertThat(expected.path("activationRequest").path("activationTypeId").asText())
                         .isEqualTo(catalog.activationTypeId().toString());
-                assertThat(seed).contains(expected.path("activationRequest").path("campaignId").asText());
                 var refs = new HashMap<String, ActivationNodeType>();
-                var branches = new HashSet<Boolean>();
+                var branches = new HashMap<String, Set<Boolean>>();
                 int roots = 0;
                 for (var request : expected.path("nodeRequests")) {
                     var body = request.path("body");
@@ -61,11 +66,14 @@ class DemoFixturesTest {
                         roots++;
                         assertThat(type).isEqualTo(ActivationNodeType.SCHEDULED);
                     } else {
-                        var parentType = refs.get(body.path("previousId").asText());
+                        var parentId = body.path("previousId").asText();
+                        var parentType = refs.get(parentId);
                         assertThat(parentType).isNotNull();
-                        if (parentType == ActivationNodeType.CHECK_INTERACTION) {
+                        if (parentType == ActivationNodeType.CHECK_INTERACTION
+                                || parentType == ActivationNodeType.CHECK_CONDITION) {
                             assertThat(body.path("previousCheck").isBoolean()).isTrue();
-                            assertThat(branches.add(body.path("previousCheck").booleanValue())).isTrue();
+                            var parentBranches = branches.computeIfAbsent(parentId, ignored -> new HashSet<>());
+                            assertThat(parentBranches.add(body.path("previousCheck").booleanValue())).isTrue();
                         } else {
                             assertThat(body.path("previousCheck").isNull()).isTrue();
                         }
@@ -94,8 +102,11 @@ class DemoFixturesTest {
                     }
                 }
                 assertThat(roots).isEqualTo(1);
-                assertThat(branches).isEqualTo(refs.containsValue(ActivationNodeType.CHECK_INTERACTION)
-                        ? Set.of(true, false) : Set.of());
+                refs.forEach((id, type) -> {
+                    if (type == ActivationNodeType.CHECK_INTERACTION || type == ActivationNodeType.CHECK_CONDITION) {
+                        assertThat(branches.get(id)).isEqualTo(Set.of(true, false));
+                    }
+                });
             }
             assertThat(actions).containsExactlyInAnyOrder("CLICK", "VIEW", "SENT");
             assertThat(outcomes).containsExactlyInAnyOrder("GENERATED", "NEEDS_INPUT", "UNSUPPORTED");

@@ -75,6 +75,10 @@
     }
   },
   "cdpFields": {
+    "hang_thanh_vien": {
+      "id": "70000000-0000-4000-8000-000000000014",
+      "description": "Hạng thành viên của khách hàng, ví dụ Gold hoặc Silver"
+    },
     "ho_ten": {
       "id": "70000000-0000-4000-8000-000000000011",
       "description": "Họ và tên người nhận"

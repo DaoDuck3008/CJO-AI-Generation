@@ -131,6 +131,10 @@ class CjoDraftFlowTest {
                     .replaceAll("(?m)^ +(?:generation_model|prompt_tokens|completion_tokens|total_tokens|zns_template_id) [^\\r\\n]+\\R", "");
             ScriptUtils.executeSqlScript(connection, new ByteArrayResource(schema.getBytes(StandardCharsets.UTF_8)));
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("data.sql"));
+            try (var insert = connection.prepareStatement(
+                    "INSERT INTO prompt_versions (version, content) VALUES ('v5', 'Fixture prompt v5')")) {
+                insert.executeUpdate();
+            }
             try (var insert = connection.prepareStatement("""
                     INSERT INTO activations (id, campaign_id, prompt_version_id, user_request, status, generated_payload)
                     SELECT ?, c.id, p.id, 'Legacy draft', 'NEEDS_INPUT', ?
@@ -184,7 +188,8 @@ class CjoDraftFlowTest {
 
     @Test
     void producesTheReferencePayloadsAndConfirmsEachOnce() throws Exception {
-        for (String fixtureName : List.of("01-click", "02-view", "03-sent-success", "06-zns")) {
+        for (String fixtureName : List.of("01-click", "02-view", "03-sent-success", "05-email-to-zns",
+                "06-zns", "11-condition-email", "12-condition-zns", "13-condition-mixed")) {
             var fixture = fixture(fixtureName);
             var id = submit(fixture.path("input"));
             var draft = awaitResult(id);
@@ -204,6 +209,14 @@ class CjoDraftFlowTest {
             assertThat(confirmed.path("preview")).isEqualTo(draft.path("preview"));
             http.perform(post(DRAFTS + "/{id}/confirm", id)).andExpect(status().isOk());
             assertThat(nodeCount(id)).isEqualTo(expected.path("nodeRequests").size());
+            if (fixtureName.equals("13-condition-mixed")) {
+                var storedCondition = jdbc.queryForObject(
+                        "SELECT configuration FROM activation_nodes WHERE activation_id = ? AND type = 'CHECK_CONDITION'",
+                        String.class, id);
+                assertThat(json.readTree(storedCondition).path("checkCondition").path("conditionGroups")
+                        .get(0).path("conditionItems").get(0).path("cdpFieldId").asText())
+                        .isEqualTo("70000000-0000-4000-8000-000000000014");
+            }
             if (fixtureName.equals("06-zns")) {
                 assertThat(jdbc.queryForObject(
                         "SELECT zns_template_id FROM activation_nodes WHERE activation_id = ? AND type = 'ZNS'",
@@ -214,8 +227,7 @@ class CjoDraftFlowTest {
 
     @Test
     void blocksNegativeFixturesWithTheirReasons() throws Exception {
-        for (String fixtureName : List.of("04-missing-false", "05-unsupported-channel", "07-mixed-contact",
-                "08-outside-catalog", "09-missing-start", "10-unsupported-sms")) {
+        for (String fixtureName : List.of("04-missing-false", "07-ambiguous-wait", "08-outside-catalog", "09-missing-start", "10-unsupported-sms")) {
             var fixture = fixture(fixtureName);
             var id = submit(fixture.path("input"));
             var draft = awaitResult(id);
@@ -371,6 +383,23 @@ class CjoDraftFlowTest {
                 input.putArray("segmentIds");
             }
         }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM activations WHERE user_request = ?", Integer.class, description))
+                .isZero();
+    }
+
+    @Test
+    void rejectsShortSegmentAndCampaignUuidsBeforeSaving() throws Exception {
+        var description = "Test submit with a truncated UUID";
+        var input = json.createObjectNode().put("description", description).put("campaignId", DEFAULT_CAMPAIGN);
+        input.putArray("segmentIds").add("50000000-0000-4000-8000-00000000001");
+        http.perform(post(DRAFTS).contentType(MediaType.APPLICATION_JSON).content(input.toString()))
+                .andExpect(status().isBadRequest());
+
+        input.put("campaignId", "10000000-0000-4000-8000-00000000001");
+        input.putArray("segmentIds").add(DEMO_SEGMENT);
+        http.perform(post(DRAFTS).contentType(MediaType.APPLICATION_JSON).content(input.toString()))
+                .andExpect(status().isBadRequest());
+
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM activations WHERE user_request = ?", Integer.class, description))
                 .isZero();
     }

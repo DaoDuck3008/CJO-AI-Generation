@@ -1,0 +1,210 @@
+{
+  "caseId": "05-email-to-zns",
+  "input": {
+    "campaignId": "10000000-0000-4000-8000-000000000001",
+    "description": "Cho nhóm thí sinh quan tâm CNTT (cntt_quan_tam), bắt đầu lúc 8 giờ sáng ngày 15 tháng 1 năm 2027, giờ Việt Nam. Gửi email giới thiệu ngành (gioi_thieu_cntt). Sau 1 ngày, kiểm tra thí sinh đã mở email chưa. Ai đã mở thì gửi tiếp email mời tư vấn (moi_tu_van). Ai chưa mở thì gửi ZNS xác nhận tư vấn (zns_xac_nhan_tu_van) tới số điện thoại của cùng thí sinh, lấy họ tên và lịch tư vấn từ ho_ten và lich_tu_van. Ngay sau ZNS, kiểm tra tin ZNS có gửi thành công không. Nếu thành công thì gửi email hướng dẫn hoàn tất hồ sơ (hoan_tat_ho_so), nếu chưa ghi nhận thành công thì gửi email nhắc đăng ký (nhac_dang_ky).",
+    "segmentIds": [
+      "50000000-0000-4000-8000-000000000001"
+    ]
+  },
+  "expected": {
+    "modelStatus": "GENERATED",
+    "segmentKey": "cntt_quan_tam",
+    "activationRequest": {
+      "campaignId": "10000000-0000-4000-8000-000000000001",
+      "name": "Theo dõi Email và ZNS tuyển sinh",
+      "activationTypeId": "20000000-0000-4000-8000-000000000001",
+      "hasDataSource": false
+    },
+    "nodeRequests": [
+      {
+        "nodeKey": "start",
+        "referenceId": "80000000-0000-4000-8000-000000000001",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Bắt đầu",
+          "category": "STARTER",
+          "type": "SCHEDULED",
+          "previousId": null,
+          "previousCheck": null,
+          "configuration": {
+            "scheduled": {
+              "startAt": "2027-01-15T01:00:00Z"
+            }
+          },
+          "hasDataSource": false
+        }
+      },
+      {
+        "nodeKey": "intro",
+        "referenceId": "80000000-0000-4000-8000-000000000002",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Gửi giới thiệu CNTT",
+          "category": "CHANNEL",
+          "type": "EMAIL",
+          "previousId": "80000000-0000-4000-8000-000000000001",
+          "previousCheck": null,
+          "configuration": {
+            "email": {
+              "senderEmail": "tuyensinh@example.org"
+            }
+          },
+          "hasDataSource": false,
+          "connectorId": "30000000-0000-4000-8000-000000000001",
+          "credentialId": "40000000-0000-4000-8000-000000000001",
+          "emailTemplateId": "60000000-0000-4000-8000-000000000001"
+        }
+      },
+      {
+        "nodeKey": "wait",
+        "referenceId": "80000000-0000-4000-8000-000000000003",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Chờ 1 ngày",
+          "category": "WAIT",
+          "type": "WAIT_DURATION",
+          "previousId": "80000000-0000-4000-8000-000000000002",
+          "previousCheck": null,
+          "configuration": {
+            "waitDuration": {
+              "amount": 1,
+              "unit": "DAYS"
+            }
+          },
+          "hasDataSource": false
+        }
+      },
+      {
+        "nodeKey": "opened",
+        "referenceId": "80000000-0000-4000-8000-000000000004",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Kiểm tra đã mở",
+          "category": "CHECK",
+          "type": "CHECK_INTERACTION",
+          "previousId": "80000000-0000-4000-8000-000000000003",
+          "previousCheck": null,
+          "configuration": {
+            "checkInteraction": {
+              "action": "VIEW"
+            }
+          },
+          "hasDataSource": false
+        }
+      },
+      {
+        "nodeKey": "invite",
+        "referenceId": "80000000-0000-4000-8000-000000000005",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Mời tư vấn",
+          "category": "CHANNEL",
+          "type": "EMAIL",
+          "previousId": "80000000-0000-4000-8000-000000000004",
+          "previousCheck": true,
+          "configuration": {
+            "email": {
+              "senderEmail": "tuyensinh@example.org"
+            }
+          },
+          "hasDataSource": false,
+          "connectorId": "30000000-0000-4000-8000-000000000001",
+          "credentialId": "40000000-0000-4000-8000-000000000001",
+          "emailTemplateId": "60000000-0000-4000-8000-000000000004"
+        }
+      },
+      {
+        "nodeKey": "notify",
+        "referenceId": "80000000-0000-4000-8000-000000000006",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Xác nhận tư vấn qua ZNS",
+          "category": "CHANNEL",
+          "type": "ZNS",
+          "previousId": "80000000-0000-4000-8000-000000000004",
+          "previousCheck": false,
+          "configuration": {
+            "zns": {
+              "fieldMappings": [
+                {
+                  "outputField": "ho_ten",
+                  "cdpFieldId": "70000000-0000-4000-8000-000000000011"
+                },
+                {
+                  "outputField": "lich_tu_van",
+                  "cdpFieldId": "70000000-0000-4000-8000-000000000012"
+                }
+              ]
+            }
+          },
+          "hasDataSource": false,
+          "connectorId": "30000000-0000-4000-8000-000000000002",
+          "credentialId": "40000000-0000-4000-8000-000000000002",
+          "znsTemplateId": "zns-demo-101"
+        }
+      },
+      {
+        "nodeKey": "zns_sent",
+        "referenceId": "80000000-0000-4000-8000-000000000007",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Kiểm tra ZNS gửi thành công",
+          "category": "CHECK",
+          "type": "CHECK_INTERACTION",
+          "previousId": "80000000-0000-4000-8000-000000000006",
+          "previousCheck": null,
+          "configuration": {
+            "checkInteraction": {
+              "action": "SENT",
+              "status": "SUCCESS"
+            }
+          },
+          "hasDataSource": false
+        }
+      },
+      {
+        "nodeKey": "finish",
+        "referenceId": "80000000-0000-4000-8000-000000000008",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Hướng dẫn hoàn tất hồ sơ",
+          "category": "CHANNEL",
+          "type": "EMAIL",
+          "previousId": "80000000-0000-4000-8000-000000000007",
+          "previousCheck": true,
+          "configuration": {
+            "email": {
+              "senderEmail": "tuyensinh@example.org"
+            }
+          },
+          "hasDataSource": false,
+          "connectorId": "30000000-0000-4000-8000-000000000001",
+          "credentialId": "40000000-0000-4000-8000-000000000001",
+          "emailTemplateId": "60000000-0000-4000-8000-000000000002"
+        }
+      },
+      {
+        "nodeKey": "remind",
+        "referenceId": "80000000-0000-4000-8000-000000000009",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Nhắc đăng ký",
+          "category": "CHANNEL",
+          "type": "EMAIL",
+          "previousId": "80000000-0000-4000-8000-000000000007",
+          "previousCheck": false,
+          "configuration": {
+            "email": {
+              "senderEmail": "tuyensinh@example.org"
+            }
+          },
+          "hasDataSource": false,
+          "connectorId": "30000000-0000-4000-8000-000000000001",
+          "credentialId": "40000000-0000-4000-8000-000000000001",
+          "emailTemplateId": "60000000-0000-4000-8000-000000000003"
+        }
+      }
+    ]
+  }
+}

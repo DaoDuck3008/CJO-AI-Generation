@@ -95,7 +95,7 @@ public class CjoDraftService implements CjoDraftUseCase {
         Result result = null;
         try {
             result = generator.generate(draft.description(), prompt, catalog);
-            var preview = mapper.map(draft, result, catalog);
+            var preview = mapper.map(draft, result, catalog, CjoNodeCatalog.supportsExtendedJourney(prompt.version()));
             var status = switch (preview.modelStatus()) {
                 case GENERATED -> Status.READY_FOR_REVIEW;
                 case NEEDS_INPUT -> Status.NEEDS_INPUT;

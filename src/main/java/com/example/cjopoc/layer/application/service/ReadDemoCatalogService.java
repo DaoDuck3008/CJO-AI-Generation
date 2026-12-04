@@ -18,6 +18,6 @@ public class ReadDemoCatalogService implements ReadDemoCatalogUseCase {
                 .map(prompt -> new PromptReference(prompt.id(), prompt.version()))
                 .toList();
         var catalog = resources.read();
-        return new Catalog(seedRepository.findCampaigns(), versions, catalog, CjoNodeCatalog.generationContract(catalog));
+        return new Catalog(seedRepository.findCampaigns(), versions, catalog, CjoNodeCatalog.generationContract(catalog, true));
     }
 }

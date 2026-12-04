@@ -1,0 +1,15 @@
+{
+  "caseId": "07-ambiguous-wait",
+  "input": {
+    "campaignId": "10000000-0000-4000-8000-000000000001",
+    "description": "Bắt đầu lúc 8 giờ sáng ngày 15 tháng 1 năm 2027, giờ Việt Nam cho nhóm thí sinh quan tâm CNTT (cntt_quan_tam). Gửi email giới thiệu ngành (gioi_thieu_cntt), đợi một lúc rồi gửi email nhắc đăng ký (nhac_dang_ky).",
+    "segmentIds": [
+      "50000000-0000-4000-8000-000000000001"
+    ]
+  },
+  "expected": {
+    "modelStatus": "NEEDS_INPUT",
+    "issue": "Cần biết đợi bao lâu trước khi gửi email nhắc đăng ký.",
+    "nodeRequests": []
+  }
+}

@@ -32,7 +32,7 @@ Backend gửi mô tả hành trình và danh mục tài nguyên tương ứng ch
 | `GET /api/v1/cjo-drafts/{id}` | Đọc tiến trình, preview hoặc lỗi. Khi thấy `READY_FOR_REVIEW`, có thể lấy preview để đối chiếu. |
 | `POST /api/v1/cjo-drafts/{id}/confirm` | Lưu node trong một transaction và chuyển sang `CONFIRMED`. Gửi lại với cùng ID trả bản đã lưu. Ca chưa sẵn sàng trả HTTP 409. |
 
-`segmentIds` bắt buộc có từ 1 đến 20 UUID của segment. Lấy ID từ `resources.segments` trong `GET /api/v1/demo/catalog`. Nếu thiếu trường, danh sách rỗng hoặc có ID không khả dụng, API trả HTTP 400 trước khi tạo bản nháp hoặc gọi AI.
+`segmentIds` bắt buộc có từ 1 đến 20 UUID của segment. Lấy ID từ `resources.segments` trong `GET /api/v1/demo/catalog`. `campaignId` nếu có cũng phải là UUID. Dán nguyên UUID 36 ký tự, gồm 12 ký tự ở cụm cuối. Nếu thiếu `segmentIds`, danh sách rỗng, UUID sai định dạng hoặc ID không khả dụng, API trả HTTP 400 trước khi tạo bản nháp hoặc gọi AI. Trong Postman, sao chép nguyên object `input` từ file ca demo làm body để giữ đúng cả campaign và segment.
 
 DeepSeek nhận alias và mô tả của các segment đã chọn. Backend kiểm tra `segmentKey` trong kết quả theo cùng danh sách đã gửi. Khi mô tả không nhắc đến segment, model trả `useAllSegments: true` và backend dùng toàn bộ tập đã chọn. Danh sách ID được trả tại `preview.segmentIds`. Adapter local lọc dữ liệu seed. Khi nối production, adapter có thể triển khai `readForSegments` bằng truy vấn theo ID và phạm vi workspace.
 
@@ -61,7 +61,7 @@ Chạy `mvn test` để kiểm tra luồng HTTP, mapper và rollback trên H2. T
 
 ## Cấu hình DeepSeek
 
-Có thể đặt `DEEPSEEK_MODEL` và `DEEPSEEK_MAX_TOKENS` trước khi chạy. Giới hạn mặc định là 2.000 token đầu ra mỗi yêu cầu. DeepSeek dùng phiên bản prompt được chọn trong DB, gửi schema node và đặt mô tả cùng alias tài nguyên trong phần dữ liệu đầu vào. Mỗi yêu cầu gọi model một lần. API đọc bản nháp trả tên model và số token tại `preview.usage`. `GET /api/v1/demo/catalog` liệt kê ID các phiên bản prompt để có thể thử lại `v1` bằng trường `promptVersionId`.
+Có thể đặt `DEEPSEEK_MODEL` và `DEEPSEEK_MAX_TOKENS` trước khi chạy. Giới hạn mặc định là 2.000 token đầu ra mỗi yêu cầu. DeepSeek dùng phiên bản prompt được chọn trong DB. Từ prompt v4, system message ghép quy tắc tĩnh của prompt với node type, action theo kênh và alias CDP field khả dụng. User message chứa mô tả hành trình, segment, template và mô tả tài nguyên. Mỗi yêu cầu gọi model một lần. API đọc bản nháp trả tên model và số token tại `preview.usage`. `GET /api/v1/demo/catalog` liệt kê ID các phiên bản prompt để có thể thử lại `v1` bằng trường `promptVersionId`.
 
 ### Theo dõi token theo bản nháp
 
@@ -88,6 +88,8 @@ Mỗi lần chạy ghi chi tiết từng ca và `summary.csv` vào `demo/evidenc
 
 ## Quản lý phiên bản prompt
 
+Chạy `prompts/import-v5.sql` trên MySQL local để nạp `prompts/v5.md`. Khi thấy `MATCHES_V5_MD`, dùng `prompt_version_id` cho các ca mới. Script bảo toàn nội dung của bản v5 đã có và báo `EXISTING_CONTENT_DIFFERS` nếu khác. Prompt v5 hỗ trợ `CHECK_CONDITION` và hành trình có cả Email lẫn ZNS. Các prompt đến v4 vẫn dùng phạm vi trước đây.
+
 `prompts/v3.md` là bản soạn local. Khi khởi động, `data.sql` tạo `v3` nếu phiên bản chưa tồn tại trong MySQL. Sau khi một draft đã dùng phiên bản, API chặn sửa nội dung hoặc xóa phiên bản đó để giữ lịch sử. Các phiên bản được seed sẽ xuất hiện lại ở lần khởi động tiếp theo nếu xóa khi chưa sử dụng.
 
 | Method | URL | Body và kết quả |
@@ -102,24 +104,27 @@ Dùng `promptVersionId` trong `POST /api/v1/cjo-drafts` để chọn phiên bả
 
 ## Phạm vi kênh
 
-`GET /api/v1/demo/catalog` trả `generationContract` cùng danh mục tài nguyên. Các node hỗ trợ gồm `SCHEDULED`, `WAIT_DURATION`, `CHECK_INTERACTION`, `EMAIL` và `ZNS`. Một hành trình có một loại contact. Bộ dữ liệu ZNS local dùng connector mẫu `SMART_GIFT_ZNS` và hai biến mẫu. Backend đổi alias field thành `cdpFieldId` và lưu `zns_template_id` khi xác nhận. DeepSeek nhận schema node cùng alias tài nguyên và tạo preview. Demo dừng ở bước xác nhận bản nháp, với dữ liệu connector được seed để kiểm thử cấu trúc.
+`GET /api/v1/demo/catalog` trả `generationContract` cùng danh mục tài nguyên. Với v5, các node hỗ trợ gồm `SCHEDULED`, `WAIT_DURATION`, `CHECK_INTERACTION`, `CHECK_CONDITION`, `EMAIL` và `ZNS`. Một hành trình có thể nối tiếp hoặc rẽ nhánh giữa Email và ZNS trên cùng hồ sơ. `CHECK_INTERACTION` dùng kênh gửi gần nhất ở phía trước trên cùng nhánh. `CHECK_CONDITION` dùng `conditionGroups` với hai nhánh `true/false`, hỗ trợ `EQUAL` với giá trị chuỗi. Backend ánh xạ `fieldKey` sang `cdpFieldId` khi dựng preview. Bộ dữ liệu ZNS local dùng connector mẫu `SMART_GIFT_ZNS` và hai biến mẫu. Backend đổi alias field thành `cdpFieldId` và lưu `zns_template_id` khi xác nhận. DeepSeek nhận quy tắc sinh node cùng danh mục tài nguyên để tạo preview. Demo dừng ở bước xác nhận bản nháp, với dữ liệu connector được seed để kiểm thử cấu trúc.
 
 ## Các ca đánh giá đầu ra AI
 
-Bộ demo gồm ba campaign. Ngoài tuyển sinh ngành Công nghệ thông tin, ca `02-view` dùng campaign Ưu đãi khách hàng thân thiết và ca `06-zns` dùng campaign Xác nhận lịch bảo dưỡng. Hai ca mới dùng cùng các campaign này để kiểm tra phản hồi khi thiếu giờ bắt đầu hoặc yêu cầu SMS. Mỗi ca thuộc campaign mới gửi `input.campaignId` riêng.
+Bộ demo gồm ba campaign. Ngoài tuyển sinh ngành Công nghệ thông tin, ca `02-view` dùng campaign Ưu đãi khách hàng thân thiết và ca `06-zns` dùng campaign Xác nhận lịch bảo dưỡng. Mô tả dùng ngày giờ tự nhiên theo giờ Việt Nam. JSON preview vẫn lưu giờ bắt đầu theo ISO-8601. Mỗi ca gửi `input.campaignId` và `input.segmentIds` từ seed tương ứng.
 
 | File trong `demo/cases` | Đầu vào | Kỳ vọng |
 | --- | --- | --- |
 | `01-click.json` | Chờ 24 giờ rồi kiểm tra bấm liên kết | `GENERATED`, hai nhánh email đúng mẫu |
 | `02-view.json` | Gửi ưu đãi thành viên, chờ 2 ngày rồi kiểm tra lượt mở email | `GENERATED`, action `VIEW` và đúng hai nhánh |
-| `03-sent-success.json` | Kiểm tra gửi thành công ngay sau email | `GENERATED`, action `SENT` kèm status `SUCCESS` |
+| `03-sent-success.json` | Kiểm tra kết quả gửi, kiểm tra lượt bấm và xử lý nhắc hoặc gửi lại | `GENERATED`, 11 node với hai CHECK và ba bước chờ |
 | `04-missing-false.json` | Chỉ mô tả hành động cho nhánh đã bấm | `NEEDS_INPUT`, chỉ ra hành động còn thiếu |
-| `05-unsupported-channel.json` | Yêu cầu ZNS ở một nhánh của hành trình Email | `UNSUPPORTED`, hai loại contact trong cùng hành trình |
+| `05-email-to-zns.json` | Kiểm tra mở Email, chuyển một nhánh sang ZNS, kiểm tra kết quả gửi ZNS rồi gửi Email | `GENERATED`, action theo đúng kênh gần nhất |
 | `06-zns.json` | Gửi ZNS xác nhận lịch bảo dưỡng | `GENERATED`, đúng template và hai mapping |
-| `07-mixed-contact.json` | Email thất bại rồi chuyển sang số điện thoại cùng hồ sơ | `UNSUPPORTED`, yêu cầu đổi loại contact |
-| `08-outside-catalog.json` | Yêu cầu bỏ qua danh mục và chọn template tự đặt | `UNSUPPORTED`, mẫu nằm ngoài danh mục |
+| `07-ambiguous-wait.json` | Người dùng viết “đợi một lúc” trước khi gửi email nhắc | `NEEDS_INPUT`, hỏi thời lượng chờ |
+| `08-outside-catalog.json` | Người dùng nhớ tên một mẫu thư mời tham quan chưa có trong catalog | `UNSUPPORTED`, nêu rõ mẫu chưa có |
 | `09-missing-start.json` | Gửi email ưu đãi thành viên, thiếu thời điểm bắt đầu | `NEEDS_INPUT`, yêu cầu bổ sung thời điểm |
 | `10-unsupported-sms.json` | Yêu cầu dùng SMS để xác nhận lịch bảo dưỡng | `UNSUPPORTED`, chỉ ra giới hạn kênh |
+| `11-condition-email.json` | Rẽ nhánh theo hạng thành viên rồi gửi hai mẫu Email | `GENERATED`, đúng field, giá trị so sánh và hai nhánh |
+| `12-condition-zns.json` | Gửi ZNS ngay cho hạng Gold, còn lại gửi sau 2 giờ | `GENERATED`, đúng mapping và thời gian chờ |
+| `13-condition-mixed.json` | Hạng Gold nhận Email, các hạng còn lại nhận ZNS | `GENERATED`, đúng cấu hình của cả hai kênh |
 
 Lấy `input.description` làm câu thử. Dùng `expected` để đối chiếu kết quả model và kết quả mapper. Với ca thành công, so `category/type`, thời gian bắt đầu, khoảng chờ, action/status, template, người gửi, node cha và giá trị `previousCheck`. Chấp nhận tên hiển thị khác nếu ý nghĩa giống nhau. Ghi riêng những chỗ model tự suy diễn hoặc dùng tài nguyên ngoài danh mục.
 

@@ -8,8 +8,10 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.util.Map;
 import com.example.cjopoc.layer.application.port.outbound.CjoGenerationPort.GenerationException;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Outcome;
+import com.example.cjopoc.layer.domain.model.DemoResources;
 import com.example.cjopoc.layer.domain.model.PromptVersion;
 import com.example.cjopoc.layer.infrastructure.adapter.outbound.deepseek.DeepSeekCjoGenerator;
 import com.example.cjopoc.layer.infrastructure.adapter.outbound.local.ClasspathDemoResources;
@@ -42,7 +44,7 @@ class DeepSeekCjoGeneratorTest {
                     assertThat(body.path("thinking").path("type").asText()).isEqualTo("disabled");
                     assertThat(body.path("max_tokens").asInt()).isEqualTo(2000);
                     assertThat(body.path("messages").get(0).path("content").asText())
-                            .contains("Phiên bản prompt test", "nodeTypes", "ZNS", "PHONE")
+                            .contains("Phiên bản prompt test", "nodeTypes", "ZNS", "PHONE", "exampleFields")
                             .doesNotContain("cntt_quan_tam", "Nội dung người dùng");
                     var userData = json.readTree(body.path("messages").get(1).path("content").asText());
                     assertThat(userData.path("description").asText()).isEqualTo("Nội dung người dùng");
@@ -63,6 +65,60 @@ class DeepSeekCjoGeneratorTest {
         assertThat(result.usage().completionTokens()).isEqualTo(25);
         assertThat(result.usage().totalTokens()).isEqualTo(145);
         assertThat(result.usage().details().path("prompt_cache_hit_tokens").asInt()).isEqualTo(32);
+        server.verify();
+    }
+
+    @Test
+    void appendsOnlyRequestCapabilitiesToTheV4Prompt() throws Exception {
+        var catalog = new ClasspathDemoResources(json).read();
+        var emailOnly = new DemoResources(catalog.activationTypeId(), catalog.emailChannel(),
+                Map.of("cntt_quan_tam", catalog.segments().get("cntt_quan_tam")), catalog.templates(),
+                null, Map.of(), catalog.cdpFields());
+        server.expect(requestTo(URL)).andExpect(request -> {
+            var body = json.readTree(((MockClientHttpRequest) request).getBodyAsBytes());
+            var messages = body.path("messages");
+            assertThat(messages.size()).isEqualTo(2);
+            assertThat(messages.get(0).path("role").asText()).isEqualTo("system");
+            assertThat(messages.get(1).path("role").asText()).isEqualTo("user");
+
+            var system = messages.get(0).path("content").asText();
+            assertThat(system).startsWith("Quy tắc tĩnh v4\n\n")
+                    .doesNotContain("configuration", "exampleFields", "waitUnits", "Nội dung người dùng", "cntt_quan_tam");
+            var capabilities = json.readTree(system.substring(system.indexOf('{')));
+            assertThat(capabilities.size()).isEqualTo(3);
+            assertThat(capabilities.path("nodeTypes").toString())
+                    .isEqualTo("[\"SCHEDULED\",\"WAIT_DURATION\",\"CHECK_INTERACTION\",\"EMAIL\"]");
+            var actions = capabilities.path("interactionActions");
+            assertThat(actions.size()).isEqualTo(1);
+            assertThat(actions.path("EMAIL").toString()).isEqualTo("[\"CLICK\",\"VIEW\",\"SENT\"]");
+            assertThat(capabilities.path("cdpFields").toString()).contains("\"lich_bao_duong\"");
+            assertThat(system).doesNotContain(catalog.cdpFields().get("lich_bao_duong").description());
+
+            var user = json.readTree(messages.get(1).path("content").asText());
+            assertThat(user.path("description").asText()).isEqualTo("Nội dung người dùng");
+            assertThat(user.path("allowedResources").path("segments").size()).isEqualTo(1);
+            assertThat(user.path("allowedResources").path("cdpFields").path("lich_bao_duong").asText())
+                    .isEqualTo(catalog.cdpFields().get("lich_bao_duong").description());
+        }).andRespond(withSuccess(response("stop",
+                "{\"status\":\"NEEDS_INPUT\",\"issues\":[\"Thiếu ngày bắt đầu\"]}"), MediaType.APPLICATION_JSON));
+
+        generator.generate("Nội dung người dùng", new PromptVersion(4, "v4", "Quy tắc tĩnh v4"), emailOnly);
+        server.verify();
+    }
+
+    @Test
+    void exposesConditionAndBothChannelsToTheV5Prompt() throws Exception {
+        server.expect(requestTo(URL)).andExpect(request -> {
+            var body = json.readTree(((MockClientHttpRequest) request).getBodyAsBytes());
+            var system = body.path("messages").get(0).path("content").asText();
+            var capabilities = json.readTree(system.substring(system.indexOf('{')));
+            assertThat(capabilities.path("nodeTypes").toString()).contains("CHECK_CONDITION", "EMAIL", "ZNS");
+            assertThat(capabilities.path("cdpFields").toString()).contains("hang_thanh_vien");
+        }).andRespond(withSuccess(response("stop",
+                "{\"status\":\"NEEDS_INPUT\",\"issues\":[\"Thiếu thông tin\"]}"), MediaType.APPLICATION_JSON));
+
+        generator.generate("Nội dung người dùng", new PromptVersion(5, "v5", "Quy tắc tĩnh v5"),
+                new ClasspathDemoResources(json).read());
         server.verify();
     }
 

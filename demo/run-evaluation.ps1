@@ -35,6 +35,21 @@ function Get-NodeSpecs($nodeRequests) {
             'WAIT_DURATION' {
                 @{ amount = $body.configuration.waitDuration.amount; unit = $body.configuration.waitDuration.unit }
             }
+            'CHECK_CONDITION' {
+                $condition = $body.configuration.checkCondition
+                $groups = @(foreach ($group in $condition.conditionGroups) {
+                    $items = @($group.conditionItems | ForEach-Object {
+                        [ordered]@{
+                            cdpFieldId = $_.cdpFieldId
+                            comparisonOperator = $_.comparisonOperator
+                            cdpFieldValue = $_.cdpFieldValue
+                        } | ConvertTo-Json -Compress -Depth 5
+                    } | Sort-Object -CaseSensitive)
+                    [ordered]@{ logicalOperator = $group.logicalOperator; conditionItems = $items } |
+                        ConvertTo-Json -Compress -Depth 7
+                })
+                @{ logicalOperator = $condition.logicalOperator; conditionGroups = @($groups | Sort-Object -CaseSensitive) }
+            }
             'CHECK_INTERACTION' {
                 @{ action = $body.configuration.checkInteraction.action; status = $body.configuration.checkInteraction.status }
             }

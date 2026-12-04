@@ -2,7 +2,7 @@
   "caseId": "10-unsupported-sms",
   "input": {
     "campaignId": "10000000-0000-4000-8000-000000000003",
-    "description": "Dùng segment khách đã đặt lịch bảo dưỡng (khach_da_dat_lich_bao_duong). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi tin nhắn SMS xác nhận lịch bảo dưỡng tới số điện thoại, bắt buộc dùng kênh SMS.",
+    "description": "Dùng segment khách đã đặt lịch bảo dưỡng (khach_da_dat_lich_bao_duong). Bắt đầu lúc 8 giờ sáng ngày 15 tháng 1 năm 2027, giờ Việt Nam. Gửi tin nhắn SMS xác nhận lịch bảo dưỡng tới số điện thoại, bắt buộc dùng kênh SMS.",
     "segmentIds": [
       "50000000-0000-4000-8000-000000000012"
     ]

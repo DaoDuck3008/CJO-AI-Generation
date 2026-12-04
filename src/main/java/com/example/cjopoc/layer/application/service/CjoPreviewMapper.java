@@ -5,7 +5,6 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,7 +27,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CjoPreviewMapper {
-    public Preview map(CjoDraft draft, Result result, DemoResources resources) {
+    public Preview map(CjoDraft draft, Result result, DemoResources resources, boolean extendedJourney) {
         require(result != null && result.status() != null, "Kết quả sinh thiếu trạng thái.");
         if (result.status() != Outcome.GENERATED) {
             var issues = result.issues() == null ? List.<String>of()
@@ -40,26 +39,27 @@ public class CjoPreviewMapper {
 
         require(validName(result.name()), "Tên activation chưa hợp lệ.");
         var segmentIds = resolveSegmentIds(result, resources);
-        var available = CjoNodeCatalog.available(resources).stream()
+        var available = CjoNodeCatalog.available(resources, extendedJourney).stream()
                 .map(CjoNodeCatalog.NodeSpec::type).collect(Collectors.toSet());
         var nodes = orderedNodes(result.nodes(), available);
         boolean hasEmail = nodes.stream().anyMatch(node -> node.type() == ActivationNodeType.EMAIL);
         boolean hasZns = nodes.stream().anyMatch(node -> node.type() == ActivationNodeType.ZNS);
-        require(!hasEmail || !hasZns, "Hành trình cần một loại contact. Không trộn EMAIL và ZNS.");
+        require(extendedJourney || !hasEmail || !hasZns,
+                "Phiên bản prompt này chưa hỗ trợ trộn EMAIL và ZNS.");
         var references = new HashMap<String, UUID>();
-        var upstreamChannel = new HashSet<String>();
+        var upstreamChannels = new HashMap<String, ActivationNodeType>();
         var requests = new ArrayList<NodeRequest>();
 
         for (Node node : nodes) {
-            boolean hasEarlierChannel = upstreamChannel.contains(node.previousKey());
-            require(node.type() != ActivationNodeType.CHECK_INTERACTION || hasEarlierChannel,
+            var previousChannel = upstreamChannels.get(node.previousKey());
+            require(node.type() != ActivationNodeType.CHECK_INTERACTION || previousChannel != null,
                     "CHECK_INTERACTION cần một node CHANNEL phía trước.");
-            if (hasEarlierChannel || node.type() == ActivationNodeType.EMAIL || node.type() == ActivationNodeType.ZNS) {
-                upstreamChannel.add(node.key());
-            }
+            var channel = node.type() == ActivationNodeType.EMAIL || node.type() == ActivationNodeType.ZNS
+                    ? node.type() : previousChannel;
+            upstreamChannels.put(node.key(), channel);
             UUID id = UUID.randomUUID();
             requests.add(new NodeRequest(node.key(), id,
-                    toBody(draft.id(), node, references.get(node.previousKey()), resources, hasZns)));
+                    toBody(draft.id(), node, references.get(node.previousKey()), resources, previousChannel)));
             references.put(node.key(), id);
         }
 
@@ -103,8 +103,8 @@ public class CjoPreviewMapper {
         while (!queue.isEmpty()) {
             Node node = queue.remove();
             var successors = children.getOrDefault(node.key(), List.of());
-            require(node.type() != ActivationNodeType.CHECK_INTERACTION || successors.size() == 2,
-                    "CHECK_INTERACTION cần đủ hai nhánh.");
+            require(!isBinaryCheck(node.type()) || successors.size() == 2,
+                    node.type() + " cần đủ hai nhánh.");
             ordered.add(node);
             queue.addAll(successors);
         }
@@ -117,18 +117,23 @@ public class CjoPreviewMapper {
         require(parent != null, "Không tìm thấy node cha: " + key);
         require(successors.stream().noneMatch(node -> node.type() == ActivationNodeType.SCHEDULED),
                 "SCHEDULED chỉ được dùng làm node gốc.");
-        if (parent.type() == ActivationNodeType.CHECK_INTERACTION) {
+        if (isBinaryCheck(parent.type())) {
             require(successors.size() == 2 && successors.getFirst().previousCheck() != null
                     && successors.getLast().previousCheck() != null
                     && !Objects.equals(successors.getFirst().previousCheck(), successors.getLast().previousCheck()),
-                    "CHECK_INTERACTION cần một nhánh true và một nhánh false.");
+                    parent.type() + " cần một nhánh true và một nhánh false.");
         } else {
             require(successors.size() == 1 && successors.getFirst().previousCheck() == null,
                     "Node thường chỉ có tối đa một node con và không dùng previousCheck.");
         }
     }
 
-    private NodeBody toBody(UUID draftId, Node node, UUID previousId, DemoResources resources, boolean znsJourney) {
+    private boolean isBinaryCheck(ActivationNodeType type) {
+        return type == ActivationNodeType.CHECK_INTERACTION || type == ActivationNodeType.CHECK_CONDITION;
+    }
+
+    private NodeBody toBody(UUID draftId, Node node, UUID previousId, DemoResources resources,
+            ActivationNodeType previousChannel) {
         UUID connectorId = null;
         UUID credentialId = null;
         UUID templateId = null;
@@ -151,7 +156,8 @@ public class CjoPreviewMapper {
             case CHECK_INTERACTION -> {
                 var check = configuration(node.configuration(), "checkInteraction", Set.of("action", "status"));
                 var action = check.path("action").asText();
-                var actions = znsJourney ? CjoNodeCatalog.ZNS_ACTIONS : CjoNodeCatalog.EMAIL_ACTIONS;
+                var actions = previousChannel == ActivationNodeType.ZNS
+                        ? CjoNodeCatalog.ZNS_ACTIONS : CjoNodeCatalog.EMAIL_ACTIONS;
                 require(actions.contains(action), "Action checkInteraction chưa hợp lệ cho kênh đang dùng.");
                 var checkConfig = config.putObject("checkInteraction").put("action", action);
                 if (action.equals("SENT")) {
@@ -163,6 +169,8 @@ public class CjoPreviewMapper {
                     require(!check.hasNonNull("status"), "Chỉ thêm status cho action SENT.");
                 }
             }
+            case CHECK_CONDITION ->
+                    config.set("checkCondition", mapCheckCondition(node.configuration(), resources));
             case EMAIL -> {
                 require(node.configuration() == null || node.configuration().isNull()
                                 || (node.configuration().isObject() && node.configuration().isEmpty()),
@@ -186,6 +194,41 @@ public class CjoPreviewMapper {
         }
         return new NodeBody(draftId, node.name(), node.type().getCategory(), node.type(),
                 previousId, node.previousCheck(), connectorId, credentialId, templateId, znsTemplateId, config, false);
+    }
+
+    private JsonNode mapCheckCondition(JsonNode configuration, DemoResources resources) {
+        var check = configuration(configuration, "checkCondition", Set.of("logicalOperator", "conditionGroups"));
+        var config = JsonNodeFactory.instance.objectNode().put("logicalOperator", logicalOperator(check));
+        var groups = check.path("conditionGroups");
+        require(groups.isArray() && !groups.isEmpty(), "CHECK_CONDITION cần ít nhất một conditionGroup.");
+        var mappedGroups = config.putArray("conditionGroups");
+        for (var group : groups) {
+            require(onlyFields(group, Set.of("logicalOperator", "conditionItems")), "Condition group sai cấu trúc.");
+            var items = group.path("conditionItems");
+            require(items.isArray() && !items.isEmpty(), "Condition group cần ít nhất một conditionItem.");
+            var mappedItems = mappedGroups.addObject().put("logicalOperator", logicalOperator(group))
+                    .putArray("conditionItems");
+            for (var item : items) {
+                require(onlyFields(item, Set.of("fieldKey", "comparisonOperator", "cdpFieldValue")),
+                        "Condition item sai cấu trúc.");
+                var fieldKey = item.path("fieldKey").asText();
+                var field = resources.cdpFields().get(fieldKey);
+                require(field != null, "CDP field của CHECK_CONDITION nằm ngoài danh mục: " + fieldKey);
+                require("EQUAL".equals(item.path("comparisonOperator").asText()),
+                        "CHECK_CONDITION trong POC chỉ hỗ trợ EQUAL.");
+                var value = item.path("cdpFieldValue");
+                require(value.isTextual() && !value.asText().isBlank(), "EQUAL cần cdpFieldValue dạng chuỗi.");
+                mappedItems.addObject().put("cdpFieldId", field.id().toString())
+                        .put("comparisonOperator", "EQUAL").put("cdpFieldValue", value.asText().strip());
+            }
+        }
+        return config;
+    }
+
+    private String logicalOperator(JsonNode condition) {
+        var operator = condition.path("logicalOperator").asText();
+        require("AND".equals(operator) || "OR".equals(operator), "logicalOperator phải là AND hoặc OR.");
+        return operator;
     }
 
     private JsonNode mapZnsConfiguration(JsonNode configuration, DemoResources.ZnsTemplate template,
