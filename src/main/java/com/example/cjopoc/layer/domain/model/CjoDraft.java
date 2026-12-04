@@ -11,7 +11,7 @@ public record CjoDraft(
                 UUID id, UUID campaignId, long promptVersionId, String description,
                 Status status, Preview preview, String error) {
         public enum Status {
-                PENDING, RUNNING, READY_FOR_REVIEW, NEEDS_INPUT, UNSUPPORTED, FAILED, DRAFT
+                PENDING, RUNNING, READY_FOR_REVIEW, NEEDS_INPUT, UNSUPPORTED, FAILED, DRAFT, CONFIRMED
         }
 
         public enum Outcome {
@@ -21,9 +21,14 @@ public record CjoDraft(
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public record Preview(
                         Outcome modelStatus, String segmentKey, ActivationRequest activationRequest,
-                        List<NodeRequest> nodeRequests, String issue, GenerationUsage usage) {
+                        List<NodeRequest> nodeRequests, String issue, GenerationUsage usage, List<UUID> segmentIds) {
+                public Preview(Outcome modelStatus, String segmentKey, ActivationRequest activationRequest,
+                               List<NodeRequest> nodeRequests, String issue, GenerationUsage usage) {
+                        this(modelStatus, segmentKey, activationRequest, nodeRequests, issue, usage, null);
+                }
+
                 public Preview withUsage(GenerationUsage updatedUsage) {
-                        return new Preview(modelStatus, segmentKey, activationRequest, nodeRequests, issue, updatedUsage);
+                        return new Preview(modelStatus, segmentKey, activationRequest, nodeRequests, issue, updatedUsage, segmentIds);
                 }
         }
 
@@ -44,7 +49,8 @@ public record CjoDraft(
                         UUID activationId, String name, ActivationNodeCategory category, ActivationNodeType type,
                         @JsonInclude(JsonInclude.Include.ALWAYS) UUID previousId,
                         @JsonInclude(JsonInclude.Include.ALWAYS) Boolean previousCheck,
-                        UUID connectorId, UUID credentialId, UUID emailTemplateId, JsonNode configuration,
+                        UUID connectorId, UUID credentialId, UUID emailTemplateId, String znsTemplateId,
+                        JsonNode configuration,
                         boolean hasDataSource) {
         }
 }

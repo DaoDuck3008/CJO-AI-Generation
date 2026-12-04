@@ -1,12 +1,14 @@
 package com.example.cjopoc.layer.infrastructure.adapter.inbound.web.controller;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 import com.example.cjopoc.layer.application.port.inbound.CjoDraftUseCase;
 import com.example.cjopoc.layer.application.port.inbound.CjoDraftUseCase.DraftException;
 import com.example.cjopoc.layer.domain.model.CjoDraft;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +31,8 @@ public class CjoDraftController {
 
     @PostMapping
     public ResponseEntity<CjoDraftUseCase.Submission> submit(@Valid @RequestBody SubmitRequest request) {
-        var submission = drafts.submit(request.description(), request.campaignId(), request.promptVersionId());
+        var submission = drafts.submit(request.description(), request.campaignId(), request.promptVersionId(),
+                request.segmentIds());
         var path = URI.create("/api/v1/cjo-drafts/" + submission.id());
         var status = submission.queued() ? HttpStatus.ACCEPTED : HttpStatus.SERVICE_UNAVAILABLE;
 
@@ -59,6 +62,7 @@ public class CjoDraftController {
     public record SubmitRequest(
             @NotBlank @Size(max = 4000) String description,
             UUID campaignId,
-            @Positive Long promptVersionId) {
+            @Positive Long promptVersionId,
+            @Size(min = 1, max = CjoDraftUseCase.MAX_SEGMENT_IDS) List<@NotNull UUID> segmentIds) {
     }
 }

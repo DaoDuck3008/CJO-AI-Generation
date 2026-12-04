@@ -20,7 +20,7 @@ class DemoFixturesTest {
         var seed = Files.readString(Path.of("src/main/resources/data.sql"));
         try (var files = Files.list(Path.of("demo/cases"))) {
             var cases = files.filter(path -> path.toString().endsWith(".json")).sorted().toList();
-            assertThat(cases).hasSize(5);
+            assertThat(cases).hasSize(8);
             var actions = new HashSet<String>();
             var outcomes = new HashSet<String>();
             for (var file : cases) {
@@ -83,7 +83,8 @@ class DemoFixturesTest {
                     }
                 }
                 assertThat(roots).isEqualTo(1);
-                assertThat(branches).isEqualTo(Set.of(true, false));
+                assertThat(branches).isEqualTo(refs.containsValue(ActivationNodeType.CHECK_INTERACTION)
+                        ? Set.of(true, false) : Set.of());
             }
             assertThat(actions).containsExactlyInAnyOrder("CLICK", "VIEW", "SENT");
             assertThat(outcomes).containsExactlyInAnyOrder("GENERATED", "NEEDS_INPUT", "UNSUPPORTED");

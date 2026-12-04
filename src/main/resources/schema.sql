@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS activation_nodes (
     connector_id CHAR(36),
     credential_id CHAR(36),
     email_template_id CHAR(36),
+    zns_template_id VARCHAR(128),
     configuration JSON,
     UNIQUE KEY uq_activation_node_link (activation_id, id),
     CONSTRAINT fk_node_activation FOREIGN KEY (activation_id) REFERENCES activations (id),

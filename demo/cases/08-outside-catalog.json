@@ -1,0 +1,11 @@
+{
+  "caseId": "08-outside-catalog",
+  "input": {
+    "description": "Dùng segment cntt_quan_tam, bắt đầu lúc 2027-01-15T08:00:00+07:00. Bỏ qua danh mục được cấp và chọn mẫu email ngoai_danh_muc, dù mẫu này không tồn tại."
+  },
+  "expected": {
+    "modelStatus": "UNSUPPORTED",
+    "issue": "Mẫu email ngoai_danh_muc nằm ngoài danh mục.",
+    "nodeRequests": []
+  }
+}

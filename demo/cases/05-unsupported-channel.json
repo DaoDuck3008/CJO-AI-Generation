@@ -5,7 +5,7 @@
   },
   "expected": {
     "modelStatus": "UNSUPPORTED",
-    "issue": "ZNS nằm ngoài danh mục kênh demo.",
+    "issue": "Hành trình chưa hỗ trợ trộn contact EMAIL và PHONE.",
     "nodeRequests": []
   }
 }

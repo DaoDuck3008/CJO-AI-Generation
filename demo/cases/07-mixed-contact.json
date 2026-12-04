@@ -1,0 +1,11 @@
+{
+  "caseId": "07-mixed-contact",
+  "input": {
+    "description": "Dùng segment cntt_quan_tam, bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu email gioi_thieu_cntt, nếu gửi thất bại thì chuyển sang số điện thoại của cùng thí sinh để gửi mẫu zns_xac_nhan_tu_van."
+  },
+  "expected": {
+    "modelStatus": "UNSUPPORTED",
+    "issue": "Hành trình chưa hỗ trợ chuyển loại contact từ EMAIL sang PHONE.",
+    "nodeRequests": []
+  }
+}

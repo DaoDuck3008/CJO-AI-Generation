@@ -9,6 +9,7 @@ import com.example.cjopoc.layer.domain.model.CjoDraft;
 import com.example.cjopoc.layer.domain.model.CjoDraft.GenerationUsage;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Preview;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Status;
+import com.example.cjopoc.layer.domain.model.PromptVersion;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -34,13 +35,22 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void create(CjoDraft draft) {
+    public Optional<PromptVersion> create(CjoDraft draft) {
+        var selectedPrompt = jdbc.query("""
+                SELECT id, version, content FROM prompt_versions WHERE id = :id FOR UPDATE
+                """, new MapSqlParameterSource("id", draft.promptVersionId()),
+                (row, index) -> new PromptVersion(row.getLong("id"), row.getString("version"), row.getString("content")))
+                .stream().findFirst();
+        if (selectedPrompt.isEmpty()) {
+            return Optional.empty();
+        }
         jdbc.update("""
                 INSERT INTO activations (id, campaign_id, prompt_version_id, user_request, status)
                 VALUES (:id, :campaign, :prompt, :description, :status)
                 """, idParameter(draft.id()).addValue("campaign", draft.campaignId().toString())
                 .addValue("prompt", draft.promptVersionId()).addValue("description", draft.description())
                 .addValue("status", draft.status().name()));
+        return selectedPrompt;
     }
 
     @Override
@@ -83,16 +93,16 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
             var body = node.body();
             jdbc.update("""
                     INSERT INTO activation_nodes (id, activation_id, previous_id, previous_check, category,
-                        type, name, connector_id, credential_id, email_template_id, configuration)
+                        type, name, connector_id, credential_id, email_template_id, zns_template_id, configuration)
                     VALUES (:id, :activation, :parent, :branch, :category,
-                        :type, :name, :connector, :credential, :template, :config)
+                        :type, :name, :connector, :credential, :template, :znsTemplate, :config)
                     """, idParameter(node.referenceId()).addValue("activation", body.activationId().toString())
                     .addValue("parent", uuidText(body.previousId())).addValue("branch", body.previousCheck())
                     .addValue("category", body.category().name()).addValue("type", body.type().name())
                     .addValue("name", body.name()).addValue("connector", uuidText(body.connectorId()))
                     .addValue("credential", uuidText(body.credentialId()))
                     .addValue("template", uuidText(body.emailTemplateId()))
-                    .addValue("config", writeJson(body.configuration())));
+                    .addValue("znsTemplate", body.znsTemplateId()).addValue("config", writeJson(body.configuration())));
         }
     }
 

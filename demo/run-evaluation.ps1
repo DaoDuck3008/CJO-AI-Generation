@@ -42,6 +42,13 @@ function Get-NodeSpecs($nodeRequests) {
                 @{ connectorId = $body.connectorId; credentialId = $body.credentialId
                    emailTemplateId = $body.emailTemplateId; senderEmail = $body.configuration.email.senderEmail }
             }
+            'ZNS' {
+                $mappings = @($body.configuration.zns.fieldMappings | Sort-Object outputField | ForEach-Object {
+                    [ordered]@{ outputField = $_.outputField; cdpFieldId = $_.cdpFieldId }
+                })
+                @{ connectorId = $body.connectorId; credentialId = $body.credentialId
+                   znsTemplateId = $body.znsTemplateId; fieldMappings = $mappings }
+            }
         }
         $sorted = [ordered]@{}
         foreach ($key in ($configuration.Keys | Sort-Object)) {
@@ -78,7 +85,7 @@ function Compare-Preview($expected, $draft) {
         return 'DIFFERENT'
     }
 
-    if ($draft.status -notin 'READY_FOR_REVIEW', 'DRAFT' -or
+    if ($draft.status -notin 'READY_FOR_REVIEW', 'CONFIRMED' -or
         $preview.segmentKey -cne $expected.segmentKey -or
         $preview.activationRequest.activationTypeId -cne $expected.activationRequest.activationTypeId -or
         $preview.activationRequest.campaignId -cne $expected.activationRequest.campaignId -or

@@ -1,0 +1,66 @@
+{
+  "caseId": "06-zns",
+  "input": {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận tư vấn (zns_xac_nhan_tu_van) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_tu_van từ field lich_tu_van."
+  },
+  "expected": {
+    "modelStatus": "GENERATED",
+    "segmentKey": "cntt_quan_tam",
+    "activationRequest": {
+      "campaignId": "10000000-0000-4000-8000-000000000001",
+      "name": "Xác nhận tư vấn qua ZNS",
+      "activationTypeId": "20000000-0000-4000-8000-000000000001",
+      "hasDataSource": false
+    },
+    "nodeRequests": [
+      {
+        "nodeKey": "start",
+        "referenceId": "80000000-0000-4000-8000-000000000001",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Bắt đầu",
+          "category": "STARTER",
+          "type": "SCHEDULED",
+          "previousId": null,
+          "previousCheck": null,
+          "configuration": {
+            "scheduled": {
+              "startAt": "2027-01-15T01:00:00Z"
+            }
+          },
+          "hasDataSource": false
+        }
+      },
+      {
+        "nodeKey": "zns",
+        "referenceId": "80000000-0000-4000-8000-000000000002",
+        "body": {
+          "activationId": "70000000-0000-4000-8000-000000000001",
+          "name": "Xác nhận tư vấn qua ZNS",
+          "category": "CHANNEL",
+          "type": "ZNS",
+          "previousId": "80000000-0000-4000-8000-000000000001",
+          "previousCheck": null,
+          "connectorId": "30000000-0000-4000-8000-000000000002",
+          "credentialId": "40000000-0000-4000-8000-000000000002",
+          "znsTemplateId": "zns-demo-101",
+          "configuration": {
+            "zns": {
+              "fieldMappings": [
+                {
+                  "outputField": "ho_ten",
+                  "cdpFieldId": "70000000-0000-4000-8000-000000000011"
+                },
+                {
+                  "outputField": "lich_tu_van",
+                  "cdpFieldId": "70000000-0000-4000-8000-000000000012"
+                }
+              ]
+            }
+          },
+          "hasDataSource": false
+        }
+      }
+    ]
+  }
+}

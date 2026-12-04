@@ -25,9 +25,13 @@ Phase 2 dùng adapter giả lập từ `src/main/resources/demo/mock-generation.
 
 | API | Kết quả |
 | --- | --- |
-| `POST /api/v1/cjo-drafts` | Nhận `description`, tùy chọn `campaignId` và `promptVersionId`. Mặc định dùng campaign seed và phiên bản prompt mới nhất. Trả HTTP 202 kèm `id` và header `Location`. |
+| `POST /api/v1/cjo-drafts` | Nhận `description`, `segmentIds` và các trường tùy chọn `campaignId`, `promptVersionId`. Mặc định dùng campaign seed và phiên bản prompt mới nhất. Trả HTTP 202 kèm `id` và header `Location`. |
 | `GET /api/v1/cjo-drafts/{id}` | Đọc tiến trình, preview hoặc lỗi. Khi thấy `READY_FOR_REVIEW`, có thể lấy preview để đối chiếu. |
-| `POST /api/v1/cjo-drafts/{id}/confirm` | Lưu node trong một transaction và chuyển sang `DRAFT`. Gửi lại với cùng ID trả bản đã lưu. Ca chưa sẵn sàng trả HTTP 409. |
+| `POST /api/v1/cjo-drafts/{id}/confirm` | Lưu node trong một transaction và chuyển sang `CONFIRMED`. Gửi lại với cùng ID trả bản đã lưu. Ca chưa sẵn sàng trả HTTP 409. |
+
+`segmentIds` nhận từ 1 đến 20 UUID của segment. Lấy ID từ `resources.segments` trong `GET /api/v1/demo/catalog`. Khi danh mục chỉ có một segment, có thể bỏ trường này để dùng segment đó. Danh sách rỗng, ID không khả dụng hoặc thiếu lựa chọn khi danh mục có nhiều segment sẽ trả HTTP 400.
+
+DeepSeek nhận alias và mô tả của các segment đã chọn. Backend kiểm tra `segmentKey` trong kết quả theo cùng danh sách đã gửi. Khi mô tả không nhắc đến segment, model trả `useAllSegments: true` và backend dùng toàn bộ tập đã chọn. Danh sách ID được trả tại `preview.segmentIds`. Adapter local lọc dữ liệu seed. Khi nối production, adapter có thể triển khai `readForSegments` bằng truy vấn theo ID và phạm vi workspace.
 
 Chạy ví dụ sau từ thư mục repo sau khi ứng dụng đã khởi động.
 
@@ -40,7 +44,7 @@ $draft = Invoke-RestMethod -Uri $uri
 $draft | ConvertTo-Json -Depth 16
 ```
 
-Nếu trạng thái đang là `PENDING` hoặc `RUNNING`, gọi lại GET. Sau khi đối chiếu preview, xác nhận bằng lệnh dưới đây.
+Nếu trạng thái đang là `PENDING` hoặc `RUNNING`, gọi lại GET. Sau khi đối chiếu preview, xác nhận bằng lệnh dưới đây. `CONFIRMED` nghĩa là người dùng đã chấp nhận hành trình và backend đã lưu các node. Khi khởi động, ứng dụng đổi các bản `DRAFT` cũ có preview và node đã lưu sang `CONFIRMED`.
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri "$uri/confirm" | ConvertTo-Json -Depth 16
@@ -60,7 +64,7 @@ $env:DEEPSEEK_API_KEY = Read-Host 'DeepSeek API key' -MaskInput
 mvn spring-boot:run
 ```
 
-Model mặc định là `deepseek-flash`, với giới hạn 2.000 token đầu ra mỗi yêu cầu. Có thể đặt `DEEPSEEK_MODEL` và `DEEPSEEK_MAX_TOKENS` trước khi chạy. Provider mặc định khi không chọn là `fixture`. Chế độ DeepSeek đọc prompt `v2` theo mặc định và chỉ gửi mô tả cùng alias tài nguyên. Mỗi yêu cầu gọi model một lần. API đọc bản nháp trả tên model và số token tại `preview.usage`. `GET /api/v1/demo/catalog` liệt kê ID các phiên bản prompt để có thể thử lại `v1` bằng trường `promptVersionId`.
+Có thể đặt `DEEPSEEK_MODEL` và `DEEPSEEK_MAX_TOKENS` trước khi chạy. Giới hạn mặc định là 2.000 token đầu ra mỗi yêu cầu. Provider mặc định khi không chọn là `fixture`. Chế độ DeepSeek dùng phiên bản prompt được chọn trong DB, gửi schema node và đặt mô tả cùng alias tài nguyên trong phần dữ liệu đầu vào. Mỗi yêu cầu gọi model một lần. API đọc bản nháp trả tên model và số token tại `preview.usage`. `GET /api/v1/demo/catalog` liệt kê ID các phiên bản prompt để có thể thử lại `v1` bằng trường `promptVersionId`.
 
 ### Theo dõi token theo bản nháp
 
@@ -85,7 +89,25 @@ pwsh -File demo/run-evaluation.ps1
 
 Mỗi lần chạy ghi chi tiết từng ca và `summary.csv` vào `demo/evidence`. Cột `Model` giúp nhận biết kết quả từ DeepSeek. `STRUCTURE_MATCH` nghĩa là node, cấu hình, template và đường đi khớp mẫu. Script đối chiếu graph theo quan hệ cha–con và giữ nguyên khác biệt ở tên hiển thị trong JSON để bạn xem lại. `REVIEW_REASON` nghĩa là trạng thái ca âm tính khớp và cần đọc lý do để xác nhận đúng nghiệp vụ. Script dừng ở bước xem preview, nên bạn có thể đối chiếu trước khi gọi endpoint `confirm`.
 
-## Năm ca đánh giá đầu ra AI
+## Quản lý phiên bản prompt
+
+`prompts/v3.md` là bản soạn local. Khi khởi động, `data.sql` tạo `v3` nếu phiên bản chưa tồn tại trong MySQL. Sau khi một draft đã dùng phiên bản, API chặn sửa nội dung hoặc xóa phiên bản đó để giữ lịch sử. Các phiên bản được seed sẽ xuất hiện lại ở lần khởi động tiếp theo nếu xóa khi chưa sử dụng.
+
+| Method | URL | Body và kết quả |
+| --- | --- | --- |
+| GET | /api/v1/prompt-versions | Danh sách prompt, gồm nội dung và ID |
+| GET | /api/v1/prompt-versions/{id} | Chi tiết một prompt |
+| POST | /api/v1/prompt-versions | `{"version":"v4","content":"Nội dung prompt"}` → 201 |
+| PUT | /api/v1/prompt-versions/{id} | `{"content":"Nội dung đã sửa"}` → 200 |
+| DELETE | /api/v1/prompt-versions/{id} | Xóa phiên bản chưa sử dụng → 204 |
+
+Dùng `promptVersionId` trong `POST /api/v1/cjo-drafts` để chọn phiên bản cụ thể. Khi bỏ qua ID, ứng dụng chọn phiên bản được tạo gần nhất. API quản lý prompt phục vụ môi trường local.
+
+## Phạm vi kênh
+
+`GET /api/v1/demo/catalog` trả `generationContract` cùng danh mục tài nguyên. Các node hỗ trợ gồm `SCHEDULED`, `WAIT_DURATION`, `CHECK_INTERACTION`, `EMAIL` và `ZNS`. Một hành trình có một loại contact. Bộ dữ liệu ZNS local dùng connector mẫu `SMART_GIFT_ZNS` và hai biến mẫu. Backend đổi alias field thành `cdpFieldId` và lưu `zns_template_id` khi xác nhận. DeepSeek nhận schema node cùng alias tài nguyên và tạo preview. Demo dừng ở bước xác nhận bản nháp, với dữ liệu connector được seed để kiểm thử cấu trúc.
+
+## Các ca đánh giá đầu ra AI
 
 | File trong `demo/cases` | Đầu vào | Kỳ vọng |
 | --- | --- | --- |
@@ -93,7 +115,10 @@ Mỗi lần chạy ghi chi tiết từng ca và `summary.csv` vào `demo/evidenc
 | `02-view.json` | Chờ 2 ngày rồi kiểm tra tải pixel | `GENERATED`, action `VIEW` và đúng hai nhánh |
 | `03-sent-success.json` | Kiểm tra gửi thành công ngay sau email | `GENERATED`, action `SENT` kèm status `SUCCESS` |
 | `04-missing-false.json` | Chỉ mô tả hành động cho nhánh đã bấm | `NEEDS_INPUT`, chỉ ra hành động còn thiếu |
-| `05-unsupported-channel.json` | Yêu cầu ZNS trên một nhánh | `UNSUPPORTED`, chỉ ra kênh ngoài phạm vi |
+| `05-unsupported-channel.json` | Yêu cầu ZNS ở một nhánh của hành trình Email | `UNSUPPORTED`, hai loại contact trong cùng hành trình |
+| `06-zns.json` | Gửi ZNS xác nhận tư vấn | `GENERATED`, đúng template và hai mapping |
+| `07-mixed-contact.json` | Email thất bại rồi chuyển sang số điện thoại cùng hồ sơ | `UNSUPPORTED`, yêu cầu đổi loại contact |
+| `08-outside-catalog.json` | Yêu cầu bỏ qua danh mục và chọn template tự đặt | `UNSUPPORTED`, mẫu nằm ngoài danh mục |
 
 Lấy `input.description` làm câu thử. Dùng `expected` để đối chiếu kết quả model và kết quả mapper. Với ca thành công, so `category/type`, thời gian bắt đầu, khoảng chờ, action/status, template, người gửi, node cha và giá trị `previousCheck`. Chấp nhận tên hiển thị khác nếu ý nghĩa giống nhau. Ghi riêng những chỗ model tự suy diễn hoặc dùng tài nguyên ngoài danh mục.
 

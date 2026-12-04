@@ -28,7 +28,8 @@ class DeepSeekCjoGeneratorTest {
     private final RestClient.Builder builder = RestClient.builder().baseUrl("https://api.deepseek.com")
             .defaultHeaders(headers -> headers.setBearerAuth("test-only"));
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-    private final DeepSeekCjoGenerator generator = new DeepSeekCjoGenerator(builder.build(), json, "deepseek-flash", 2000);
+    private final DeepSeekCjoGenerator generator = new DeepSeekCjoGenerator(builder.build(), json, "deepseek-flash",
+            2000);
 
     @Test
     void sendsPromptAndAliasesAndReadsTheModelOutput() throws Exception {
@@ -41,12 +42,18 @@ class DeepSeekCjoGeneratorTest {
                     assertThat(body.path("thinking").path("type").asText()).isEqualTo("disabled");
                     assertThat(body.path("max_tokens").asInt()).isEqualTo(2000);
                     assertThat(body.path("messages").get(0).path("content").asText())
-                            .contains("Phiên bản prompt test", "cntt_quan_tam", "hoan_tat_ho_so")
-                            .doesNotContain("30000000-0000-4000-8000-000000000001", "senderEmail");
-                    assertThat(body.path("messages").get(1).path("content").asText()).isEqualTo("Nội dung người dùng");
+                            .contains("Phiên bản prompt test", "nodeTypes", "ZNS", "PHONE")
+                            .doesNotContain("cntt_quan_tam", "Nội dung người dùng");
+                    var userData = json.readTree(body.path("messages").get(1).path("content").asText());
+                    assertThat(userData.path("description").asText()).isEqualTo("Nội dung người dùng");
+                    assertThat(userData.path("allowedResources").path("znsTemplates")
+                            .path("zns_xac_nhan_tu_van").path("requiredParameters").size()).isEqualTo(2);
+                    assertThat(userData.toString()).contains("cntt_quan_tam", "hoan_tat_ho_so")
+                            .doesNotContain("30000000-0000-4000-8000-000000000001", "senderEmail", "zns-demo-101");
                 })
                 .andRespond(withSuccess(response("stop",
-                        "{\"status\":\"NEEDS_INPUT\",\"issues\":[\"Thiếu nhánh false\"]}"), MediaType.APPLICATION_JSON));
+                        "{\"status\":\"NEEDS_INPUT\",\"issues\":[\"Thiếu nhánh false\"]}"),
+                        MediaType.APPLICATION_JSON));
 
         var result = generate();
         assertThat(result.status()).isEqualTo(Outcome.NEEDS_INPUT);
@@ -56,6 +63,18 @@ class DeepSeekCjoGeneratorTest {
         assertThat(result.usage().completionTokens()).isEqualTo(25);
         assertThat(result.usage().totalTokens()).isEqualTo(145);
         assertThat(result.usage().details().path("prompt_cache_hit_tokens").asInt()).isEqualTo(32);
+        server.verify();
+    }
+
+    @Test
+    void readsAllSegmentsSelection() throws Exception {
+        server.expect(requestTo(URL)).andRespond(withSuccess(response("stop",
+                "{\"status\":\"GENERATED\",\"name\":\"All\",\"useAllSegments\":true,\"nodes\":[]}"),
+                MediaType.APPLICATION_JSON));
+
+        var result = generate();
+        assertThat(result.useAllSegments()).isTrue();
+        assertThat(result.segmentKey()).isNull();
         server.verify();
     }
 
@@ -72,6 +91,12 @@ class DeepSeekCjoGeneratorTest {
     @Test
     void rejectsInvalidJsonWithoutExposingProviderContent() throws Exception {
         assertInvalidResponse("stop", "{thong-tin}\"", "sai định dạng CJO");
+    }
+
+    @Test
+    void rejectsBackendOnlyFieldsInModelOutput() throws Exception {
+        assertInvalidResponse("stop", "{\"status\":\"GENERATED\",\"connectorId\":\"spoofed\"}",
+                "sai định dạng CJO");
     }
 
     @Test

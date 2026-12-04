@@ -33,5 +33,27 @@
       "id": "60000000-0000-4000-8000-000000000005",
       "description": "Email nhắc đọc thông tin tuyển sinh"
     }
+  },
+  "znsChannel": {
+    "connectorId": "30000000-0000-4000-8000-000000000002",
+    "credentialId": "40000000-0000-4000-8000-000000000002",
+    "type": "SMART_GIFT_ZNS"
+  },
+  "znsTemplates": {
+    "zns_xac_nhan_tu_van": {
+      "id": "zns-demo-101",
+      "description": "Mẫu xác nhận lịch tư vấn tuyển sinh",
+      "requiredParameters": ["ho_ten", "lich_tu_van"]
+    }
+  },
+  "cdpFields": {
+    "ho_ten": {
+      "id": "70000000-0000-4000-8000-000000000011",
+      "description": "Họ và tên thí sinh"
+    },
+    "lich_tu_van": {
+      "id": "70000000-0000-4000-8000-000000000012",
+      "description": "Thời gian tư vấn đã hẹn"
+    }
   }
 }

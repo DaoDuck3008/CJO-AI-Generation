@@ -1,6 +1,9 @@
 package com.example.cjopoc.layer.infrastructure.adapter.outbound.mysql;
 
 import java.util.List;
+import java.util.Optional;
+import com.example.cjopoc.layer.infrastructure.adapter.outbound.mysql.jpa.entity.PromptVersionEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.example.cjopoc.layer.application.port.outbound.DemoSeedRepositoryPort;
 import com.example.cjopoc.layer.domain.model.Campaign;
 import com.example.cjopoc.layer.domain.model.PromptVersion;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Component;
 public class MySqlDemoSeedRepository implements DemoSeedRepositoryPort {
     private final CampaignJpaRepository campaigns;
     private final PromptVersionJpaRepository prompts;
+    private final JdbcTemplate jdbc;
 
     @Override
     public List<Campaign> findCampaigns() {
@@ -25,7 +29,44 @@ public class MySqlDemoSeedRepository implements DemoSeedRepositoryPort {
     @Override
     public List<PromptVersion> findPromptVersions() {
         return prompts.findAllByOrderByIdDesc().stream()
-                .map(row -> new PromptVersion(row.getId(), row.getVersion(), row.getContent()))
+                .map(this::toPrompt)
                 .toList();
+    }
+
+    @Override
+    public Optional<PromptVersion> findPromptVersion(long id) {
+        return prompts.findById(id).map(this::toPrompt);
+    }
+
+    @Override
+    public Optional<PromptVersion> lockPromptVersion(long id) {
+        return prompts.findByIdForUpdate(id).map(this::toPrompt);
+    }
+
+    @Override
+    public boolean promptVersionIsInUse(long id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM activations WHERE prompt_version_id = ?)", Boolean.class, id));
+    }
+
+    @Override
+    public PromptVersion createPromptVersion(String version, String content) {
+        return toPrompt(prompts.saveAndFlush(new PromptVersionEntity(version, content)));
+    }
+
+    @Override
+    public PromptVersion updatePromptContent(long id, String content) {
+        var row = prompts.getReferenceById(id);
+        row.updateContent(content);
+        return toPrompt(row);
+    }
+
+    @Override
+    public void deletePromptVersion(long id) {
+        prompts.deleteById(id);
+    }
+
+    private PromptVersion toPrompt(PromptVersionEntity row) {
+        return new PromptVersion(row.getId(), row.getVersion(), row.getContent());
     }
 }

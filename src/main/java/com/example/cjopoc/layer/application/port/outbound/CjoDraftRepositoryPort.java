@@ -5,9 +5,10 @@ import java.util.UUID;
 import com.example.cjopoc.layer.domain.model.CjoDraft;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Preview;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Status;
+import com.example.cjopoc.layer.domain.model.PromptVersion;
 
 public interface CjoDraftRepositoryPort {
-    void create(CjoDraft draft);
+    Optional<PromptVersion> create(CjoDraft draft);
 
     Optional<CjoDraft> find(UUID id);
 

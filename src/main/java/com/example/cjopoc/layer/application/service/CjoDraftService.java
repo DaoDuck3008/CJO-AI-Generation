@@ -2,7 +2,9 @@ package com.example.cjopoc.layer.application.service;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import com.example.cjopoc.layer.application.port.inbound.CjoDraftUseCase;
@@ -16,6 +18,7 @@ import com.example.cjopoc.layer.domain.model.CjoDraft;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Outcome;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Preview;
 import com.example.cjopoc.layer.domain.model.CjoDraft.Status;
+import com.example.cjopoc.layer.domain.model.DemoResources;
 import com.example.cjopoc.layer.domain.model.PromptVersion;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +37,7 @@ public class CjoDraftService implements CjoDraftUseCase {
     private final ExecutorService cjoExecutor;
 
     @Override
-    public Submission submit(String description, UUID campaignId, Long promptVersionId) {
+    public Submission submit(String description, UUID campaignId, Long promptVersionId, List<UUID> segmentIds) {
         var campaign = seed.findCampaigns().stream()
                 .filter(entry -> campaignId == null || entry.id().equals(campaignId))
                 .findFirst()
@@ -43,13 +46,15 @@ public class CjoDraftService implements CjoDraftUseCase {
                 .filter(entry -> promptVersionId == null || entry.id() == promptVersionId)
                 .findFirst()
                 .orElseThrow(() -> new DraftException(ErrorReason.INVALID_INPUT, "Không tìm thấy phiên bản prompt."));
+        var catalog = resolveGenerationResources(segmentIds);
         UUID id = UUID.randomUUID();
 
         var draft = new CjoDraft(id, campaign.id(), prompt.id(), description.strip(), Status.PENDING, null, null);
-        drafts.create(draft);
+        var pinnedPrompt = drafts.create(draft)
+                .orElseThrow(() -> new DraftException(ErrorReason.INVALID_INPUT, "Không tìm thấy phiên bản prompt."));
 
         try {
-            cjoExecutor.submit(() -> generate(draft, prompt));
+            cjoExecutor.submit(() -> generate(draft, pinnedPrompt, catalog));
             return new Submission(id, true);
         } catch (RejectedExecutionException ex) {
             drafts.transition(id, Status.PENDING, Status.FAILED, null, "Hàng đợi đang đầy hoặc worker đã dừng.");
@@ -57,14 +62,32 @@ public class CjoDraftService implements CjoDraftUseCase {
         }
     }
 
-    private void generate(CjoDraft draft, PromptVersion prompt) {
+    private DemoResources resolveGenerationResources(List<UUID> segmentIds) {
+        if (segmentIds == null) {
+            var catalog = resources.read();
+            if (catalog.segments().size() == 1) {
+                return catalog;
+            }
+            throw new DraftException(ErrorReason.INVALID_INPUT, "Hãy cung cấp segmentIds cho bản nháp.");
+        }
+
+        var selectedIds = Set.copyOf(segmentIds);
+        var catalog = resources.readForSegments(selectedIds);
+        var resolvedIds = catalog.segments().values().stream()
+                .map(DemoResources.Resource::id).collect(Collectors.toSet());
+        if (!resolvedIds.equals(selectedIds)) {
+            throw new DraftException(ErrorReason.INVALID_INPUT, "Có segmentId không khả dụng trong danh mục.");
+        }
+        return catalog;
+    }
+
+    private void generate(CjoDraft draft, PromptVersion prompt, DemoResources catalog) {
         UUID id = draft.id();
         if (!drafts.transition(id, Status.PENDING, Status.RUNNING, null, null)) {
             return;
         }
         Result result = null;
         try {
-            var catalog = resources.read();
             result = generator.generate(draft.description(), prompt, catalog);
             var preview = mapper.map(draft, result, catalog);
             var status = switch (preview.modelStatus()) {
@@ -95,7 +118,7 @@ public class CjoDraftService implements CjoDraftUseCase {
     @Transactional
     public CjoDraft confirm(UUID id) {
         var draft = drafts.lockForConfirmation(id).orElseThrow(() -> notFound(id));
-        if (draft.status() == Status.DRAFT) {
+        if (draft.status() == Status.CONFIRMED) {
             return draft;
         }
         var preview = draft.preview();
@@ -119,7 +142,7 @@ public class CjoDraftService implements CjoDraftUseCase {
             throw new DraftException(ErrorReason.NOT_CONFIRMABLE, "Bản nháp cần đúng một node gốc.");
         }
         drafts.insertNodes(preview);
-        if (!drafts.transition(id, Status.READY_FOR_REVIEW, Status.DRAFT, preview, null)) {
+        if (!drafts.transition(id, Status.READY_FOR_REVIEW, Status.CONFIRMED, preview, null)) {
             throw new DraftException(ErrorReason.NOT_CONFIRMABLE, "Trạng thái bản nháp đã thay đổi.");
         }
         return get(id);

@@ -1,10 +1,13 @@
 package com.example.cjopoc.layer.application.port.inbound;
 
+import java.util.List;
 import java.util.UUID;
 import com.example.cjopoc.layer.domain.model.CjoDraft;
 
 public interface CjoDraftUseCase {
-    Submission submit(String description, UUID campaignId, Long promptVersionId);
+    int MAX_SEGMENT_IDS = 20;
+
+    Submission submit(String description, UUID campaignId, Long promptVersionId, List<UUID> segmentIds);
 
     CjoDraft get(UUID id);
 

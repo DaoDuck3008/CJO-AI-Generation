@@ -36,20 +36,20 @@ class CjoDraftUsageMigration {
     @PostConstruct
     void migrate() {
         var database = jdbc.execute((ConnectionCallback<String>) connection -> connection.getCatalog());
-        var existing = columnNames();
-        var added = new ArrayList<String>();
-        USAGE_COLUMNS.forEach((column, type) -> {
-            if (!existing.contains(column)) {
-                try {
-                    jdbc.execute("ALTER TABLE activations ADD COLUMN " + column + " " + type);
-                    added.add(column);
-                } catch (DataAccessException ex) {
-                    if (!columnNames().contains(column)) {
-                        throw ex;
-                    }
-                }
-            }
-        });
+        var added = ensureColumns("activations", USAGE_COLUMNS);
+        var znsColumns = ensureColumns("activation_nodes", Map.of("zns_template_id", "VARCHAR(128)"));
+        if (!znsColumns.isEmpty()) {
+            log.info("CJO node migration completed: database={}, columnsAdded={}", database, znsColumns);
+        }
+        int confirmed = jdbc.update("""
+                UPDATE activations SET status = 'CONFIRMED', updated_at = updated_at
+                WHERE status = 'DRAFT' AND generated_payload IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM activation_nodes WHERE activation_id = activations.id)
+                """);
+        if (confirmed > 0) {
+            log.info("CJO confirmation state migrated: database={}, activationsConfirmed={}", database, confirmed);
+        }
+
         var legacyDrafts = jdbc.query("""
                 SELECT id, generated_payload FROM activations
                 WHERE generation_model IS NULL AND generated_payload LIKE ?
@@ -60,8 +60,26 @@ class CjoDraftUsageMigration {
                 database, added, backfilled);
     }
 
-    private Set<String> columnNames() {
-        return jdbc.query("SELECT * FROM activations WHERE 1 = 0", (ResultSetExtractor<Set<String>>) rows -> {
+    private ArrayList<String> ensureColumns(String table, Map<String, String> columns) {
+        var existing = columnNames(table);
+        var added = new ArrayList<String>();
+        columns.forEach((column, type) -> {
+            if (!existing.contains(column)) {
+                try {
+                    jdbc.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+                    added.add(column);
+                } catch (DataAccessException ex) {
+                    if (!columnNames(table).contains(column)) {
+                        throw ex;
+                    }
+                }
+            }
+        });
+        return added;
+    }
+
+    private Set<String> columnNames(String table) {
+        return jdbc.query("SELECT * FROM " + table + " WHERE 1 = 0", (ResultSetExtractor<Set<String>>) rows -> {
             var metadata = rows.getMetaData();
             var names = new HashSet<String>();
             for (int index = 1; index <= metadata.getColumnCount(); index++) {

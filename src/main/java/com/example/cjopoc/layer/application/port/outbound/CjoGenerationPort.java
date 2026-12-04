@@ -12,9 +12,14 @@ public interface CjoGenerationPort {
     Result generate(String description, PromptVersion prompt, DemoResources resources);
 
     record Result(Outcome status, String name, String segmentKey, List<Node> nodes,
-                  List<String> issues, GenerationUsage usage) {
+                  List<String> issues, GenerationUsage usage, Boolean useAllSegments) {
         public Result(Outcome status, String name, String segmentKey, List<Node> nodes, List<String> issues) {
             this(status, name, segmentKey, nodes, issues, null);
+        }
+
+        public Result(Outcome status, String name, String segmentKey, List<Node> nodes,
+                      List<String> issues, GenerationUsage usage) {
+            this(status, name, segmentKey, nodes, issues, usage, null);
         }
     }
 

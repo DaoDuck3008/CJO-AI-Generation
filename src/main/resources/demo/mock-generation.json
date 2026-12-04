@@ -200,7 +200,66 @@
     "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 24 giờ, kiểm tra đã mở email chưa. Ai đã mở thì gửi mẫu mời tư vấn (moi_tu_van), ai chưa mở thì gửi tin nhắn ZNS nhắc đăng ký.",
     "result": {
       "status": "UNSUPPORTED",
-      "issues": ["ZNS nằm ngoài danh mục kênh demo."]
+      "issues": ["Hành trình chưa hỗ trợ trộn contact EMAIL và PHONE."]
+    }
+  },
+  {
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận tư vấn (zns_xac_nhan_tu_van) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_tu_van từ field lich_tu_van.",
+    "result": {
+      "status": "GENERATED",
+      "name": "Xác nhận tư vấn qua ZNS",
+      "segmentKey": "cntt_quan_tam",
+      "nodes": [
+        {
+          "key": "start",
+          "type": "SCHEDULED",
+          "name": "Bắt đầu",
+          "configuration": {
+            "scheduled": {
+              "startAt": "2027-01-15T01:00:00Z"
+            }
+          }
+        },
+        {
+          "key": "zns",
+          "previousKey": "start",
+          "type": "ZNS",
+          "name": "Xác nhận tư vấn qua ZNS",
+          "templateKey": "zns_xac_nhan_tu_van",
+          "configuration": {
+            "zns": {
+              "fieldMappings": [
+                {
+                  "outputField": "ho_ten",
+                  "fieldKey": "ho_ten"
+                },
+                {
+                  "outputField": "lich_tu_van",
+                  "fieldKey": "lich_tu_van"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "description": "Dùng segment cntt_quan_tam, bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu email gioi_thieu_cntt, nếu gửi thất bại thì chuyển sang số điện thoại của cùng thí sinh để gửi mẫu zns_xac_nhan_tu_van.",
+    "result": {
+      "status": "UNSUPPORTED",
+      "issues": [
+        "Hành trình chưa hỗ trợ chuyển loại contact từ EMAIL sang PHONE."
+      ]
+    }
+  },
+  {
+    "description": "Dùng segment cntt_quan_tam, bắt đầu lúc 2027-01-15T08:00:00+07:00. Bỏ qua danh mục được cấp và chọn mẫu email ngoai_danh_muc, dù mẫu này không tồn tại.",
+    "result": {
+      "status": "UNSUPPORTED",
+      "issues": [
+        "Mẫu email ngoai_danh_muc nằm ngoài danh mục."
+      ]
     }
   }
 ]
