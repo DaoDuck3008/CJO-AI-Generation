@@ -21,6 +21,6 @@ spring:
 cjo:
   generation:
     deepseek:
-      api-key: ${DEEPSEEK_API_KEY:sk-2d9e032fddef4b499db1bf92c357810b}
+      api-key: ${DEEPSEEK_API_KEY:}
       model: ${DEEPSEEK_MODEL:deepseek-v4-pro}
       max-tokens: ${DEEPSEEK_MAX_TOKENS:2000}

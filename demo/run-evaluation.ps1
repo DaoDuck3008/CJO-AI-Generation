@@ -3,10 +3,14 @@
 param(
     [string] $ApiRoot = 'http://127.0.0.1:8085',
     [string[]] $CaseId,
+    [long] $PromptVersionId,
     [string] $OutputDirectory = (Join-Path $PSScriptRoot ("evidence/{0:yyyyMMdd-HHmmss-fff}" -f (Get-Date)))
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSBoundParameters.ContainsKey('PromptVersionId') -and $PromptVersionId -le 0) {
+    throw 'PromptVersionId phải là số dương.'
+}
 
 function Get-NodeSpecs($nodeRequests) {
     $branches = @{}
@@ -119,7 +123,7 @@ function Compare-Preview($expected, $draft) {
     return 'DIFFERENT'
 }
 
-$cases = @(Get-ChildItem (Join-Path $PSScriptRoot 'cases') -Filter '*.json' | Sort-Object Name |
+$cases = @(Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter '*.json' | Sort-Object Name |
     ForEach-Object { Get-Content -Raw -Encoding utf8 $_.FullName | ConvertFrom-Json })
 if ($CaseId) {
     $unknown = @($CaseId | Where-Object { $_ -notin $cases.caseId })
@@ -136,6 +140,9 @@ $rows = foreach ($case in $cases) {
     $comparison = 'ERROR'
 
     try {
+        if ($PSBoundParameters.ContainsKey('PromptVersionId')) {
+            $case.input | Add-Member -NotePropertyName promptVersionId -NotePropertyValue $PromptVersionId -Force
+        }
         $job = Invoke-RestMethod -Method Post -Uri $uri -TimeoutSec 8 -ContentType 'application/json; charset=utf-8' -Body ($case.input | ConvertTo-Json -Compress)
         $draftId = $job.id
         $deadline = [DateTimeOffset]::UtcNow.AddSeconds(80)
