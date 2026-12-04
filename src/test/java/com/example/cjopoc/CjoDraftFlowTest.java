@@ -329,12 +329,8 @@ class CjoDraftFlowTest {
     }
 
     @Test
-    void acceptsMultipleSelectedSegmentsAndRejectsMissingOrUnknownIds() throws Exception {
+    void acceptsMultipleSelectedSegmentsAndRejectsUnknownIds() throws Exception {
         var input = (ObjectNode) fixture("01-click").path("input").deepCopy();
-        input.remove("segmentIds");
-        http.perform(post(DRAFTS).contentType(MediaType.APPLICATION_JSON).content(input.toString()))
-                .andExpect(status().isBadRequest());
-
         input.putArray("segmentIds").add(DEMO_SEGMENT).add("50000000-0000-4000-8000-000000000099");
         http.perform(post(DRAFTS).contentType(MediaType.APPLICATION_JSON).content(input.toString()))
                 .andExpect(status().isBadRequest());
@@ -343,6 +339,24 @@ class CjoDraftFlowTest {
         var draft = awaitResult(submit(input));
         assertThat(draft.path("status").asText()).isEqualTo("READY_FOR_REVIEW");
         assertThat(draft.path("preview").path("segmentKey").asText()).isEqualTo("cntt_quan_tam");
+    }
+
+    @Test
+    void rejectsMissingNullOrEmptySegmentIdsBeforeSaving() throws Exception {
+        var description = "Test submit without an explicit segment";
+        var input = json.createObjectNode().put("description", description);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            var response = parse(http.perform(post(DRAFTS).contentType(MediaType.APPLICATION_JSON).content(input.toString()))
+                    .andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsByteArray());
+            assertThat(response.path("detail").asText()).contains("segmentIds");
+            if (attempt == 0) {
+                input.putNull("segmentIds");
+            } else {
+                input.putArray("segmentIds");
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM activations WHERE user_request = ?", Integer.class, description))
+                .isZero();
     }
 
     @Test

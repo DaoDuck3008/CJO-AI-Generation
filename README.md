@@ -25,11 +25,11 @@ Phase 2 dùng adapter giả lập từ `src/main/resources/demo/mock-generation.
 
 | API | Kết quả |
 | --- | --- |
-| `POST /api/v1/cjo-drafts` | Nhận `description`, `segmentIds` và các trường tùy chọn `campaignId`, `promptVersionId`. Mặc định dùng campaign seed và phiên bản prompt mới nhất. Trả HTTP 202 kèm `id` và header `Location`. |
+| `POST /api/v1/cjo-drafts` | Bắt buộc có `description` và `segmentIds`. Các trường tùy chọn gồm `campaignId`, `promptVersionId`. Mặc định dùng campaign seed và phiên bản prompt mới nhất. Trả HTTP 202 kèm `id` và header `Location`. |
 | `GET /api/v1/cjo-drafts/{id}` | Đọc tiến trình, preview hoặc lỗi. Khi thấy `READY_FOR_REVIEW`, có thể lấy preview để đối chiếu. |
 | `POST /api/v1/cjo-drafts/{id}/confirm` | Lưu node trong một transaction và chuyển sang `CONFIRMED`. Gửi lại với cùng ID trả bản đã lưu. Ca chưa sẵn sàng trả HTTP 409. |
 
-`segmentIds` nhận từ 1 đến 20 UUID của segment. Lấy ID từ `resources.segments` trong `GET /api/v1/demo/catalog`. Khi danh mục chỉ có một segment, có thể bỏ trường này để dùng segment đó. Danh sách rỗng, ID không khả dụng hoặc thiếu lựa chọn khi danh mục có nhiều segment sẽ trả HTTP 400.
+`segmentIds` bắt buộc có từ 1 đến 20 UUID của segment. Lấy ID từ `resources.segments` trong `GET /api/v1/demo/catalog`. Nếu thiếu trường, danh sách rỗng hoặc có ID không khả dụng, API trả HTTP 400 trước khi tạo bản nháp hoặc gọi AI.
 
 DeepSeek nhận alias và mô tả của các segment đã chọn. Backend kiểm tra `segmentKey` trong kết quả theo cùng danh sách đã gửi. Khi mô tả không nhắc đến segment, model trả `useAllSegments: true` và backend dùng toàn bộ tập đã chọn. Danh sách ID được trả tại `preview.segmentIds`. Adapter local lọc dữ liệu seed. Khi nối production, adapter có thể triển khai `readForSegments` bằng truy vấn theo ID và phạm vi workspace.
 
@@ -49,6 +49,8 @@ Nếu trạng thái đang là `PENDING` hoặc `RUNNING`, gọi lại GET. Sau k
 ```powershell
 Invoke-RestMethod -Method Post -Uri "$uri/confirm" | ConvertTo-Json -Depth 16
 ```
+
+Console Spring ghi log theo `draftId` từ lúc lưu yêu cầu, đưa vào hàng đợi, bắt đầu xử lý cho đến khi có kết quả hoặc lỗi. Log có thời gian chờ, thời gian xử lý và tổng token khi nhà cung cấp trả số liệu. Chi tiết lỗi của draft xem qua `GET /api/v1/cjo-drafts/{id}`.
 
 Worker chạy trong tiến trình Spring với một luồng và hàng đợi tối đa tám yêu cầu chờ. Yêu cầu và preview được lưu trong MySQL. Khi ứng dụng dừng đột ngột, tác vụ còn trong bộ nhớ cần được gửi lại.
 

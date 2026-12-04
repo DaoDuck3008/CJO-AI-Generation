@@ -1,7 +1,8 @@
 {
   "caseId": "01-click",
   "input": {
-    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 24 giờ, kiểm tra người nhận đã bấm liên kết Đăng ký trong email giới thiệu chưa. Có thì gửi mẫu hướng dẫn hoàn tất hồ sơ (hoan_tat_ho_so), không thì gửi mẫu nhắc đăng ký (nhac_dang_ky)."
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Chờ 24 giờ, kiểm tra người nhận đã bấm liên kết Đăng ký trong email giới thiệu chưa. Có thì gửi mẫu hướng dẫn hoàn tất hồ sơ (hoan_tat_ho_so), không thì gửi mẫu nhắc đăng ký (nhac_dang_ky).",
+    "segmentIds": ["50000000-0000-4000-8000-000000000001"]
   },
   "expected": {
     "modelStatus": "GENERATED",

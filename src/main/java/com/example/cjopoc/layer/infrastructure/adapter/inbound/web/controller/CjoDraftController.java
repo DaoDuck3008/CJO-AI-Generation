@@ -63,6 +63,6 @@ public class CjoDraftController {
             @NotBlank @Size(max = 4000) String description,
             UUID campaignId,
             @Positive Long promptVersionId,
-            @Size(min = 1, max = CjoDraftUseCase.MAX_SEGMENT_IDS) List<@NotNull UUID> segmentIds) {
+            @Size(max = CjoDraftUseCase.MAX_SEGMENT_IDS) List<@NotNull UUID> segmentIds) {
     }
 }

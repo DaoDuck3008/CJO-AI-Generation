@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import com.example.cjopoc.layer.application.port.inbound.CjoDraftUseCase;
 import com.example.cjopoc.layer.application.port.outbound.CjoDraftRepositoryPort;
 import com.example.cjopoc.layer.application.port.outbound.CjoGenerationPort;
@@ -38,6 +39,7 @@ public class CjoDraftService implements CjoDraftUseCase {
 
     @Override
     public Submission submit(String description, UUID campaignId, Long promptVersionId, List<UUID> segmentIds) {
+        var catalog = resolveGenerationResources(segmentIds);
         var campaign = seed.findCampaigns().stream()
                 .filter(entry -> campaignId == null || entry.id().equals(campaignId))
                 .findFirst()
@@ -46,29 +48,29 @@ public class CjoDraftService implements CjoDraftUseCase {
                 .filter(entry -> promptVersionId == null || entry.id() == promptVersionId)
                 .findFirst()
                 .orElseThrow(() -> new DraftException(ErrorReason.INVALID_INPUT, "Không tìm thấy phiên bản prompt."));
-        var catalog = resolveGenerationResources(segmentIds);
         UUID id = UUID.randomUUID();
 
         var draft = new CjoDraft(id, campaign.id(), prompt.id(), description.strip(), Status.PENDING, null, null);
         var pinnedPrompt = drafts.create(draft)
                 .orElseThrow(() -> new DraftException(ErrorReason.INVALID_INPUT, "Không tìm thấy phiên bản prompt."));
 
+        log.info("CJO draft persisted draftId={} status={} campaignId={} promptVersionId={} segmentCount={}",
+                id, Status.PENDING, draft.campaignId(), pinnedPrompt.id(), catalog.segments().size());
+        long submittedAt = System.nanoTime();
         try {
-            cjoExecutor.submit(() -> generate(draft, pinnedPrompt, catalog));
+            cjoExecutor.submit(() -> generate(draft, pinnedPrompt, catalog, submittedAt));
+            log.info("CJO draft queued draftId={}", id);
             return new Submission(id, true);
         } catch (RejectedExecutionException ex) {
             drafts.transition(id, Status.PENDING, Status.FAILED, null, "Hàng đợi đang đầy hoặc worker đã dừng.");
+            log.warn("CJO draft queue rejected draftId={}", id);
             return new Submission(id, false);
         }
     }
 
     private DemoResources resolveGenerationResources(List<UUID> segmentIds) {
-        if (segmentIds == null) {
-            var catalog = resources.read();
-            if (catalog.segments().size() == 1) {
-                return catalog;
-            }
-            throw new DraftException(ErrorReason.INVALID_INPUT, "Hãy cung cấp segmentIds cho bản nháp.");
+        if (segmentIds == null || segmentIds.isEmpty()) {
+            throw new DraftException(ErrorReason.INVALID_INPUT, "Hãy cung cấp ít nhất một ID trong segmentIds.");
         }
 
         var selectedIds = Set.copyOf(segmentIds);
@@ -81,11 +83,15 @@ public class CjoDraftService implements CjoDraftUseCase {
         return catalog;
     }
 
-    private void generate(CjoDraft draft, PromptVersion prompt, DemoResources catalog) {
+    private void generate(CjoDraft draft, PromptVersion prompt, DemoResources catalog, long submittedAt) {
         UUID id = draft.id();
+        long startedAt = System.nanoTime();
         if (!drafts.transition(id, Status.PENDING, Status.RUNNING, null, null)) {
+            log.warn("CJO generation skipped draftId={} expectedStatus={}", id, Status.PENDING);
             return;
         }
+        log.info("CJO generation started draftId={} status={} queueMs={}",
+                id, Status.RUNNING, TimeUnit.NANOSECONDS.toMillis(startedAt - submittedAt));
         Result result = null;
         try {
             result = generator.generate(draft.description(), prompt, catalog);
@@ -95,18 +101,34 @@ public class CjoDraftService implements CjoDraftUseCase {
                 case NEEDS_INPUT -> Status.NEEDS_INPUT;
                 case UNSUPPORTED -> Status.UNSUPPORTED;
             };
-            drafts.transition(id, Status.RUNNING, status, preview, null);
+            if (drafts.transition(id, Status.RUNNING, status, preview, null)) {
+                var usage = preview.usage();
+                log.info("CJO generation finished draftId={} status={} nodeCount={} totalTokens={} durationMs={}",
+                        id, status, preview.nodeRequests().size(), usage == null ? null : usage.totalTokens(),
+                        elapsedMillis(startedAt));
+            } else {
+                log.warn("CJO generation result skipped draftId={} expectedStatus={} generatedStatus={}",
+                        id, Status.RUNNING, status);
+            }
         } catch (IllegalArgumentException ex) {
             var usage = ex instanceof GenerationException generationError
                     ? generationError.usage()
                     : result == null ? null : result.usage();
             var rejected = usage == null ? null
                     : new Preview(result == null ? null : result.status(), null, null, List.of(), ex.getMessage(), usage);
+            log.warn("CJO generation rejected draftId={} stage={} totalTokens={} durationMs={}",
+                    id, result == null ? "provider" : "validation", usage == null ? null : usage.totalTokens(),
+                    elapsedMillis(startedAt));
             drafts.transition(id, Status.RUNNING, Status.FAILED, rejected, ex.getMessage());
         } catch (RuntimeException ex) {
-            log.error("CJO generation failed for {}", id, ex);
+            log.error("CJO generation aborted draftId={} errorType={} durationMs={}",
+                    id, ex.getClass().getSimpleName(), elapsedMillis(startedAt));
             drafts.transition(id, Status.RUNNING, Status.FAILED, null, "Worker không thể hoàn thành yêu cầu.");
         }
+    }
+
+    private long elapsedMillis(long startedAt) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
     }
 
     @Override

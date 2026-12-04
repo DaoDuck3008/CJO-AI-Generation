@@ -1,7 +1,8 @@
 {
   "caseId": "03-sent-success",
   "input": {
-    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Ngay sau đó kiểm tra email giới thiệu đã gửi thành công chưa. Thành công thì gửi mẫu mời tư vấn (moi_tu_van), nếu không có log gửi thành công thì gửi mẫu nhắc đăng ký (nhac_dang_ky)."
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi mẫu giới thiệu CNTT (gioi_thieu_cntt). Ngay sau đó kiểm tra email giới thiệu đã gửi thành công chưa. Thành công thì gửi mẫu mời tư vấn (moi_tu_van), nếu không có log gửi thành công thì gửi mẫu nhắc đăng ký (nhac_dang_ky).",
+    "segmentIds": ["50000000-0000-4000-8000-000000000001"]
   },
   "expected": {
     "modelStatus": "GENERATED",

@@ -1,7 +1,8 @@
 {
   "caseId": "06-zns",
   "input": {
-    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận tư vấn (zns_xac_nhan_tu_van) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_tu_van từ field lich_tu_van."
+    "description": "Dùng segment thí sinh quan tâm ngành CNTT (cntt_quan_tam). Bắt đầu lúc 2027-01-15T08:00:00+07:00. Gửi ZNS xác nhận tư vấn (zns_xac_nhan_tu_van) vào số điện thoại. Ánh xạ ho_ten từ field ho_ten và lich_tu_van từ field lich_tu_van.",
+    "segmentIds": ["50000000-0000-4000-8000-000000000001"]
   },
   "expected": {
     "modelStatus": "GENERATED",
