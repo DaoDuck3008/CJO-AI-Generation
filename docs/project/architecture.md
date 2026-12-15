@@ -12,7 +12,9 @@ Phương án hiện tại gồm **Next.js + Spring Boot API/worker + MySQL + Ela
 | R2 Standard | Bucket riêng tư giữ CSV gốc mặc định 30 ngày, cấu hình theo môi trường. Hồ sơ trong Elasticsearch và metadata đợt nạp trong MySQL vẫn được giữ khi CSV hết hạn. |
 | HTTPS công khai | URL để người thử mở link theo dõi và để nhà cung cấp gọi webhook. URL ổn định cho nghiệm thu. Có thể dùng tunnel khi thử local. |
 
-CSV và seed nạp hồ sơ mẫu khi CJO chưa kết nối CDP. CSV đi qua bước tải lên, lưu tệp, phân tích theo `cdp_fields`, xem trước và xác nhận. Hai nguồn dùng chung đường ghi trực tiếp vào ES. Kiểu field được dùng nhất quán khi nhập, lọc, kiểm tra điều kiện và điền biến template. Email lưu subject, nội dung và biến. ZNS lưu mã template của nhà cung cấp, tham số, ánh xạ và trạng thái khả dụng. Nội dung đã duyệt thuộc hệ thống Zalo.
+Frontend gọi `/api` trên cùng origin và chuyển tiếp tới Spring Boot. CJO bỏ đăng nhập và quản lý tài khoản. UI và API quản trị chỉ truy cập được trên máy local của người trình bày. Khi nghiệm thu, các thành viên khác xem demo trên máy đó. Webhook và link theo dõi dùng URL HTTPS riêng. Xem [hướng UI và frontend](plans/03-data-and-channel-resources.md#hướng-ui-và-frontend-đã-chốt) và [kế hoạch nghiệm thu](plans/08-deploy-and-acceptance.md).
+
+CSV, seed và biểu mẫu tạo từng hồ sơ dùng chung đường ghi trực tiếp vào ES. CSV đi qua bước tải lên, lưu tệp, phân tích theo `cdp_fields`, xem trước và xác nhận. Kiểu field được dùng nhất quán khi nhập, lọc, kiểm tra điều kiện và điền biến template. Email lưu subject, nội dung và biến. ZNS lưu mã template của nhà cung cấp, tham số, ánh xạ và trạng thái khả dụng. Nội dung đã duyệt thuộc hệ thống Zalo.
 
 ## Hồ sơ và ghi danh
 

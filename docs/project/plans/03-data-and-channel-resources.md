@@ -2,14 +2,38 @@
 
 **Trạng thái: Sẵn sàng.** [Phase 02](02-foundation-and-storage.md#kết-quả-bước-5-và-bàn-giao) đã bàn giao hạ tầng local, schema logic và quy tắc lưu trữ. Đầu ra của phase này là thư viện tài nguyên có thể sử dụng trên UI và qua API.
 
-1. Tạo khung Next.js, đăng nhập và một vai trò Vận hành. Áp dụng kiểm tra quyền ở backend và ghi nhật ký thay đổi nghiệp vụ. Dựng điều hướng Hồ sơ, Segment và Tài nguyên.
+## Hướng UI và frontend đã chốt
+
+- Dùng nền trắng, chữ navy, nút chính xanh ngọc và cam cho cảnh báo. Tham khảo cách phân khối trong ảnh Journey Builder do người dùng cung cấp và trang Journey Orchestration khi thiết kế nhận diện CJO. Dùng Tailwind CSS và các thành phần shadcn/ui phù hợp với màn hình. Canvas hành trình thuộc Phase 04. [Salesforce Journey Orchestration](https://www.salesforce.com/marketing/journey-orchestration/)
+- Hỗ trợ các luồng chính trên desktop và tablet. Dùng sidebar **Hồ sơ**, **Segment** và **Tài nguyên gửi**. Trên tablet, thu sidebar thành thanh biểu tượng có thể mở rộng để xem tên mục. Khi mở ứng dụng, vào trang Hồ sơ. Nhãn và hướng dẫn dùng tiếng Việt, giữ các thuật ngữ như Segment, Email, ZNS và CSV.
+- Mở chi tiết hồ sơ trong panel bên phải, giữ vị trí hiện tại trong bảng. Luồng nhập CSV dùng trang riêng với ba bước tải tệp, xem trước và xác nhận. Sau xác nhận, hiển thị trạng thái và kết quả từng dòng của đợt nhập.
+- Màn tạo và sửa Segment bố trí điều kiện và kết quả thành hai cột trên desktop, xếp dọc trên tablet. Nút **Xem kết quả** chạy thử bộ lọc. Nhóm **Tài nguyên gửi** có ba tab **Email**, **ZNS** và **Kết nối**.
+- Đặt app Next.js dùng App Router và TypeScript tại `frontend/`. Spring Boot ở gốc repo. Bên trong frontend, dùng `src/app` cho route và layout, `src/features` cho UI, logic và phần gọi API theo nghiệp vụ, `src/shared` cho thành phần thực sự dùng chung. Trình duyệt gọi `/api` cùng origin với frontend và chuyển tiếp tới Spring Boot.
+- CSV tự ghép tiêu đề cột với mã thuộc tính. Bước xem trước liệt kê rõ các cột không nhận diện sẽ bị bỏ qua và cho phép xác nhận nhập phần hợp lệ còn lại. Cột `external_id` vẫn bắt buộc. Bản đầu của Segment dùng một danh sách điều kiện với chế độ **Tất cả** hoặc **Bất kỳ**.
+- Template Email có ô chỉnh HTML trực tiếp và vùng xem trước cách ly khỏi trang quản trị. Preview Email và ZNS dùng hồ sơ mẫu đã seed và chỉ rõ biến thiếu.
+- Trang Hồ sơ có nút **Thêm hồ sơ** để nhập từng khách. Biểu mẫu dùng định nghĩa thuộc tính từ CDPField, yêu cầu `external_id` và hiển thị lỗi ngay tại trường tương ứng.
+- CJO bỏ chức năng đăng nhập và quản lý tài khoản. UI và API quản trị chạy local trên máy người trình bày. Khi nghiệm thu, các thành viên khác xem demo trên máy đó. Xem [Phase 08](08-deploy-and-acceptance.md).
+- Nhật ký kỹ thuật ghi hành động, đối tượng, thời gian và ID đối chiếu để tra lỗi. Màn hình nhật ký riêng nằm ngoài phạm vi Phase 03.
+
+## Công việc
+
+1. Tạo khung Next.js và điều hướng Hồ sơ, Segment, Tài nguyên gửi. Cấu hình `/api` cùng origin và ghi nhật ký thay đổi nghiệp vụ trong bản local.
 2. Quản lý CDPField trong MySQL. Dùng chung [đường ghi hồ sơ trực tiếp vào ES](../profile-search.md#một-đường-ghi-hồ-sơ) cho seed mẫu của hai kịch bản và CSV. Làm UI/API tải CSV, lưu bản gốc trên R2, xem trước, báo lỗi theo dòng, xác nhận và xem trạng thái. Ghi metadata và kết quả dòng ở MySQL. Dùng dấu ghi trong ES để tiếp tục dòng dở.
 3. Khai báo mapping ES theo kiểu field. Lưu biểu thức lọc hiện hành trong `segments` và hiển thị danh sách khớp có phân trang. Dùng chung quy tắc bộ lọc cho preview và truy vấn đầu kỳ. Phase 04 sao chép biểu thức khi phát hành hành trình.
 4. Quản lý template Email, metadata template ZNS, connector, credential reference, ánh xạ tham số và preview cá nhân hóa. Chốt hợp đồng kiểm tra biến dùng chung cho UI, editor, agent và worker. Gắn cảnh báo khi mẫu chưa có tài nguyên gửi thật.
 5. Chuyển catalog của backend từ JSON hardcode sang các kho tài nguyên mới. Đặt tên và phiên bản rõ cho bộ seed hồ sơ. Xác minh API catalog và đường tạo bản nháp hiện hữu trong quá trình chuyển.
 
+## Chi tiết triển khai và kiểm thử
+
+- Chốt hợp đồng API và migration cho từng nhóm tính năng trước khi nối giao diện. Ghi rõ payload, cách phân trang, mã lỗi, kết quả từng dòng CSV, kiểu cột, ràng buộc và chỉ mục.
+- Chuẩn bị seed có phiên bản cho cả hai kịch bản bảo dưỡng và tư vấn. Có hồ sơ khớp Segment, hồ sơ thiếu biến để kiểm tra preview và tệp CSV có cả dòng hợp lệ lẫn dòng lỗi.
+- Dùng adapter lưu trữ giả để kiểm tra luồng CSV. Khi có bucket R2 thật, xác minh tải lên và đọc lại tệp gốc bằng cấu hình của dự án.
+- Ưu tiên kiểm tra việc tiếp tục đợt CSV sau khi tiến trình dừng giữa lúc ES ghi hồ sơ và MySQL ghi kết quả. Đối chiếu số hồ sơ theo `external_id` và khả năng tìm thấy hồ sơ trong Segment trước khi báo thành công.
+
 ## Điều kiện qua phase
 
 - Seed và CSV ghi được hồ sơ trực tiếp vào ES. Cùng `external_id` cho một tài liệu; thử lại seed hoặc đợt CSV giữ đúng dữ liệu mới nhất. CSV xem trước, báo lỗi sai kiểu và mã trùng theo dòng, giữ thuộc tính ở cột vắng và xóa giá trị tùy chọn ở ô trống.
 - Một dòng chỉ báo thành công sau khi phiên bản vừa ghi có thể được tìm thấy bằng truy vấn segment mới. Kiểm tra lọc typed, kể cả field thiếu. Dừng sau khi ES ghi và trước khi MySQL lưu kết quả rồi chạy lại để chứng minh không có thêm hồ sơ hoặc ghi đè bản mới. Mô phỏng ES tạm lỗi khi ghi hay refresh và kiểm tra có thể tiếp tục từ dòng đang chờ.
-- Có thể tạo/chọn template hai kênh, preview biến và phát hiện biến thiếu. Kiểm tra quyền API quản trị và chứng minh catalog đọc dữ liệu đã lưu.
+- CSV có cột không nhận diện hiển thị rõ cột bị bỏ qua ở bước xem trước. Người vận hành có thể xác nhận phần hợp lệ khi có ánh xạ `external_id`.
+- Người vận hành tạo được từng hồ sơ bằng biểu mẫu và tìm thấy hồ sơ mới trong Segment. Kiểm tra mã trùng, thiếu thuộc tính bắt buộc và sai kiểu dữ liệu.
+- Có thể chỉnh HTML template Email, xem trước template Email và ZNS bằng hồ sơ mẫu và phát hiện biến thiếu. Xác minh UI quản trị chạy local, `/api` chuyển tiếp tới Spring Boot và catalog đọc dữ liệu đã lưu.

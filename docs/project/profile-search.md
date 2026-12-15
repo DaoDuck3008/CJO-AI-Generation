@@ -4,10 +4,13 @@ Thiết kế của [Phase 02](plans/02-foundation-and-storage.md). Phase 03 tri�
 
 ## Một đường ghi hồ sơ
 
+- Biểu mẫu **Thêm hồ sơ** tạo từng hồ sơ qua cùng module ghi vào ES và dùng cùng quy tắc chuẩn hóa `external_id`, CDPField và xác nhận khả năng tìm kiếm. Gửi lại thao tác phải giữ nguyên định danh. Nếu mã đã thuộc về hồ sơ hiện có, báo trùng mã và giữ dữ liệu hồ sơ đó. R2 chỉ lưu tệp CSV gốc.
+
 - CSV và seed là hai nguồn nạp hồ sơ mẫu khi CJO chưa kết nối CDP. Chúng đi qua cùng module nạp hồ sơ. Nguồn CSV cung cấp tệp bất biến trong R2 và bước xem trước/xác nhận. Nguồn seed cung cấp fixture có phiên bản, được nạp tường minh và ghi nhận theo phiên bản để chạy lại an toàn. Seed dùng cùng quy tắc kiểu và cập nhật; dữ liệu seed giữ trong fixture.
 - Module nạp nhận đợt đã xác nhận cùng các dòng có định danh ổn định, trả kết quả từng dòng và tự xử lý lỗi tạm thời hoặc lần ghi chưa rõ kết quả. Nó giữ logic hợp nhất thuộc tính, dấu lần ghi và phục hồi bên trong. Module đọc cung cấp tra hồ sơ hiện hành theo ID và duyệt hồ sơ khớp biểu thức segment. Adapter ES xử lý ghi có điều kiện, làm mới khả năng tìm kiếm và phân trang. Adapter thử thực hiện cùng hợp đồng. UI, seed và scheduler dùng các thao tác nghiệp vụ tương ứng.
 - Mỗi môi trường có một workspace và một index hồ sơ đang phục vụ. `external_id` là chuỗi bắt buộc sau khi bỏ khoảng trắng hai đầu, giữ nguyên hoa thường và số 0 đầu. Tạo `profile_id` bằng SHA-256 của byte UTF-8 của chuỗi đó, biểu diễn dưới dạng hex chữ thường, và dùng làm ES `_id`. Tài liệu lưu thêm `profile_id` kiểu `keyword` để sắp xếp, `external_id` gốc đã chuẩn hóa, các thuộc tính theo ID bất biến của field và dấu lần ghi gần nhất. Địa chỉ nhận và biến dùng để chuẩn bị gửi thuộc hồ sơ ES. Khi đọc hoặc cập nhật theo mã nhập, kiểm tra `external_id` trong tài liệu vẫn khớp mã đã chuẩn hóa. [Elastic về trường _id](https://www.elastic.co/guide/en/elasticsearch/reference/8.19/mapping-id-field.html)
 - Xem trước CSV kiểm tra cột, kiểu và dòng trùng mã sau chuẩn hóa. Mọi dòng có mã trùng trong cùng tệp đều lỗi. Khi xử lý dòng đã xác nhận, áp dụng phần thay đổi lên hồ sơ hiện hành trong ES rồi kiểm tra thuộc tính bắt buộc trên kết quả. Cột vắng giữ giá trị hiện có. Ô trống hoặc chỉ chứa khoảng trắng xóa khóa của field tùy chọn. Ô trống của field bắt buộc hoặc giá trị sai kiểu làm dòng lỗi. Nếu định nghĩa field liên quan đổi trước khi xác nhận, yêu cầu xem trước lại.
+- Màn xem trước CSV tự ghép tiêu đề cột với mã thuộc tính và liệt kê các cột không nhận diện sẽ bị bỏ qua. Người vận hành có thể xác nhận nhập phần hợp lệ còn lại. `external_id` vẫn bắt buộc.
 - CSV gốc và fixture đúng phiên bản là dữ liệu để tiếp tục đợt. MySQL giữ khóa tệp hoặc phiên bản fixture, checksum, ánh xạ cột, mã hồ sơ, trạng thái và lỗi từng dòng. Bước xác nhận lại bỏ qua dòng đã hoàn tất. Dòng đã ghi trên ES được đối soát theo dấu lần ghi trước khi đọc lại dữ liệu nguồn. Nếu nguồn hết hạn và dòng chưa được ghi, báo lỗi nguồn hết hạn khi đã xác định được kết quả lần ghi.
 
 ## Ghi lại sau sự cố và thời điểm tra cứu được
@@ -32,6 +35,7 @@ Ví dụ, dòng 4 đổi số điện thoại rồi tiến trình dừng ngay sa
 
 - Dùng cùng codec theo `cdp_fields` để chuẩn hóa CSV, seed và toán hạng. Codec đọc dữ liệu ES về kiểu logic trước khi chạy điều kiện hoặc điền biến gửi. Giữ giá trị chính xác ở nơi client không biểu diễn được số nguyên 64 bit hoặc số thập phân.
 - Giữ các toán tử bằng, khác, trong tập theo kiểu, và khoảng cho số, ngày, ngày giờ. Field thiếu chỉ khớp toán tử kiểm tra rỗng. Ví dụ `city != 'Hà Nội'` yêu cầu `city` có mặt. `false` và `0` đều có mặt. ES dùng `exists` để kiểm tra hiện diện. [Elastic về exists](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-exists-query)
+- Biểu thức Segment bản đầu có một danh sách điều kiện với một chế độ khớp chung là **Tất cả** hoặc **Bất kỳ**.
 - Khai báo mapping theo ID field với `dynamic: strict`, hoàn tất mapping field mới trước khi chấp nhận ghi. Khi đổi kiểu field đã có dữ liệu hoặc đang được tham chiếu, tạo field mới và giữ mapping cũ cho tới khi đối tượng sử dụng được thay thế. [Elastic về dynamic mapping](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dynamic)
 
 ## Scheduler chốt danh sách segment

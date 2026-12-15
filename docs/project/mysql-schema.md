@@ -22,7 +22,7 @@ Khi bổ sung editor ở Phase 04, dùng thao tác áp dụng và phát hành c�
 | `profile_import_rows` | Số dòng, ID hồ sơ ES, trạng thái, mã thao tác suy ra từ đợt và số dòng, lỗi và thời điểm thử lại | Duy nhất theo `(import_id, row_number)`. Chỉ mục `(import_id, status, row_number)`. Chỉ lưu kết quả thành công sau khi ES xác nhận phiên bản đã ghi có thể truy vấn. Dấu thao tác trong ES cho phép tiếp tục khi MySQL chưa ghi kết quả. |
 | `segments` | Định danh, tên và biểu thức lọc hiện hành theo ID field | ID ổn định. Lưu biểu thức đã chuẩn hóa để xem trước và phát hành hành trình. |
 | `channel_connectors`, `message_templates`, `template_versions` | Kết nối theo kênh, tham chiếu secret, phiên bản nội dung hoặc mã mẫu ZNS, ánh xạ tham số | Mã connector và template duy nhất trong kênh tương ứng. Phiên bản template duy nhất trong cùng template. Giữ tham chiếu phiên bản đang dùng. Đọc secret từ cấu hình môi trường khi gửi. |
-| `operator_accounts`, `audit_log` | Danh tính người vận hành và nhật ký thay đổi | ID đăng nhập ổn định và duy nhất. Audit ghi actor, hành động, đối tượng, thời điểm và ID đối chiếu. Chỉ mục theo đối tượng và thời gian. |
+| `audit_log` | Nhật ký thay đổi nghiệp vụ | Ghi hành động, đối tượng, thời điểm và ID đối chiếu. Chỉ mục theo đối tượng và thời gian. |
 
 Thuộc tính hồ sơ nằm trong Elasticsearch. MySQL tham chiếu hồ sơ bằng `profile_id` theo [hợp đồng hồ sơ](profile-search.md). Đây là định danh logic qua hai kho dữ liệu. Các khóa ngoại vật lý áp dụng giữa các bảng MySQL.
 
