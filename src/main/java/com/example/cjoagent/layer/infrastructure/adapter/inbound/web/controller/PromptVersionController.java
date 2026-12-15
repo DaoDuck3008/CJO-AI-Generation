@@ -43,17 +43,21 @@ public class PromptVersionController {
     @PostMapping
     public ResponseEntity<PromptVersion> create(@Valid @RequestBody CreatePrompt request) {
         var prompt = prompts.create(request.version(), request.content());
+        LocalOperationLog.completed("create", "prompt_version", prompt.id());
         return ResponseEntity.created(URI.create("/api/v1/prompt-versions/" + prompt.id())).body(prompt);
     }
 
     @PutMapping("/{id}")
     public PromptVersion update(@PathVariable long id, @Valid @RequestBody UpdatePrompt request) {
-        return prompts.update(id, request.content());
+        var prompt = prompts.update(id, request.content());
+        LocalOperationLog.completed("update", "prompt_version", id);
+        return prompt;
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable long id) {
         prompts.delete(id);
+        LocalOperationLog.completed("delete", "prompt_version", id);
         return ResponseEntity.noContent().build();
     }
 

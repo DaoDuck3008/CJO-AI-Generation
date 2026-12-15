@@ -23,6 +23,17 @@ MySQL mặc định dùng database `cjo_ai_agent` và user `cjo_agent`. Đặt c
 
 Flyway tạo schema và nạp seed campaign, prompt của PoC khi backend khởi động. Danh mục tài nguyên vẫn đọc [file mẫu](src/main/resources/sample-data/journey-catalog.json). Luồng bản nháp hiện chỉ cần MySQL, có thể chạy riêng bằng `docker compose up -d --wait mysql`. Seed hồ sơ khách và nhập CSV trực tiếp vào Elasticsearch bắt đầu ở [Phase 03](docs/project/plans/03-data-and-channel-resources.md).
 
+### Mở giao diện CJO
+
+Cần Node.js 22 trở lên. Mở terminal khác ở gốc repo:
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run dev
+```
+
+Mở `http://127.0.0.1:3000`. Frontend chuyển tiếp `/api` tới Spring Boot ở `http://127.0.0.1:8085` theo mặc định. Nếu đổi địa chỉ hoặc cổng backend, đặt `CJO_API_ORIGIN` trước khi chạy dev hoặc build, ví dụ `$env:CJO_API_ORIGIN = 'http://127.0.0.1:8086'`. Để thử bản build, chạy `npm.cmd --prefix frontend run build` rồi `npm.cmd --prefix frontend run start`.
+
 ### Dùng lại database cũ
 
 Với volume từ repo `cjo-ai-poc`, dùng lại tên Compose project và thông tin database đã khởi tạo. Trước lần chuyển sang Flyway, xác minh tên database và chạy thử trên bản sao. Ví dụ dưới đây dùng tên mặc định của PoC. Cấu hình cổng và mật khẩu theo dữ liệu thực tế.

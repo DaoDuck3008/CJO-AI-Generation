@@ -6,7 +6,7 @@
 | --- | --- |
 | [01. Refactor nền tảng CJO AI Agent](01-refactor-cjo-ai-agent.md) | Hoàn thành |
 | [02. Hạ tầng local và thiết kế dữ liệu](02-foundation-and-storage.md) | Hoàn thành |
-| [03. Hồ sơ, segment và tài nguyên gửi](03-data-and-channel-resources.md) | Sẵn sàng |
+| [03. Hồ sơ, segment và tài nguyên gửi](03-data-and-channel-resources.md) | Đang thực hiện |
 | [04. Journey editor và phát hành](04-journey-editor-and-publishing.md) | Đề xuất |
 | [05. Bộ thực thi và theo dõi](05-journey-runtime.md) | Đề xuất |
 | [06. Gửi Email/ZNS và nhận sự kiện thật](06-live-channels-and-events.md) | Đề xuất |

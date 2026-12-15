@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --color-navy: #112845;
+  --color-teal: #00796d;
+  --color-canvas: #f4f7fa;
+  --color-line: #dce5ed;
+  --color-muted: #4e6278;
+  --color-warning: #a04409;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-navy antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-teal;
+  }
+}

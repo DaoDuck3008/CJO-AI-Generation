@@ -1,6 +1,6 @@
 # 03. Hồ sơ, segment và tài nguyên gửi
 
-**Trạng thái: Sẵn sàng.** [Phase 02](02-foundation-and-storage.md#kết-quả-bước-5-và-bàn-giao) đã bàn giao hạ tầng local, schema logic và quy tắc lưu trữ. Đầu ra của phase này là thư viện tài nguyên có thể sử dụng trên UI và qua API.
+**Trạng thái: Đang thực hiện.** [Phase 02](02-foundation-and-storage.md#kết-quả-bước-5-và-bàn-giao) đã bàn giao hạ tầng local, schema logic và quy tắc lưu trữ. Đầu ra của phase này là thư viện tài nguyên có thể sử dụng trên UI và qua API.
 
 ## Hướng UI và frontend đã chốt
 
@@ -18,10 +18,18 @@
 ## Công việc
 
 1. Tạo khung Next.js và điều hướng Hồ sơ, Segment, Tài nguyên gửi. Cấu hình `/api` cùng origin và ghi nhật ký thay đổi nghiệp vụ trong bản local.
-2. Quản lý CDPField trong MySQL. Dùng chung [đường ghi hồ sơ trực tiếp vào ES](../profile-search.md#một-đường-ghi-hồ-sơ) cho seed mẫu của hai kịch bản và CSV. Làm UI/API tải CSV, lưu bản gốc trên R2, xem trước, báo lỗi theo dòng, xác nhận và xem trạng thái. Ghi metadata và kết quả dòng ở MySQL. Dùng dấu ghi trong ES để tiếp tục dòng dở.
+2. Quản lý CDPField trong MySQL. Dùng chung [đường ghi hồ sơ trực tiếp vào ES](../profile-search.md#một-đường-ghi-hồ-sơ) cho seed mẫu của hai kịch bản, tạo từng hồ sơ và CSV. Làm biểu mẫu tạo hồ sơ và UI/API tải CSV, lưu bản gốc trên R2, xem trước, báo lỗi theo dòng, xác nhận và xem trạng thái. Ghi metadata và kết quả dòng ở MySQL. Dùng dấu ghi trong ES để tiếp tục dòng dở.
 3. Khai báo mapping ES theo kiểu field. Lưu biểu thức lọc hiện hành trong `segments` và hiển thị danh sách khớp có phân trang. Dùng chung quy tắc bộ lọc cho preview và truy vấn đầu kỳ. Phase 04 sao chép biểu thức khi phát hành hành trình.
 4. Quản lý template Email, metadata template ZNS, connector, credential reference, ánh xạ tham số và preview cá nhân hóa. Chốt hợp đồng kiểm tra biến dùng chung cho UI, editor, agent và worker. Gắn cảnh báo khi mẫu chưa có tài nguyên gửi thật.
 5. Chuyển catalog của backend từ JSON hardcode sang các kho tài nguyên mới. Đặt tên và phiên bản rõ cho bộ seed hồ sơ. Xác minh API catalog và đường tạo bản nháp hiện hữu trong quá trình chuyển.
+
+## Kết quả Bước 1
+
+- Khung Next.js mở tại trang Hồ sơ, có điều hướng Segment và Tài nguyên gửi. Sidebar trên tablet có thể mở rộng từ thanh biểu tượng. Tài nguyên gửi có tab Email, ZNS và Kết nối.
+- Frontend bind loopback, chuyển tiếp `/api` tới Spring Boot qua Next.js rewrite và dùng client `fetch` chung cho các màn sẽ nối API. Cách chạy ở [README](../../../README.md#mở-giao-diện-cjo).
+- Nhật ký Spring ghi thao tác tạo, sửa, xóa phiên bản prompt và yêu cầu xác nhận bản nháp hoàn tất, gồm thời gian của dòng log, hành động, loại đối tượng, ID đối tượng và ID sự kiện. Tạo bản nháp dùng log sẵn có với ID bản nháp. Khi bổ sung API ghi tài nguyên, ghi log sau khi thao tác nghiệp vụ hoàn tất.
+- Kiểm tra đạt: production build và TypeScript, chuyển hướng từ trang gốc, ba route, mở và thu sidebar ở viewport 820 px, chuyển tab Email/ZNS/Kết nối. Catalog qua `/api` cho kết quả giống khi gọi trực tiếp Spring Boot. Tạo, sửa và xóa prompt qua proxy trả về đúng kết quả và có đủ log trên MySQL thử. Hồi quy `JourneyDraftFlowTest` và `OriginalCsvStorageTest` đạt 5 ca.
+- Bước 2 nối UI hồ sơ với CDPField và Elasticsearch, bổ sung seed, tạo từng hồ sơ và nhập CSV.
 
 ## Chi tiết triển khai và kiểm thử
 

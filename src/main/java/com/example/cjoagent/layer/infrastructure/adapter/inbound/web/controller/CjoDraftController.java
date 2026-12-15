@@ -46,7 +46,9 @@ public class CjoDraftController {
 
     @PostMapping("/{id}/confirm")
     public CjoDraft confirm(@PathVariable UUID id) {
-        return drafts.confirm(id);
+        var draft = drafts.confirm(id);
+        LocalOperationLog.completed("confirm", "cjo_draft", id);
+        return draft;
     }
 
     @ExceptionHandler(DraftException.class)
