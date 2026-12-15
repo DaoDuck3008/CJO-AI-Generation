@@ -3,6 +3,6 @@
 *.log
 .idea/
 .vscode/
-/demo/evidence/
 /prompts/*
 !/prompts/v5.md
+/docs/project/_local/

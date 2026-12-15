@@ -1,0 +1,19 @@
+package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
+
+import com.example.cjoagent.layer.application.port.inbound.ReadJourneyCatalogUseCase;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/journey-catalog")
+@RequiredArgsConstructor
+public class JourneyCatalogController {
+    private final ReadJourneyCatalogUseCase catalog;
+
+    @GetMapping
+    public ReadJourneyCatalogUseCase.Catalog readCatalog() {
+        return catalog.readCatalog();
+    }
+}

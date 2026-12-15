@@ -1,0 +1,82 @@
+flowchart TD
+    %% Luồng tạo bản nháp CJO qua DeepSeek (cjo-ai-agent).
+    subgraph intake["1. Tiếp nhận và chuẩn bị"]
+        submit["POST /api/v1/cjo-drafts"]
+        input["description và segmentIds bắt buộc · campaignId và promptVersionId tùy chọn"]
+        requestValid{"Input hợp lệ?"}
+        badRequest["HTTP 400 · Thiếu hoặc sai dữ liệu đầu vào"]
+        scope["Lấy campaign, phiên bản prompt và danh mục tài nguyên theo yêu cầu"]
+        selected{"Tài nguyên hợp lệ và đủ segment theo 1–20 ID gửi lên?"}
+        pending["Lưu yêu cầu ở PENDING rồi đưa vào hàng đợi"]
+        queued{"Hàng đợi nhận job?"}
+        accepted["HTTP 202 · Trả draftId để tra cứu"]
+        queueFailed["HTTP 503 · Lưu FAILED và trả draftId"]
+        submit --> input --> requestValid
+        requestValid -->|"Không"| badRequest
+        requestValid -->|"Có"| scope --> selected
+        selected -->|"Không"| badRequest
+        selected -->|"Có"| pending --> queued
+        queued -->|"Có"| accepted
+        queued -->|"Không"| queueFailed
+    end
+
+    subgraph generation["2. Worker gọi DeepSeek"]
+        running["Worker chuyển draft sang RUNNING"]
+        system["System message · Nội dung prompt và hợp đồng node"]
+        user["User message · Mô tả, alias segment đã chọn, mẫu Email và ZNS, alias CDP field"]
+        ai["DeepSeek nhận hai message và được yêu cầu trả một JSON object"]
+        assess{"Yêu cầu đủ thông tin và trong phạm vi?"}
+        needInput["NEEDS_INPUT · issues nêu thông tin cần bổ sung"]
+        unsupported["UNSUPPORTED · issues nêu lý do ngoài phạm vi"]
+        generated["GENERATED · name, nodes và segmentKey hoặc useAllSegments"]
+        running --> system --> ai
+        running --> user --> ai
+        ai --> assess
+        assess -->|"Thiếu thông tin"| needInput
+        assess -->|"Ngoài phạm vi hoặc danh mục"| unsupported
+        assess -->|"Đủ thông tin, hợp lệ"| generated
+    end
+    queued -->|"Có · Worker xử lý nền"| running
+
+    subgraph validation["3. Backend kiểm tra kết quả"]
+        parse{"Phản hồi đọc được và đúng cấu trúc JSON?"}
+        outcome{"Trạng thái model trả về"}
+        issuesValid{"issues có lý do hợp lệ?"}
+        validate["Kiểm tra cấu hình bắt buộc, gốc, nhánh, loại contact, alias và mapping"]
+        compatible{"Kết quả qua kiểm tra?"}
+        segments["Đổi segmentKey sang ID hoặc mở rộng useAllSegments trong danh sách đã gửi"]
+        map["Ánh xạ tài nguyên và tạo payload activation cùng các node"]
+        failed["FAILED · Lưu lỗi xử lý và số token nếu có"]
+        businessResult["Lưu NEEDS_INPUT hoặc UNSUPPORTED cùng issues và số token nếu có"]
+        ready["READY_FOR_REVIEW · Lưu preview và số token nếu có"]
+        parse -->|"Không"| failed
+        parse -->|"Có"| outcome
+        outcome -->|"NEEDS_INPUT hoặc UNSUPPORTED"| issuesValid
+        issuesValid -->|"Không"| failed
+        issuesValid -->|"Có"| businessResult
+        outcome -->|"GENERATED"| validate --> compatible
+        compatible -->|"Không"| failed
+        compatible -->|"Có"| segments --> map --> ready
+    end
+    ai -->|"Lỗi gọi hoặc không nhận được phản hồi"| failed
+    needInput --> parse
+    unsupported --> parse
+    generated --> parse
+
+    view["GET /api/v1/cjo-drafts/{id} · Trả trạng thái, preview hoặc lỗi"]
+    accepted -.->|"Có thể tra cứu khi job đang chạy"| view
+    queueFailed --> view
+    failed --> view
+    businessResult --> view
+    ready --> view
+
+    classDef request fill:#EAF2FF,stroke:#4472AE,color:#172A47;
+    classDef provider fill:#F3EAFE,stroke:#8A5BAF,color:#342247;
+    classDef decision fill:#FFF2D8,stroke:#BD8127,color:#46330F;
+    classDef success fill:#E4F5ED,stroke:#398664,color:#203D31;
+    classDef attention fill:#FDECEF,stroke:#B55B69,color:#4D2730;
+    class submit,input,scope,pending,accepted,running,system,user,view request;
+    class ai,needInput,unsupported,generated provider;
+    class requestValid,selected,queued,assess,parse,outcome,issuesValid,compatible decision;
+    class segments,map,ready success;
+    class badRequest,queueFailed,failed,businessResult attention;

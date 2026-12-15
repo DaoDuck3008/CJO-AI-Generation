@@ -2,8 +2,8 @@ services:
   mysql:
     image: mysql:8.4.13
     environment:
-      MYSQL_DATABASE: cjo_ai_poc
-      MYSQL_USER: cjo_poc
+      MYSQL_DATABASE: ${CJO_DB_NAME:-cjo_ai_agent}
+      MYSQL_USER: ${CJO_DB_USERNAME:-cjo_agent}
       MYSQL_PASSWORD: ${CJO_DB_PASSWORD:-cjo-local-dev}
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     ports:

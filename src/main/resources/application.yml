@@ -4,10 +4,10 @@ server:
 
 spring:
   application:
-    name: cjo-ai-poc
+    name: cjo-ai-agent
   datasource:
-    url: ${CJO_DB_URL:jdbc:mysql://127.0.0.1:${CJO_DB_PORT:33306}/cjo_ai_poc}
-    username: ${CJO_DB_USERNAME:cjo_poc}
+    url: ${CJO_DB_URL:jdbc:mysql://127.0.0.1:${CJO_DB_PORT:33306}/${CJO_DB_NAME:cjo_ai_agent}}
+    username: ${CJO_DB_USERNAME:cjo_agent}
     password: ${CJO_DB_PASSWORD:cjo-local-dev}
   sql:
     init:
