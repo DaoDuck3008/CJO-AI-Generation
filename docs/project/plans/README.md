@@ -1,10 +1,17 @@
 # Kế hoạch triển khai
 
-Xem [phạm vi](../scope.md) và [quyết định kỹ thuật](../architecture.md) để hiểu các ràng buộc của từng plan.
+Đọc [roadmap tới nghiệm thu](00-roadmap.md), [phạm vi](../scope.md) và [kiến trúc](../architecture.md) trước khi chọn phase. Phase tiếp theo là **02**, bắt đầu bằng xác minh MySQL thật và chốt thiết kế lưu trữ.
 
 | Kế hoạch | Trạng thái |
 | --- | --- |
 | [01. Refactor nền tảng CJO AI Agent](01-refactor-cjo-ai-agent.md) | Hoàn thành |
+| [02. Hạ tầng local và thiết kế dữ liệu](02-foundation-and-storage.md) | Sẵn sàng |
+| [03. Hồ sơ, segment và tài nguyên gửi](03-data-and-channel-resources.md) | Đề xuất |
+| [04. Journey editor và phát hành](04-journey-editor-and-publishing.md) | Đề xuất |
+| [05. Bộ thực thi và theo dõi](05-journey-runtime.md) | Đề xuất |
+| [06. Gửi Email/ZNS và nhận sự kiện thật](06-live-channels-and-events.md) | Đề xuất |
+| [07. Agent dùng công cụ](07-agent-tool-calling.md) | Đề xuất |
+| [08. Triển khai và nghiệm thu](08-deploy-and-acceptance.md) | Đề xuất |
 
 Khi thêm plan, lưu tại đây theo tên `NN-chu-de.md` và cập nhật bảng bằng liên kết. Dùng các trạng thái **Đề xuất**, **Sẵn sàng**, **Đang thực hiện**, **Hoàn thành** hoặc **Được thay thế**. Nếu có bản thay thế, liên kết từ bản cũ sang bản mới.
 
