@@ -1,6 +1,6 @@
 # Context dự án CJO
 
-Repo `cjo-ai-agent` phát triển từ bản `cjo-ai-poc` thành ứng dụng CJO có giao diện, có AI hỗ trợ và có bộ thực thi gửi Email/ZNS thật. Dữ liệu hồ sơ dùng dữ liệu mẫu hoặc nhập CSV. Luồng nghiệp vụ lấy source CDP làm mốc đối chiếu.
+Repo `cjo-ai-agent` phát triển từ bản `cjo-ai-poc` thành ứng dụng CJO có giao diện, có AI hỗ trợ và có bộ thực thi gửi Email/ZNS thật. Khi chưa kết nối CDP, seed và CSV nạp hồ sơ mẫu vào Elasticsearch. Luồng nghiệp vụ lấy source CDP làm mốc đối chiếu.
 
 | Đọc | Nội dung |
 | --- | --- |

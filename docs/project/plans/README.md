@@ -1,12 +1,12 @@
 # Kế hoạch triển khai
 
-Đọc [roadmap tới nghiệm thu](00-roadmap.md), [phạm vi](../scope.md) và [kiến trúc](../architecture.md) trước khi chọn phase. Phase tiếp theo là **02**, bắt đầu bằng xác minh MySQL thật và chốt thiết kế lưu trữ.
+Đọc [roadmap tới nghiệm thu](00-roadmap.md), [phạm vi](../scope.md) và [kiến trúc](../architecture.md) trước khi chọn phase. Phase tiếp theo là **03**, triển khai hồ sơ, segment và tài nguyên gửi trên hợp đồng lưu trữ đã chốt.
 
 | Kế hoạch | Trạng thái |
 | --- | --- |
 | [01. Refactor nền tảng CJO AI Agent](01-refactor-cjo-ai-agent.md) | Hoàn thành |
-| [02. Hạ tầng local và thiết kế dữ liệu](02-foundation-and-storage.md) | Sẵn sàng |
-| [03. Hồ sơ, segment và tài nguyên gửi](03-data-and-channel-resources.md) | Đề xuất |
+| [02. Hạ tầng local và thiết kế dữ liệu](02-foundation-and-storage.md) | Hoàn thành |
+| [03. Hồ sơ, segment và tài nguyên gửi](03-data-and-channel-resources.md) | Sẵn sàng |
 | [04. Journey editor và phát hành](04-journey-editor-and-publishing.md) | Đề xuất |
 | [05. Bộ thực thi và theo dõi](05-journey-runtime.md) | Đề xuất |
 | [06. Gửi Email/ZNS và nhận sự kiện thật](06-live-channels-and-events.md) | Đề xuất |

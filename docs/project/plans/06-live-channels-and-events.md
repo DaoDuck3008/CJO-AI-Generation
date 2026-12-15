@@ -8,4 +8,25 @@
 4. Thêm link theo dõi click và hành động xác nhận lịch. Liên kết tới đúng khách, lượt và tin nhắn. Ghi nhận click riêng với xác nhận đã lưu. Khi kiểm thử, thao tác **Bỏ qua thời gian chờ** chạy node tiếp theo sau khi sự kiện đã xuất hiện.
 5. Nối màn hình tài nguyên với preview, gửi thử và trạng thái thực tế. Kiểm tra danh sách người nhận được phép tại lúc tạo gửi. Dùng secret và cấu hình riêng cho local/host. Ghi lại tên mẫu có thể dùng và cách vận hành mà không ghi credential.
 
+## Bàn giao tài nguyên từ Phase 02
+
+Tài liệu công khai đã được đối chiếu ngày 15/12/2026. Kiểm tra repo và tên biến cấu hình cục bộ chưa tìm thấy bằng chứng tài khoản nhà cung cấp, quyền DNS/OA hay danh sách nhận thử cho môi trường nghiệm thu. Việc xác minh tài khoản và gửi thật thuộc Phase 06, với người nhận thử đã được cấu hình và được phép.
+
+| Hạng mục | Kết quả khảo sát | Việc cần xác minh ở Phase 06 |
+| --- | --- | --- |
+| Resend | Ưu tiên khi có tên miền gửi do dự án được phép quản lý. Sender mặc định `resend.dev` chỉ gửi thử đến địa chỉ gắn với tài khoản. Gửi đến các hộp thư khác cần sender thuộc domain đã xác thực. [Điều kiện sender thử](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) · [Domain xác thực](https://resend.com/docs/dashboard/domains/introduction) | Người phụ trách DNS và tài khoản email xác nhận domain, sender và quyền API. Dùng danh sách nhận thử được phép để kiểm tra ít nhất hai hộp thư, ghi ID gửi và đối chiếu `email.delivered` hoặc lỗi qua webhook. [Sự kiện webhook](https://resend.com/docs/webhooks/event-types) |
+| Brevo | Phương án dự phòng có API transactional và webhook giao tin, lỗi gửi. Điều kiện sender và domain vẫn cần được kiểm tra trên tài khoản dự án. [Xác thực domain](https://help.brevo.com/hc/en-us/articles/12163873383186-Authenticate-your-domain-with-Brevo-Brevo-code-DKIM-DMARC) · [Webhook transactional](https://developers.brevo.com/docs/transactional-webhooks) | Người phụ trách email kiểm tra sender được chấp nhận, quyền API và khả năng gửi tới danh sách thử. Nếu chọn Brevo, lưu `messageId` để ghép với webhook và lần gửi nội bộ. [API transactional](https://developers.brevo.com/docs/send-a-transactional-email) |
+| Zalo ZNS | Tài liệu hiện hành gọi dịch vụ là **ZBS Template Message**. Gửi qua SĐT cần AppID được OA cấp quyền tương ứng. Development mode nhận SĐT của quản trị viên ứng dụng hoặc OA, có liên kết Zalo. [Nhóm quyền ZBS](https://docs.zaloplatforms.com/docs/ZBS/bat-dau/gioi-thieu-ve-cac-nhom-quyen-thuoc-zbs-template-message) · [Development mode](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-gui-tin-qua-sdt/api-gui-tin-su-dung-development-mode) | Quản trị viên OA/AppID xác nhận quyền gửi qua SĐT, quyền nhận webhook, hai mẫu được duyệt và người thử có vai trò phù hợp. Kiểm tra hạn mức theo tài khoản trước ca thật. |
+
+### Mẫu Zalo cần đối chiếu
+
+| Kịch bản | Mục đích của ZNS | Bằng chứng dùng được |
+| --- | --- | --- |
+| Nhắc bảo dưỡng | Gửi nhắc lịch cho khách chưa xác nhận sau bước chờ. | Mẫu được duyệt cho mục đích nhắc bảo dưỡng. Ghi mã mẫu và ánh xạ từng tham số bắt buộc theo mẫu thực tế. |
+| Nhắc tư vấn | Gửi nhắc lịch cho khách chưa click link xem lịch sau bước chờ. | Mẫu được duyệt cho mục đích nhắc tư vấn. Ghi mã mẫu và ánh xạ từng tham số bắt buộc theo mẫu thực tế. |
+
+Trạng thái của cả hai mẫu là **chưa xác minh trên tài khoản**. Đầu mối cần có là quản trị viên OA/AppID và người phụ trách duyệt nội dung. Tài liệu của Zalo có hướng dẫn tạo mẫu và theo dõi trạng thái xét duyệt. [Hướng dẫn mẫu ZBS](https://zalo.solutions/business-message/guidelines/huong-dan-tao-mau-thong-bao-zns)
+
+Để đối soát ZBS, lưu `msg_id` khi Zalo tiếp nhận và dùng `tracking_id` làm mã đối chiếu nội bộ. Webhook nhận tin cung cấp `delivery_time` khi tin tới thiết bị. API truy vấn trạng thái là đường đối soát theo mã tin nhắn khi chưa có webhook. Chỉ dùng `tracking_id` để đối chiếu. [API gửi qua SĐT](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-gui-tin-qua-sdt/api-gui-tin) · [Webhook nhận tin](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/webhook-gui-tin-qua-sdt/su-kien-nguoi-dung-nhan-tin-qua-sdt) · [API trạng thái](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-truy-xuat-thong-tin-gui-tin-qua-sdt/api-lay-thong-tin-trang-thai-gui-tin-qua-sdt)
+
 **Điều kiện qua phase:** có ca qua worker nhận email ở hộp thư thật và nhận ZNS trên thiết bị thật, cùng bản ghi tương ứng trong UI. Xác minh một sự kiện click và một xác nhận nghiệp vụ được dùng đúng khi rẽ nhánh. Kiểm tra Callback lặp/không hợp lệ và ca phản hồi gửi chưa rõ bằng dữ liệu thử. Bằng chứng thật được ghi khi có quyền gửi, xác nhận trên thiết bị và đối chiếu phản hồi provider.

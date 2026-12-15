@@ -13,7 +13,7 @@ import com.example.cjoagent.layer.domain.model.PromptVersion;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.DependsOn;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-@DependsOn("cjoDraftUsageMigration")
+@DependsOnDatabaseInitialization
 @RequiredArgsConstructor
 public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
     private static final String SELECT_DRAFT = """

@@ -4,7 +4,7 @@
 
 Áp dụng mức **tương đương nghiệp vụ CDP**. Đối chiếu quy trình và hành vi chính với source marketing orchestration. Nếu sản phẩm độc lập chọn quy tắc khác, ghi cụ thể khác biệt và tiêu chí nghiệm thu. Phạm vi dữ liệu bắt đầu từ hồ sơ mẫu và nhập CSV, bao gồm định nghĩa field và lọc segment. Thu thập dữ liệu và hợp nhất danh tính của toàn CDP nằm ngoài phạm vi.
 
-- Quản lý hồ sơ mẫu, tải **lên** CSV để nhập hàng loạt, xem trước và báo lỗi theo dòng. CSV bắt buộc có `external_id`. Nhập lại cùng mã thì cập nhật hồ sơ hiện có. Có thể cấu hình segment theo thuộc tính và xem danh sách khớp. Chỉ gửi tới địa chỉ hoặc số điện thoại thử được cấu hình.
+- Nạp hồ sơ mẫu bằng seed hoặc tải **lên** CSV khi chưa kết nối CDP. Cả hai nguồn ghi vào Elasticsearch. CSV có bước xem trước và báo lỗi theo dòng, bắt buộc có `external_id`. Nhập lại cùng mã thì cập nhật hồ sơ hiện có. Có thể cấu hình segment theo thuộc tính và xem danh sách khớp. Chỉ gửi tới địa chỉ hoặc số điện thoại thử được cấu hình.
 - Sau khi xác nhận CSV, nhập dòng hợp lệ và báo lỗi cho mọi dòng dùng chung `external_id` trong tệp hoặc có dữ liệu sai. Xác nhận lại cùng đợt bỏ qua dòng đã ghi thành công. Khi cập nhật hồ sơ, cột vắng giữ nguyên giá trị. Ô trống xóa giá trị tùy chọn hoặc báo lỗi dòng nếu field bắt buộc.
 - Quản lý campaign, hành trình, lịch, phiên bản, kết nối gửi, template Email/ZNS và ánh xạ biến. Có kiểm tra cấu hình, xem trước và gửi thử.
 - UI Next.js có canvas kéo thả, nối nhánh và chỉnh cấu hình theo node. Có giao diện quản lý dữ liệu, tài nguyên gửi, phát hành và theo dõi.
@@ -20,13 +20,13 @@
 | Kiểm tra | `CHECK_CONDITION`, `CHECK_INTERACTION` |
 | Kênh | `EMAIL`, `ZNS` |
 
-- Đầu mỗi kỳ, đợi các thay đổi hồ sơ đã lưu tới mốc bắt đầu đánh giá xuất hiện trong kết quả truy vấn segment rồi chốt danh sách khách từ một ảnh chụp truy vấn. Có thể tính cả thay đổi sau mốc đã xuất hiện lúc mở truy vấn. Một khách chỉ có một lượt hoạt động trong cùng hành trình, xuyên phiên bản. Nếu lượt cũ còn hoạt động, ghi lý do bỏ qua lượt mới. Khi lượt cũ kết thúc, khách có thể được xét ở kỳ sau.
-- `CHECK_CONDITION` đọc thuộc tính hiện hành khi chạy node. `EMAIL` và `ZNS` đọc thuộc tính hiện hành khi chuẩn bị lượt gửi. Các lần thử lại dùng cùng người nhận và nội dung đã chuẩn bị cho lượt gửi đó.
+- Đầu mỗi kỳ, truy vấn trực tiếp segment trong Elasticsearch và chốt danh sách khách từ một ảnh chụp truy vấn hoàn chỉnh. Một khách chỉ có một lượt hoạt động trong cùng hành trình, xuyên phiên bản. Nếu lượt cũ còn hoạt động, ghi lý do bỏ qua lượt mới. Khi lượt cũ kết thúc, khách có thể được xét ở kỳ sau.
+- `CHECK_CONDITION` đọc hồ sơ hiện hành từ Elasticsearch khi chạy node. `EMAIL` và `ZNS` đọc hồ sơ hiện hành từ Elasticsearch khi chuẩn bị lượt gửi. Nếu ES tạm lỗi, thử lại bước đọc theo quy tắc của node. Các lần thử lại của cùng lượt gửi dùng người nhận và nội dung đã chuẩn bị.
 - Segment và `CHECK_CONDITION` chỉ khớp field thiếu với toán tử kiểm tra rỗng. Node gửi ghi lỗi và kết thúc lượt của khách nếu thiếu người nhận hoặc biến bắt buộc.
 - Phát hành phiên bản mới áp dụng cho lượt mới. Lượt đang chạy hoàn tất theo phiên bản cũ.
 - Tạm dừng ngừng nhận khách mới và ngừng khởi chạy bước tiếp theo. Giữ nguyên mốc chờ. Khi tiếp tục, tác vụ đã đến hạn chạy theo quy tắc và giới hạn gửi.
 - Dừng hẳn hủy các kỳ chưa bắt đầu và kết thúc những lượt còn hoạt động. Yêu cầu gửi đã chuyển ra ngoài vẫn được cập nhật khi có phản hồi.
-- Sau khi hệ thống hoặc Elasticsearch sẵn sàng trở lại, chỉ chạy bù kỳ bị lỡ gần nhất còn trong cửa sổ cho phép. Cửa sổ tính từ giờ dự kiến, mặc định 3 giờ và cấu hình theo môi trường. Áp dụng cả cho kỳ đang chờ index hợp lệ hoặc chờ đồng bộ. Ghi lý do cho các kỳ bị bỏ qua. Lượt đang chạy tiếp tục từ tiến độ đã lưu.
+- Sau khi hệ thống hoặc Elasticsearch sẵn sàng trở lại, chỉ chạy bù kỳ bị lỡ gần nhất còn trong cửa sổ cho phép. Cửa sổ tính từ giờ dự kiến, mặc định 3 giờ và cấu hình theo môi trường. Áp dụng cả cho kỳ chưa chốt danh sách vì truy vấn ES tạm lỗi. Ghi lý do cho các kỳ bị bỏ qua. Lượt đang chạy tiếp tục từ tiến độ đã lưu.
 - Luồng chuẩn là gửi → chờ → kiểm tra tương tác ngay khi tới node → rẽ nhánh. Ghi nhận click email và sự kiện nghiệp vụ xác nhận riêng, đúng khách và lượt. Trạng thái giao tin được theo dõi riêng.
 - Nút **Bỏ qua thời gian chờ** dùng cho từng khách đang ở một trong hai loại node chờ, trong lượt kiểm thử đang chạy. Đưa tác vụ của khách tới hạn ngay và ghi nhật ký. Người thử có thể tạo tương tác thật trước khi bấm nút. Node kế tiếp đọc sự kiện đã ghi nhận và chạy theo quy tắc bình thường.
 - Thử lại có giới hạn với lỗi tạm thời. Với lỗi không thể thử lại hoặc hết lần thử, kết thúc lượt của khách và ghi lý do. Khách khác tiếp tục. Kết quả gửi chưa xác định cần được đối soát trước khi gửi lại.

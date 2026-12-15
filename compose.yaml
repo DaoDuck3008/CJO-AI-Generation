@@ -21,5 +21,39 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      node.store.allow_mmap: "false"
+      ES_JAVA_OPTS: ${CJO_ES_JAVA_OPTS:--Xms512m -Xmx512m}
+    ports:
+      - "127.0.0.1:${CJO_ES_PORT:-39200}:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 6 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=4s' | grep -q '\"timed_out\":false'"]
+      interval: 5s
+      timeout: 7s
+      retries: 20
+      start_period: 30s
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${CJO_REDIS_PORT:-36379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - redis-data:/data
+
 volumes:
   mysql-data:
+  elasticsearch-data:
+  redis-data:

@@ -11,8 +11,12 @@ spring:
     password: ${CJO_DB_PASSWORD:cjo-local-dev}
   sql:
     init:
-      mode: always
-      encoding: UTF-8
+      mode: never
+  flyway:
+    baseline-on-migrate: ${CJO_DB_BASELINE_EXISTING:false}
+    baseline-version: 0
+    clean-disabled: true
+    validate-migration-naming: true
   jpa:
     hibernate:
       ddl-auto: validate
