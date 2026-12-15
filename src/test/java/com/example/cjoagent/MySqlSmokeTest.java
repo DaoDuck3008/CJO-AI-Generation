@@ -56,7 +56,8 @@ class MySqlSmokeTest {
     void seedsCatalogAndConfirmsDraftWithoutDuplicatingNodes() throws Exception {
         assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo(System.getenv("CJO_DB_NAME"));
         assertThat(jdbc.queryForList("SHOW TABLES", String.class))
-                .contains("campaigns", "prompt_versions", "activations", "activation_nodes", "flyway_schema_history")
+                .contains("campaigns", "prompt_versions", "activations", "activation_nodes", "flyway_schema_history",
+                        "cdp_fields", "profile_imports", "profile_import_rows")
                 .doesNotContain("profiles", "profile_revision_counter", "profile_search_outbox", "profile_search_indexes");
         assertAppliedMigrations();
         Long promptId = jdbc.queryForObject("SELECT id FROM prompt_versions WHERE version = 'v3'", Long.class);
@@ -135,11 +136,11 @@ class MySqlSmokeTest {
                 SELECT version FROM flyway_schema_history
                 WHERE version IS NOT NULL AND success = true AND type <> 'BASELINE'
                 ORDER BY installed_rank
-                """, String.class)).containsSubsequence("1", "2", "3");
+                """, String.class)).containsSubsequence("1", "2", "3", "4");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM flyway_schema_history
-                WHERE version IN ('1', '2', '3')
-                """, Integer.class)).isEqualTo(3);
+                WHERE version IN ('1', '2', '3', '4')
+                """, Integer.class)).isEqualTo(4);
     }
 
     @TestConfiguration(proxyBeanMethods = false)

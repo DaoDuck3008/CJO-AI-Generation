@@ -1,0 +1,4 @@
+﻿external_id,full_name,city,subscribed
+csv-001,Khách CSV 1,Hà Nội,true
+csv-002,Khách CSV 2,Đà Nẵng,yes
+csv-003,Khách CSV 3,,false

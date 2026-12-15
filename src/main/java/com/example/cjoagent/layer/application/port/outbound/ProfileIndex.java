@@ -1,0 +1,22 @@
+package com.example.cjoagent.layer.application.port.outbound;
+
+import com.example.cjoagent.layer.domain.model.CdpField;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+public interface ProfileIndex {
+    void ensureMapping(List<CdpField> fields);
+    Optional<Document> find(String id);
+    boolean write(Document document, Document previous);
+    void verifyVisible(String id, String operation);
+    List<Document> list(String after, int size);
+
+    record Document(String id, String externalId, Map<String, Object> attributes, String operation,
+                    long sequence, long primaryTerm) {}
+
+    class Unavailable extends RuntimeException {
+        public Unavailable(String message) { super(message); }
+        public Unavailable(String message, Throwable cause) { super(message, cause); }
+    }
+}

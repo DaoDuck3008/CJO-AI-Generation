@@ -1,5 +1,7 @@
 /target/
+/_local/
 .env
+/application-local.yml
 *.log
 .idea/
 .vscode/

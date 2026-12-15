@@ -1,0 +1,4 @@
+external_id,full_name,email,phone,city,scenario,visit_count,order_value,subscribed,maintenance_date,appointment_at
+demo-maintenance-001,Khách mẫu Bảo dưỡng,mau-baoduong@example.invalid,,Hà Nội,maintenance,1,0,false,2027-01-15,
+demo-consulting-001,Khách mẫu Tư vấn,mau-tuvan@example.invalid,,Đà Nẵng,consulting,0,125000.5,true,,2027-01-15T09:00:00+07:00
+demo-missing-contact-001,Khách mẫu thiếu liên hệ,,,Hà Nội,maintenance,,,,2027-01-20,

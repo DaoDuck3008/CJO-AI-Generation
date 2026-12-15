@@ -4,6 +4,14 @@ Backend hiện dùng Java 21, Spring Boot, MySQL và DeepSeek để tạo, kiể
 
 ## Chạy local
 
+Cấu hình riêng của máy đặt trong `application-local.yml` ở gốc repo, đã được Git bỏ qua. Chỉnh MySQL, Elasticsearch, kho CSV/R2 và DeepSeek trong file này, rồi chạy từ gốc repo với profile `local`:
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+Trong IDE, đặt working directory là gốc repo và active profile là `local`. File ở gốc repo được Spring Boot đọc khi chạy và được giữ ngoài bản jar. Compose đọc cấu hình từ `.env`, vì vậy giá trị MySQL trong hai cấu hình cần khớp nhau.
+
 Cần JDK 21, Maven, Docker Compose, PowerShell 7 và API key DeepSeek. Từ thư mục repo:
 
 ```powershell
@@ -33,6 +41,18 @@ npm.cmd --prefix frontend run dev
 ```
 
 Mở `http://127.0.0.1:3000`. Frontend chuyển tiếp `/api` tới Spring Boot ở `http://127.0.0.1:8085` theo mặc định. Nếu đổi địa chỉ hoặc cổng backend, đặt `CJO_API_ORIGIN` trước khi chạy dev hoặc build, ví dụ `$env:CJO_API_ORIGIN = 'http://127.0.0.1:8086'`. Để thử bản build, chạy `npm.cmd --prefix frontend run build` rồi `npm.cmd --prefix frontend run start`.
+
+### Kiểm tra cảnh báo hydration khi phát triển UI
+
+Nếu Next.js báo HTML phía server khác trình duyệt, xem phần diff trong thông báo. Trường hợp thẻ `html` xuất hiện class `mdl-js` là dấu hiệu có script ngoài ứng dụng sửa DOM. Source CJO hiện không tạo class này. Mở cùng trang bằng cửa sổ Guest hoặc hồ sơ trình duyệt tắt extension để đối chiếu, sau đó tắt từng extension được phép chạy trên localhost để xác định nguồn.
+
+Root layout chấp nhận khác biệt thuộc tính trên thẻ `html` bằng `suppressHydrationWarning`. Cảnh báo ở component bên trong vẫn cần kiểm tra dữ liệu render lần đầu, thời gian, số ngẫu nhiên và cấu trúc HTML. Sau khi sửa, tải lại bằng `Ctrl+Shift+R` và xem Console trong DevTools. Tham khảo [hướng dẫn hydration của Next.js](https://nextjs.org/docs/messages/react-hydration-error).
+
+### Nhập hồ sơ
+
+Chạy MySQL và Elasticsearch (`docker compose up -d --wait mysql elasticsearch`), khởi động Spring Boot rồi mở trang **Hồ sơ**. Tại đây có thể tạo từng hồ sơ, thêm CDPField hoặc mở **Nhập CSV** để tải tệp, xem trước và xác nhận. Dùng **Nạp hồ sơ mẫu** trong trang nhập để nạp fixture `profiles-v1`.
+
+Mặc định backend giữ CSV gốc trong `_local/profile-csv/` để chạy demo trên máy local. Có thể đổi thư mục bằng `CJO_CSV_LOCAL_DIR`. Để dùng R2, đặt `CJO_CSV_STORAGE=r2`, `CJO_R2_ENDPOINT`, `CJO_R2_BUCKET`, `CJO_R2_ACCESS_KEY_ID` và `CJO_R2_SECRET_ACCESS_KEY` trong môi trường chạy Spring Boot. Cấu hình quy tắc hết hạn 30 ngày theo tiền tố `imports/` trên bucket riêng tư trước khi dùng. Giữ nguyên lựa chọn kho trong lúc còn đợt cần tiếp tục. Xem [hợp đồng nhập hồ sơ](docs/project/profile-search.md#hợp-đồng-api-bước-2).
 
 ### Dùng lại database cũ
 

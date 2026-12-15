@@ -1,0 +1,160 @@
+package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
+
+import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.application.service.ProfileImportService;
+import com.example.cjoagent.layer.application.service.ProfileService;
+import com.example.cjoagent.layer.domain.model.CdpField;
+import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
+
+@RestController
+@RequestMapping("/api/v1/profiles")
+@RequiredArgsConstructor
+public class ProfileController {
+    private final ProfileService profiles;
+    private final ProfileImportService imports;
+
+    @GetMapping
+    public ProfileService.Page list(@RequestParam(required = false) String after, @RequestParam(defaultValue = "25") int limit) {
+        if (limit < 1 || limit > 100) throw new Invalid("limit", "limit cần nằm trong khoảng 1–100.");
+        return profiles.list(after == null ? null : profileId(after), limit);
+    }
+
+    @GetMapping("/{id}")
+    public ProfileService.Profile detail(@PathVariable String id) {
+        return profiles.get(profileId(id));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProfileService.Profile create(@RequestBody CreateProfile request) {
+        var result = profiles.create(request.externalId(), request.attributes());
+        LocalOperationLog.completed("create", "profile", result.id());
+        return result;
+    }
+
+    @GetMapping("/fields")
+    public List<CdpField> fields() {
+        return profiles.fields();
+    }
+
+    @PostMapping("/fields")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CdpField addField(@RequestBody CreateField request) {
+        var field = profiles.addField(request.code(), request.label(), request.type(), request.required());
+        LocalOperationLog.completed("create", "cdp_field", field.id());
+        return field;
+    }
+
+    @GetMapping("/imports")
+    public List<ProfileImports.Batch> recent() {
+        return imports.recent();
+    }
+
+    @PostMapping(path = "/imports", consumes = "multipart/form-data")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProfileImports.Batch upload(@RequestPart("file") MultipartFile upload) throws IOException {
+        try (var stream = upload.getInputStream()) {
+            var batch = imports.upload(stream);
+            LocalOperationLog.completed("preview", "profile_import", batch.id());
+            return batch;
+        }
+    }
+
+    @GetMapping("/imports/example")
+    public ResponseEntity<Resource> example() {
+        return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=profile-import-example.csv")
+                .header("Content-Type", "text/csv; charset=UTF-8")
+                .body(new ClassPathResource("sample-data/profile-import-example.csv"));
+    }
+
+    @PostMapping("/imports/seed")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ProfileImports.Batch seed() {
+        var batch = imports.seed();
+        LocalOperationLog.completed("request_seed", "profile_import", batch.id());
+        return batch;
+    }
+
+    @GetMapping("/imports/{id}")
+    public ProfileImports.Batch getImport(@PathVariable UUID id) {
+        return imports.get(id);
+    }
+
+    @GetMapping("/imports/{id}/rows")
+    public ProfileImportService.Rows rows(@PathVariable UUID id, @RequestParam(defaultValue = "0") int after) {
+        return imports.rows(id, after);
+    }
+
+    @PostMapping("/imports/{id}/confirm")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ProfileImports.Batch confirm(@PathVariable UUID id) {
+        var batch = imports.confirm(id);
+        LocalOperationLog.completed("request_import_confirmation", "profile_import", batch.id());
+        return batch;
+    }
+
+    @ExceptionHandler(Invalid.class)
+    public ProblemDetail invalid(Invalid ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setProperty("field", ex.field());
+        return problem;
+    }
+
+    @ExceptionHandler(ProfileService.Conflict.class)
+    public ProblemDetail conflict(ProfileService.Conflict ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(ProfileImports.DuplicateField.class)
+    public ProblemDetail duplicateField() {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Mã thuộc tính đã được sử dụng.");
+        problem.setProperty("field", "code");
+        return problem;
+    }
+
+    @ExceptionHandler(ProfileImports.Missing.class)
+    public ProblemDetail missing() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ hoặc đợt nhập.");
+    }
+
+    @ExceptionHandler(ProfileIndex.Unavailable.class)
+    public ProblemDetail temporarilyUnavailable(ProfileIndex.Unavailable ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail tooLarge() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, "Tệp CSV vượt giới hạn 5 MiB.");
+    }
+
+    private static String profileId(String value) {
+        if (!value.matches("[a-f0-9]{64}")) throw new Invalid("id", "ID hồ sơ không hợp lệ.");
+        return value;
+    }
+
+    public record CreateProfile(String externalId, Map<String, String> attributes) {}
+    public record CreateField(String code, String label, CdpField.Type type, boolean required) {}
+}

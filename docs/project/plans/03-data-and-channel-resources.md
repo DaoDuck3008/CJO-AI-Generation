@@ -19,7 +19,7 @@
 
 1. Tạo khung Next.js và điều hướng Hồ sơ, Segment, Tài nguyên gửi. Cấu hình `/api` cùng origin và ghi nhật ký thay đổi nghiệp vụ trong bản local.
 2. Quản lý CDPField trong MySQL. Dùng chung [đường ghi hồ sơ trực tiếp vào ES](../profile-search.md#một-đường-ghi-hồ-sơ) cho seed mẫu của hai kịch bản, tạo từng hồ sơ và CSV. Làm biểu mẫu tạo hồ sơ và UI/API tải CSV, lưu bản gốc trên R2, xem trước, báo lỗi theo dòng, xác nhận và xem trạng thái. Ghi metadata và kết quả dòng ở MySQL. Dùng dấu ghi trong ES để tiếp tục dòng dở.
-3. Khai báo mapping ES theo kiểu field. Lưu biểu thức lọc hiện hành trong `segments` và hiển thị danh sách khớp có phân trang. Dùng chung quy tắc bộ lọc cho preview và truy vấn đầu kỳ. Phase 04 sao chép biểu thức khi phát hành hành trình.
+3. Dùng mapping và codec kiểu field của Bước 2 khi chuyển biểu thức Segment sang truy vấn ES. Lưu biểu thức lọc hiện hành trong `segments` và hiển thị danh sách khớp có phân trang. Dùng chung quy tắc bộ lọc cho preview và truy vấn đầu kỳ. Phase 04 sao chép biểu thức khi phát hành hành trình.
 4. Quản lý template Email, metadata template ZNS, connector, credential reference, ánh xạ tham số và preview cá nhân hóa. Chốt hợp đồng kiểm tra biến dùng chung cho UI, editor, agent và worker. Gắn cảnh báo khi mẫu chưa có tài nguyên gửi thật.
 5. Chuyển catalog của backend từ JSON hardcode sang các kho tài nguyên mới. Đặt tên và phiên bản rõ cho bộ seed hồ sơ. Xác minh API catalog và đường tạo bản nháp hiện hữu trong quá trình chuyển.
 
@@ -30,6 +30,15 @@
 - Nhật ký Spring ghi thao tác tạo, sửa, xóa phiên bản prompt và yêu cầu xác nhận bản nháp hoàn tất, gồm thời gian của dòng log, hành động, loại đối tượng, ID đối tượng và ID sự kiện. Tạo bản nháp dùng log sẵn có với ID bản nháp. Khi bổ sung API ghi tài nguyên, ghi log sau khi thao tác nghiệp vụ hoàn tất.
 - Kiểm tra đạt: production build và TypeScript, chuyển hướng từ trang gốc, ba route, mở và thu sidebar ở viewport 820 px, chuyển tab Email/ZNS/Kết nối. Catalog qua `/api` cho kết quả giống khi gọi trực tiếp Spring Boot. Tạo, sửa và xóa prompt qua proxy trả về đúng kết quả và có đủ log trên MySQL thử. Hồi quy `JourneyDraftFlowTest` và `OriginalCsvStorageTest` đạt 5 ca.
 - Bước 2 nối UI hồ sơ với CDPField và Elasticsearch, bổ sung seed, tạo từng hồ sơ và nhập CSV.
+
+## Kết quả Bước 2
+
+- Flyway V4 tạo CDPField, đợt nạp và kết quả từng dòng trong MySQL. Elasticsearch giữ hồ sơ và mapping theo ID field. Trang Hồ sơ có danh sách phân trang, panel chi tiết, biểu mẫu tạo thủ công và màn thêm thuộc tính.
+- Luồng CSV có tệp ví dụ, xem trước, xác nhận, lịch sử đợt nhập và kết quả từng dòng. Fixture `profiles-v1` có hồ sơ mẫu cho bảo dưỡng, tư vấn và một hồ sơ thiếu liên hệ. Gọi lại seed cùng phiên bản mở đợt cũ. Worker dùng dấu thao tác trong ES để hoàn tất dòng dở.
+- Kho local dùng cho demo và kiểm thử. Adapter R2 dùng cấu hình bucket riêng. Quy tắc hết hạn 30 ngày cấu hình ở bucket. Xem [cách chạy local](../../../README.md#nhập-hồ-sơ) và [hợp đồng API](../profile-search.md#hợp-đồng-api-bước-2).
+- Kiểm tra đạt: production build, TypeScript và 11 ca Maven trên MySQL thử có fixture PoC. Kiểm tra trình duyệt tạo hồ sơ, mở panel chi tiết, tải CSV ví dụ và xác nhận. Smoke test qua Next.js kiểm tra mã trùng, kiểu số 64 bit, field bắt buộc, cột lạ, thuộc tính giữ nguyên hoặc bị xóa và seed lặp.
+- Mô phỏng MySQL chưa ghi kết quả sau khi ES đã ghi. Worker đối soát được cả khi tệp gốc vắng, giữ nguyên số phiên bản ghi ES. Xác nhận lại đợt cũ giữ giá trị do đợt mới ghi. Khi dừng Elasticsearch, đợt còn chờ và tự hoàn tất sau khi Elasticsearch trở lại. Truy vấn ES với `0` và `false` tìm được đúng một hồ sơ vừa nạp.
+- Kiểm thử kho CSV qua adapter thư mục local. Kiểm tra tải lên và đọc lại bằng bucket R2 thật khi cấu hình R2 có sẵn. Bước 3 bổ sung biểu thức và màn xem kết quả Segment dùng bộ kiểu đã kiểm tra.
 
 ## Chi tiết triển khai và kiểm thử
 

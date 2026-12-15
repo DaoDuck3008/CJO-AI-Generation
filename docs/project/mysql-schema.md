@@ -26,6 +26,8 @@ Khi bổ sung editor ở Phase 04, dùng thao tác áp dụng và phát hành c�
 
 Thuộc tính hồ sơ nằm trong Elasticsearch. MySQL tham chiếu hồ sơ bằng `profile_id` theo [hợp đồng hồ sơ](profile-search.md). Đây là định danh logic qua hai kho dữ liệu. Các khóa ngoại vật lý áp dụng giữa các bảng MySQL.
 
+Migration V4 của Bước 2 tạo `cdp_fields`, `profile_imports` và `profile_import_rows`. Cột `line_no` lưu số dòng logic. `schema_key` giữ dấu kiểm tra định nghĩa field có liên quan tại lúc xem trước. Dữ liệu CSV dùng để ghi lại được đọc từ object gốc theo checksum, còn thuộc tính sau khi xử lý nằm trong Elasticsearch.
+
 ## Phase 04 · Editor và phát hành
 
 | Bảng | Dữ liệu chính | Bất biến và chỉ mục |

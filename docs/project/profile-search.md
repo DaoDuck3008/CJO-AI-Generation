@@ -38,6 +38,21 @@ Ví dụ, dòng 4 đổi số điện thoại rồi tiến trình dừng ngay sa
 - Biểu thức Segment bản đầu có một danh sách điều kiện với một chế độ khớp chung là **Tất cả** hoặc **Bất kỳ**.
 - Khai báo mapping theo ID field với `dynamic: strict`, hoàn tất mapping field mới trước khi chấp nhận ghi. Khi đổi kiểu field đã có dữ liệu hoặc đang được tham chiếu, tạo field mới và giữ mapping cũ cho tới khi đối tượng sử dụng được thay thế. [Elastic về dynamic mapping](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dynamic)
 
+## Hợp đồng API Bước 2
+
+Các đường dẫn dưới đây tính từ `/api/v1/profiles`. Lỗi dùng Problem Details, kèm `field` khi có thể gắn lỗi với ô nhập.
+
+| API | Hợp đồng |
+| --- | --- |
+| `GET /`, `GET /{id}` | Danh sách trả `items` và `nextCursor`, nhận `after` và `limit` từ 1 đến 100. ID là SHA-256 của external_id. Chi tiết đọc từ ES. |
+| `GET /fields`, `POST /fields` | Liệt kê hoặc thêm CDPField bằng `code`, `label`, `type`, `required`. Thêm field bắt buộc khi kho hồ sơ trống. Kiểu được giữ ổn định theo ID. |
+| `POST /` | Tạo từng hồ sơ bằng `externalId` và `attributes` ánh xạ mã field sang chuỗi. Mã đã tồn tại trả lỗi tại `external_id`. |
+| `POST /imports`, `GET /imports/example` | Nhận multipart `file`, tối đa 5 MiB, 10.000 dòng dữ liệu, UTF-8. Trả đợt `PREVIEW` và cột nhận diện hoặc bị bỏ qua. Dòng đánh số theo record CSV, tiêu đề là dòng 1. |
+| `GET /imports`, `GET /imports/{id}`, `GET /imports/{id}/rows?after=0` | Danh sách 30 đợt gần nhất, trạng thái và kết quả từng dòng. Kết quả phân trang theo số dòng. Bản xem trước đọc và giải mã giá trị từ tệp gốc. |
+| `POST /imports/{id}/confirm`, `POST /imports/seed` | Xác nhận hoặc yêu cầu nạp fixture `profiles-v1`. Worker ghi tuần tự theo thời điểm xác nhận. API trả đợt để giao diện theo dõi. Gọi lại cùng phiên bản seed dùng lại đợt đã tạo. |
+
+Giá trị số nguyên và số thập phân được trả về dưới dạng chuỗi để giữ độ chính xác trên trình duyệt. Khi ES hoặc kho nguồn tạm lỗi, đợt đứng đầu đợi 5 giây trước khi thử tiếp. Tạo thủ công và thêm CDPField tạm chờ nếu còn đợt đã xác nhận. Worker dùng thứ tự đó để một thao tác đến sau không thay dấu ghi của dòng chưa đối soát.
+
 ## Scheduler chốt danh sách segment
 
 - Khi kỳ đến hạn, dùng bản sao điều kiện segment từ phiên bản hành trình để truy vấn hồ sơ hiện hành trong ES và lấy snapshot tìm kiếm tại lúc mở PIT. Duyệt hết trang bằng `search_after` theo `profile_id` ổn định, dùng PIT ID mới nhất được trả về. Lưu tạm theo kỳ và lần đánh giá, chỉ chốt ghi danh sau khi nhận đủ kết quả. [Elastic về PIT và phân trang](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
