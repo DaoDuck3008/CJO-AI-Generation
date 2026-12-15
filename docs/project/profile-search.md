@@ -36,7 +36,7 @@ Ví dụ, dòng 4 đổi số điện thoại rồi tiến trình dừng ngay sa
 
 ## Scheduler chốt danh sách segment
 
-- Khi kỳ đến hạn, truy vấn trực tiếp segment trong ES và lấy snapshot tìm kiếm tại lúc mở PIT. Duyệt hết trang bằng `search_after` theo `profile_id` ổn định, dùng PIT ID mới nhất được trả về. Lưu tạm theo kỳ và lần đánh giá, chỉ chốt ghi danh sau khi nhận đủ kết quả. [Elastic về PIT và phân trang](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
+- Khi kỳ đến hạn, dùng bản sao điều kiện segment từ phiên bản hành trình để truy vấn hồ sơ hiện hành trong ES và lấy snapshot tìm kiếm tại lúc mở PIT. Duyệt hết trang bằng `search_after` theo `profile_id` ổn định, dùng PIT ID mới nhất được trả về. Lưu tạm theo kỳ và lần đánh giá, chỉ chốt ghi danh sau khi nhận đủ kết quả. [Elastic về PIT và phân trang](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
 - Timeout, index hồ sơ chưa sẵn sàng, shard lỗi và PIT hết hạn là lỗi tạm thời của kỳ chưa ghi danh. Bỏ kết quả dở, chờ thử lại từ một truy vấn mới và áp dụng [cửa sổ chạy bù](scope.md#các-node-và-quy-tắc-thực-thi). Kết quả rỗng chỉ hợp lệ khi đã hoàn tất truy vấn thành công. Redis tiếp tục điều phối lượt quét và MySQL bảo vệ duy nhất theo hành trình và kỳ.
 - `CHECK_CONDITION` và lần chuẩn bị gửi đọc hồ sơ hiện hành từ ES theo ID. Lỗi truy cập ES đi theo retry lỗi tạm thời của node, giữ nguyên tiến độ và không quyết định nhánh hay chuẩn bị lượt gửi trong lần lỗi. Hồ sơ thực sự vắng được ghi là lỗi dữ liệu. Retry cùng lượt gửi dùng người nhận và nội dung đã chuẩn bị từ lần đầu. Xem [phạm vi thực thi](scope.md#các-node-và-quy-tắc-thực-thi).
 

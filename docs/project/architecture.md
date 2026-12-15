@@ -27,7 +27,7 @@ CSV và seed nạp hồ sơ mẫu khi CJO chưa kết nối CDP. CSV đi qua bư
 ### Ghi và đọc Elasticsearch
 
 - Ghi hồ sơ cùng dấu thao tác của dòng nạp trong ES. Sau khi xác nhận hồ sơ tìm kiếm được, ghi kết quả thành công ở MySQL. Worker tiếp quản dùng dấu đó để hoàn tất dòng còn dở. Chi tiết cách ghi, ánh xạ kiểu và điều kiện thấy dữ liệu nằm trong [hợp đồng hồ sơ](profile-search.md).
-- Đầu kỳ, đọc segment trực tiếp từ ES và chốt ghi danh từ một lần đánh giá đã hoàn tất. Nếu ES tạm lỗi hoặc kết quả bị gián đoạn, kỳ chưa ghi danh dùng quy tắc chạy bù trong [phạm vi](scope.md).
+- `segments` giữ biểu thức lọc hiện hành. Khi phát hành hành trình, lưu một bản sao biểu thức vào `journey_versions`. Đầu kỳ, dùng biểu thức của phiên bản chạy để truy vấn hồ sơ hiện hành trong ES và chốt ghi danh từ kết quả hoàn chỉnh. Nếu ES tạm lỗi hoặc kết quả bị gián đoạn, kỳ chưa ghi danh dùng quy tắc chạy bù trong [phạm vi](scope.md).
 
 ## Migration MySQL
 

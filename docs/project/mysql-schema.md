@@ -20,7 +20,7 @@ Khi bổ sung editor ở Phase 04, dùng thao tác áp dụng và phát hành c�
 | `cdp_fields` | ID field, mã, nhãn, kiểu, bắt buộc, trạng thái sử dụng | ID bất biến, mã duy nhất. Tạo field mới khi đổi kiểu field có dữ liệu hoặc tham chiếu. |
 | `profile_imports` | Loại nguồn CSV hoặc seed, khóa object R2 hoặc phiên bản fixture, checksum, ánh xạ cột, thời điểm xác nhận và trạng thái đợt | Khóa object của đợt CSV duy nhất. Định danh fixture seed duy nhất theo bộ dữ liệu và phiên bản. Chỉ mục theo trạng thái và thời điểm xác nhận để tiếp tục đợt đang xử lý. |
 | `profile_import_rows` | Số dòng, ID hồ sơ ES, trạng thái, mã thao tác suy ra từ đợt và số dòng, lỗi và thời điểm thử lại | Duy nhất theo `(import_id, row_number)`. Chỉ mục `(import_id, status, row_number)`. Chỉ lưu kết quả thành công sau khi ES xác nhận phiên bản đã ghi có thể truy vấn. Dấu thao tác trong ES cho phép tiếp tục khi MySQL chưa ghi kết quả. |
-| `segments`, `segment_versions` | Định danh segment và các phiên bản biểu thức lọc theo ID field | Duy nhất theo `(segment_id, version_no)`. Các phiên bản lưu điều kiện đã chuẩn hóa và có thể được ghim vào một lượt đánh giá. |
+| `segments` | Định danh, tên và biểu thức lọc hiện hành theo ID field | ID ổn định. Lưu biểu thức đã chuẩn hóa để xem trước và phát hành hành trình. |
 | `channel_connectors`, `message_templates`, `template_versions` | Kết nối theo kênh, tham chiếu secret, phiên bản nội dung hoặc mã mẫu ZNS, ánh xạ tham số | Mã connector và template duy nhất trong kênh tương ứng. Phiên bản template duy nhất trong cùng template. Giữ tham chiếu phiên bản đang dùng. Đọc secret từ cấu hình môi trường khi gửi. |
 | `operator_accounts`, `audit_log` | Danh tính người vận hành và nhật ký thay đổi | ID đăng nhập ổn định và duy nhất. Audit ghi actor, hành động, đối tượng, thời điểm và ID đối chiếu. Chỉ mục theo đối tượng và thời gian. |
 
@@ -31,10 +31,10 @@ Thuộc tính hồ sơ nằm trong Elasticsearch. MySQL tham chiếu hồ sơ b�
 | Bảng | Dữ liệu chính | Bất biến và chỉ mục |
 | --- | --- | --- |
 | `journeys` | ID, campaign, tên, trạng thái vận hành, phiên bản đang phát hành | Chỉ mục theo campaign và trạng thái. Con trỏ phát hành phải thuộc cùng journey. |
-| `journey_versions` | Số phiên bản, trạng thái bản nháp/phát hành, lịch, định nghĩa đầu vào, người và thời điểm phát hành | Duy nhất theo `(journey_id, version_no)`. Cập nhật bản nháp có kiểm tra phiên bản chỉnh sửa. Khi phát hành, khóa journey, xác minh graph rồi đổi con trỏ và ghi audit trong cùng transaction. Phiên bản phát hành bất biến. |
+| `journey_versions` | Số phiên bản, trạng thái bản nháp/phát hành, lịch, định nghĩa đầu vào, bản sao biểu thức segment, người và thời điểm phát hành | Duy nhất theo `(journey_id, version_no)`. Cập nhật bản nháp có kiểm tra phiên bản chỉnh sửa. Khi phát hành, khóa journey, xác minh graph, lưu biểu thức bộ lọc đã kiểm tra, đổi con trỏ và ghi audit trong cùng transaction. Phiên bản phát hành bất biến. |
 | `journey_nodes`, `journey_edges` | Node có khóa ổn định trong từng phiên bản, cấu hình, thứ tự nhánh và tham chiếu tài nguyên | Khóa node duy nhất trong cùng phiên bản. Hai đầu cạnh thuộc cùng graph, một kết quả nhánh chỉ trỏ tới một nơi theo hợp đồng node. Ràng buộc kênh, kiểu node, starter và tham chiếu được validator kiểm tra trước khi phát hành. |
 
-Graph đã phát hành giữ ID field và phiên bản template đã kiểm tra. Đề xuất cho Phase 04 là ghim phiên bản segment khi phát hành, để thay đổi tiêu chí của một hành trình đang hoạt động đi qua một lần phát hành mới. Mỗi lượt chạy ghi lại phiên bản segment thực tế đã dùng.
+Khi phát hành, sao chép điều kiện segment hiện hành vào `journey_versions` cùng phiên bản graph. Mỗi lượt chạy trỏ tới đúng phiên bản hành trình và dùng bản sao điều kiện đó để truy vấn hồ sơ hiện hành trong Elasticsearch. Để hành trình dùng điều kiện segment đã sửa, cần phát hành phiên bản mới.
 
 ## Phase 05 · Scheduler, thực thi và theo dõi
 

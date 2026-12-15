@@ -4,7 +4,7 @@
 
 1. Tạo khung Next.js, đăng nhập và một vai trò Vận hành. Áp dụng kiểm tra quyền ở backend và ghi nhật ký thay đổi nghiệp vụ. Dựng điều hướng Hồ sơ, Segment và Tài nguyên.
 2. Quản lý CDPField trong MySQL. Dùng chung [đường ghi hồ sơ trực tiếp vào ES](../profile-search.md#một-đường-ghi-hồ-sơ) cho seed mẫu của hai kịch bản và CSV. Làm UI/API tải CSV, lưu bản gốc trên R2, xem trước, báo lỗi theo dòng, xác nhận và xem trạng thái. Ghi metadata và kết quả dòng ở MySQL. Dùng dấu ghi trong ES để tiếp tục dòng dở.
-3. Khai báo mapping ES theo kiểu field. Cấu hình bộ lọc segment theo field và kiểu, hiển thị danh sách khớp có phân trang. Dùng chung quy tắc bộ lọc cho preview và truy vấn đầu kỳ.
+3. Khai báo mapping ES theo kiểu field. Lưu biểu thức lọc hiện hành trong `segments` và hiển thị danh sách khớp có phân trang. Dùng chung quy tắc bộ lọc cho preview và truy vấn đầu kỳ. Phase 04 sao chép biểu thức khi phát hành hành trình.
 4. Quản lý template Email, metadata template ZNS, connector, credential reference, ánh xạ tham số và preview cá nhân hóa. Chốt hợp đồng kiểm tra biến dùng chung cho UI, editor, agent và worker. Gắn cảnh báo khi mẫu chưa có tài nguyên gửi thật.
 5. Chuyển catalog của backend từ JSON hardcode sang các kho tài nguyên mới. Đặt tên và phiên bản rõ cho bộ seed hồ sơ. Xác minh API catalog và đường tạo bản nháp hiện hữu trong quá trình chuyển.
 

@@ -23,7 +23,7 @@
 - Đầu mỗi kỳ, truy vấn trực tiếp segment trong Elasticsearch và chốt danh sách khách từ một ảnh chụp truy vấn hoàn chỉnh. Một khách chỉ có một lượt hoạt động trong cùng hành trình, xuyên phiên bản. Nếu lượt cũ còn hoạt động, ghi lý do bỏ qua lượt mới. Khi lượt cũ kết thúc, khách có thể được xét ở kỳ sau.
 - `CHECK_CONDITION` đọc hồ sơ hiện hành từ Elasticsearch khi chạy node. `EMAIL` và `ZNS` đọc hồ sơ hiện hành từ Elasticsearch khi chuẩn bị lượt gửi. Nếu ES tạm lỗi, thử lại bước đọc theo quy tắc của node. Các lần thử lại của cùng lượt gửi dùng người nhận và nội dung đã chuẩn bị.
 - Segment và `CHECK_CONDITION` chỉ khớp field thiếu với toán tử kiểm tra rỗng. Node gửi ghi lỗi và kết thúc lượt của khách nếu thiếu người nhận hoặc biến bắt buộc.
-- Phát hành phiên bản mới áp dụng cho lượt mới. Lượt đang chạy hoàn tất theo phiên bản cũ.
+- Khi phát hành, lưu bản sao điều kiện segment cùng phiên bản hành trình. Để dùng điều kiện segment đã sửa, phát hành phiên bản mới. Lượt mới dùng phiên bản mới. Lượt đang chạy hoàn tất theo phiên bản đã ghi danh.
 - Tạm dừng ngừng nhận khách mới và ngừng khởi chạy bước tiếp theo. Giữ nguyên mốc chờ. Khi tiếp tục, tác vụ đã đến hạn chạy theo quy tắc và giới hạn gửi.
 - Dừng hẳn hủy các kỳ chưa bắt đầu và kết thúc những lượt còn hoạt động. Yêu cầu gửi đã chuyển ra ngoài vẫn được cập nhật khi có phản hồi.
 - Sau khi hệ thống hoặc Elasticsearch sẵn sàng trở lại, chỉ chạy bù kỳ bị lỡ gần nhất còn trong cửa sổ cho phép. Cửa sổ tính từ giờ dự kiến, mặc định 3 giờ và cấu hình theo môi trường. Áp dụng cả cho kỳ chưa chốt danh sách vì truy vấn ES tạm lỗi. Ghi lý do cho các kỳ bị bỏ qua. Lượt đang chạy tiếp tục từ tiến độ đã lưu.
