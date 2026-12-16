@@ -80,7 +80,7 @@ export const profileApi = {
   },
 };
 
-export function problem(error: unknown): { message: string; field?: string } {
+export function problem(error: unknown) {
   if (
     error instanceof ApiError &&
     error.problem &&
@@ -88,13 +88,36 @@ export function problem(error: unknown): { message: string; field?: string } {
   ) {
     const detail = "detail" in error.problem ? error.problem.detail : undefined;
     const field = "field" in error.problem ? error.problem.field : undefined;
+    const requestId =
+      "requestId" in error.problem &&
+      typeof error.problem.requestId === "string"
+        ? error.problem.requestId
+        : undefined;
+    const rawFields =
+      "fieldErrors" in error.problem ? error.problem.fieldErrors : undefined;
+    const fieldErrors = Array.isArray(rawFields)
+      ? rawFields.filter(
+          (item): item is { field: string; message: string } =>
+            item &&
+            typeof item.field === "string" &&
+            typeof item.message === "string",
+        )
+      : [];
     if (typeof detail === "string")
       return {
-        message: detail,
+        message:
+          error.status >= 500 && requestId
+            ? `${detail} Mã tra cứu: ${requestId}.`
+            : detail,
         field: typeof field === "string" ? field : undefined,
+        fieldErrors,
+        requestId,
       };
   }
-  return { message: "Không thể hoàn thành yêu cầu. Hãy thử lại." };
+  return {
+    message: "Không thể hoàn thành yêu cầu. Hãy thử lại.",
+    fieldErrors: [],
+  };
 }
 
 export function display(value: Value | undefined) {

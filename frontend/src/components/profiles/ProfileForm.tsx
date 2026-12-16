@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "react-toastify";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -42,6 +44,7 @@ export function ProfileForm({
   const submit = handleSubmit(async (values) => {
     try {
       const profile = await profileApi.create(values);
+      toast.success("Đã tạo hồ sơ.");
       onCreated(profile.id);
     } catch (error) {
       const detail = problem(error);
@@ -51,7 +54,21 @@ export function ProfileForm({
           : fields.some((field) => field.code === detail.field)
             ? (`attributes.${detail.field}` as const)
             : "root";
+      if (target === "root" && detail.fieldErrors.length === 0) {
+        toast.error(detail.message);
+      }
       setError(target, { message: detail.message });
+      for (const issue of detail.fieldErrors) {
+        if (issue.field === "externalId") {
+          setError("externalId", { message: issue.message });
+        } else if (
+          fields.some((field) => issue.field === `attributes.${field.code}`)
+        ) {
+          setError(issue.field as `attributes.${string}`, {
+            message: issue.message,
+          });
+        }
+      }
     }
   });
 

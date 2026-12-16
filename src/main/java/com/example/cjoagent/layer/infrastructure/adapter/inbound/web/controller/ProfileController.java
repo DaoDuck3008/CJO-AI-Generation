@@ -1,7 +1,6 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.application.service.ProfileImportService;
 import com.example.cjoagent.layer.application.service.ProfileService;
 import com.example.cjoagent.layer.domain.model.CdpField;
@@ -14,9 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
@@ -114,40 +110,6 @@ public class ProfileController {
         var batch = imports.confirm(id);
         LocalOperationLog.completed("request_import_confirmation", "profile_import", batch.id());
         return batch;
-    }
-
-    @ExceptionHandler(Invalid.class)
-    public ProblemDetail invalid(Invalid ex) {
-        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
-        problem.setProperty("field", ex.field());
-        return problem;
-    }
-
-    @ExceptionHandler(ProfileService.Conflict.class)
-    public ProblemDetail conflict(ProfileService.Conflict ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-    }
-
-    @ExceptionHandler(ProfileImports.DuplicateField.class)
-    public ProblemDetail duplicateField() {
-        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Mã thuộc tính đã được sử dụng.");
-        problem.setProperty("field", "code");
-        return problem;
-    }
-
-    @ExceptionHandler(ProfileImports.Missing.class)
-    public ProblemDetail missing() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ hoặc đợt nhập.");
-    }
-
-    @ExceptionHandler(ProfileIndex.Unavailable.class)
-    public ProblemDetail temporarilyUnavailable(ProfileIndex.Unavailable ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
-    }
-
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ProblemDetail tooLarge() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, "Tệp CSV vượt giới hạn 5 MiB.");
     }
 
     private static String profileId(String value) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "react-toastify";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, Upload } from "lucide-react";
@@ -24,10 +26,12 @@ export function CsvImport() {
   const upload = useMutation({
     mutationFn: profileApi.upload,
     onSuccess: openBatch,
+    onError: (error) => toast.error(problem(error).message),
   });
   const seed = useMutation({
     mutationFn: profileApi.seed,
     onSuccess: openBatch,
+    onError: (error) => toast.error(problem(error).message),
   });
 
   function handleUpload(event: React.FormEvent<HTMLFormElement>) {

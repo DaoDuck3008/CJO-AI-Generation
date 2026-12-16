@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "react-toastify";
+
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +23,11 @@ export function FieldManager() {
   });
   const add = useMutation({
     mutationFn: profileApi.addField,
-    onSuccess: () => client.invalidateQueries({ queryKey: ["cdp-fields"] }),
+    onSuccess: () => {
+      toast.success("Đã thêm thuộc tính.");
+      return client.invalidateQueries({ queryKey: ["cdp-fields"] });
+    },
+    onError: (error) => toast.error(problem(error).message),
   });
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {

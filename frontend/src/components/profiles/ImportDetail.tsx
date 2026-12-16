@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "react-toastify";
+
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { display, problem, profileApi } from "@/lib/api/profiles";
@@ -35,11 +37,32 @@ export function ImportDetail({ id }: ImportDetailProps) {
   });
   const confirm = useMutation({
     mutationFn: () => profileApi.confirm(id),
+    onError: (error) => toast.error(problem(error).message),
     onSuccess: (result) => {
       setCursors([]);
       cache.setQueryData(queryKey, result);
+      toast.success("Đã gửi đợt nhập để xử lý");
     },
   });
+  const warnedBatch = useRef<string | null>(null);
+  const hasIgnoredColumns = !!batch.data?.ignoredColumns.length;
+  const hasInvalidRows = !!rows.data?.items.some(
+    (row) => row.status === "INVALID",
+  );
+
+  useEffect(() => {
+    if (
+      preview &&
+      (hasIgnoredColumns || hasInvalidRows) &&
+      warnedBatch.current !== id
+    ) {
+      warnedBatch.current = id;
+      toast.warn(
+        "Bản xem trước có cột bị bỏ qua hoặc dòng lỗi. Kiểm tra chi tiết trước khi xác nhận.",
+      );
+    }
+  }, [id, preview, hasIgnoredColumns, hasInvalidRows]);
+
   const columns = preview ? (batch.data?.columns ?? []) : [];
 
   return (

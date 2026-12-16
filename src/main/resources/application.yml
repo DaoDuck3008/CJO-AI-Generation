@@ -5,6 +5,12 @@ server:
 spring:
   profiles:
     active: local
+  config:
+    activate:
+      on-profile: local
+  output:
+    ansi:
+      enabled: always
   servlet:
     multipart:
       max-file-size: 5MB
@@ -43,3 +49,6 @@ cjo:
       api-key: ${DEEPSEEK_API_KEY:}
       model: ${DEEPSEEK_MODEL:deepseek-v4-pro}
       max-tokens: ${DEEPSEEK_MAX_TOKENS:2000}
+logging:
+  pattern:
+    level: "%5p [requestId=%X{requestId}]"

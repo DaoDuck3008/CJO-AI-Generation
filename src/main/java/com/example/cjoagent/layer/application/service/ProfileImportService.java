@@ -165,7 +165,7 @@ public class ProfileImportService {
         } catch (ProfileIndex.Unavailable ex) {
             if (work.ownsLock())
                 work.waitToRetry(batch.id(), ex.getMessage());
-            log.warn("Profile import waiting importId={} reason={}", batch.id(), ex.getMessage());
+            log.warn("Profile import waiting importId={}", batch.id(), ex);
         }
     }
 

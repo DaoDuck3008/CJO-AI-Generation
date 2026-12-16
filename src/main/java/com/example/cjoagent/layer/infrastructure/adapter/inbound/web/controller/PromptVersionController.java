@@ -3,8 +3,6 @@ package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller
 import java.net.URI;
 import java.util.List;
 import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase;
-import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase.ErrorReason;
-import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase.PromptException;
 import com.example.cjoagent.layer.domain.model.PromptVersion;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -12,10 +10,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,12 +55,6 @@ public class PromptVersionController {
         prompts.delete(id);
         LocalOperationLog.completed("delete", "prompt_version", id);
         return ResponseEntity.noContent().build();
-    }
-
-    @ExceptionHandler(PromptException.class)
-    public ProblemDetail onPromptError(PromptException exception) {
-        var status = exception.reason() == ErrorReason.NOT_FOUND ? HttpStatus.NOT_FOUND : HttpStatus.CONFLICT;
-        return ProblemDetail.forStatusAndDetail(status, exception.getMessage());
     }
 
     public record CreatePrompt(

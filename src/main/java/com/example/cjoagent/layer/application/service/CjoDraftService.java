@@ -122,7 +122,7 @@ public class CjoDraftService implements CjoDraftUseCase {
             drafts.transition(id, Status.RUNNING, Status.FAILED, rejected, ex.getMessage());
         } catch (RuntimeException ex) {
             log.error("CJO generation aborted draftId={} errorType={} durationMs={}",
-                    id, ex.getClass().getSimpleName(), elapsedMillis(startedAt));
+                    id, ex.getClass().getSimpleName(), elapsedMillis(startedAt), ex);
             drafts.transition(id, Status.RUNNING, Status.FAILED, null, "Worker không thể hoàn thành yêu cầu.");
         }
     }

@@ -73,7 +73,9 @@ class JourneyDraftFlowTest {
         var service = new CjoDraftService(drafts, resources, catalog,
                 (description, version, selectedResources) -> aiResult.get(), new CjoPreviewMapper(), worker);
         mvc = MockMvcBuilders.standaloneSetup(new CjoDraftController(service),
-                new JourneyCatalogController(new ReadJourneyCatalogService(resources, catalog))).build();
+                new JourneyCatalogController(new ReadJourneyCatalogService(resources, catalog)))
+                .setControllerAdvice(new com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller.ApiExceptionHandler())
+                .build();
     }
 
     @AfterEach

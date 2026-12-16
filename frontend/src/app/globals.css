@@ -1,4 +1,13 @@
 @import "tailwindcss";
+@import "react-toastify/dist/ReactToastify.css";
+
+:root {
+  --toastify-color-success: #166534;
+  --toastify-color-warning: #92400e;
+  --toastify-color-error: #b91c1c;
+  --toastify-font-family: "Segoe UI", system-ui, sans-serif;
+  --toastify-toast-bd-radius: 4px;
+}
 
 @theme {
   --font-sans: "Segoe UI", system-ui, sans-serif;
