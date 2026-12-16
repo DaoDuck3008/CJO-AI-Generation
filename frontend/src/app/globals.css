@@ -2,20 +2,61 @@
 
 @theme {
   --font-sans: "Segoe UI", system-ui, sans-serif;
-  --color-navy: #112845;
-  --color-teal: #00796d;
-  --color-canvas: #f4f7fa;
-  --color-line: #dce5ed;
-  --color-muted: #4e6278;
-  --color-warning: #a04409;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-soft: #eff6ff;
+  --color-foreground: #1e293b;
+  --color-sidebar: #14243b;
+  --color-sidebar-active: #213c60;
+  --color-canvas: #f3f5f8;
+  --color-surface: #ffffff;
+  --color-line: #dce2ea;
+  --color-muted: #64748b;
+  --color-warning: #9a3412;
 }
 
 @layer base {
   body {
-    @apply bg-canvas font-sans text-navy antialiased;
+    @apply bg-canvas font-sans text-sm text-foreground antialiased;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    @apply transition-colors;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-4 outline-teal;
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+
+  table {
+    @apply w-full text-sm;
+  }
+
+  thead {
+    @apply bg-canvas;
+  }
+
+  th {
+    @apply whitespace-nowrap text-xs font-semibold text-muted;
+  }
+
+  tbody tr {
+    @apply hover:bg-primary-soft/50;
+  }
+
+  tbody tr:last-child > td {
+    @apply border-b-0;
+  }
+
+  input[type="checkbox"] {
+    @apply size-4 accent-primary;
   }
 }

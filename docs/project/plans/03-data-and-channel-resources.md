@@ -4,11 +4,11 @@
 
 ## Hướng UI và frontend đã chốt
 
-- Dùng nền trắng, chữ navy, nút chính xanh ngọc và cam cho cảnh báo. Tham khảo cách phân khối trong ảnh Journey Builder do người dùng cung cấp và trang Journey Orchestration khi thiết kế nhận diện CJO. Dùng Tailwind CSS và các thành phần shadcn/ui phù hợp với màn hình. Canvas hành trình thuộc Phase 04. [Salesforce Journey Orchestration](https://www.salesforce.com/marketing/journey-orchestration/)
+- Giao diện quản trị dùng xanh dương, xám và trắng. Sidebar xanh đậm có thể thu gọn, header cao 56 px, vùng nội dung có padding 12–20 px, bảng có hàng gọn và bo góc nhỏ 2–6 px. Tham khảo cách bố trí admin trong repo Interview_Practice_Website theo yêu cầu ngày 16/12/2026. Canvas hành trình thuộc Phase 04.
 - Hỗ trợ các luồng chính trên desktop và tablet. Dùng sidebar **Hồ sơ**, **Segment** và **Tài nguyên gửi**. Trên tablet, thu sidebar thành thanh biểu tượng có thể mở rộng để xem tên mục. Khi mở ứng dụng, vào trang Hồ sơ. Nhãn và hướng dẫn dùng tiếng Việt, giữ các thuật ngữ như Segment, Email, ZNS và CSV.
 - Mở chi tiết hồ sơ trong panel bên phải, giữ vị trí hiện tại trong bảng. Luồng nhập CSV dùng trang riêng với ba bước tải tệp, xem trước và xác nhận. Sau xác nhận, hiển thị trạng thái và kết quả từng dòng của đợt nhập.
 - Màn tạo và sửa Segment bố trí điều kiện và kết quả thành hai cột trên desktop, xếp dọc trên tablet. Nút **Xem kết quả** chạy thử bộ lọc. Nhóm **Tài nguyên gửi** có ba tab **Email**, **ZNS** và **Kết nối**.
-- Đặt app Next.js dùng App Router và TypeScript tại `frontend/`. Spring Boot ở gốc repo. Bên trong frontend, dùng `src/app` cho route và layout, `src/features` cho UI, logic và phần gọi API theo nghiệp vụ, `src/shared` cho thành phần thực sự dùng chung. Trình duyệt gọi `/api` cùng origin với frontend và chuyển tiếp tới Spring Boot.
+- Đặt app Next.js dùng App Router và TypeScript tại `frontend/`. Spring Boot ở gốc repo. Bên trong frontend, dùng `src/app` cho route và layout, route group `(admin)` cho layout quản trị, `src/components` nhóm component theo nghiệp vụ và `src/lib/api` cho phần gọi API. Component đặt tên PascalCase. Các tiện ích và nhãn trạng thái dùng chung nằm trong `src/lib`. Prettier chuẩn hóa căn lề hai khoảng trắng, dấu nháy kép, dấu chấm phẩy và ngắt dòng ở độ dài 80 ký tự. Trình duyệt gọi `/api` cùng origin với frontend và chuyển tiếp tới Spring Boot.
 - CSV tự ghép tiêu đề cột với mã thuộc tính. Bước xem trước liệt kê rõ các cột không nhận diện sẽ bị bỏ qua và cho phép xác nhận nhập phần hợp lệ còn lại. Cột `external_id` vẫn bắt buộc. Bản đầu của Segment dùng một danh sách điều kiện với chế độ **Tất cả** hoặc **Bất kỳ**.
 - Template Email có ô chỉnh HTML trực tiếp và vùng xem trước cách ly khỏi trang quản trị. Preview Email và ZNS dùng hồ sơ mẫu đã seed và chỉ rõ biến thiếu.
 - Trang Hồ sơ có nút **Thêm hồ sơ** để nhập từng khách. Biểu mẫu dùng định nghĩa thuộc tính từ CDPField, yêu cầu `external_id` và hiển thị lỗi ngay tại trường tương ứng.
@@ -39,6 +39,12 @@
 - Kiểm tra đạt: production build, TypeScript và 11 ca Maven trên MySQL thử có fixture PoC. Kiểm tra trình duyệt tạo hồ sơ, mở panel chi tiết, tải CSV ví dụ và xác nhận. Smoke test qua Next.js kiểm tra mã trùng, kiểu số 64 bit, field bắt buộc, cột lạ, thuộc tính giữ nguyên hoặc bị xóa và seed lặp.
 - Mô phỏng MySQL chưa ghi kết quả sau khi ES đã ghi. Worker đối soát được cả khi tệp gốc vắng, giữ nguyên số phiên bản ghi ES. Xác nhận lại đợt cũ giữ giá trị do đợt mới ghi. Khi dừng Elasticsearch, đợt còn chờ và tự hoàn tất sau khi Elasticsearch trở lại. Truy vấn ES với `0` và `false` tìm được đúng một hồ sơ vừa nạp.
 - Kiểm thử kho CSV qua adapter thư mục local. Kiểm tra tải lên và đọc lại bằng bucket R2 thật khi cấu hình R2 có sẵn. Bước 3 bổ sung biểu thức và màn xem kết quả Segment dùng bộ kiểu đã kiểm tra.
+
+## Refactor frontend ngày 16/12/2026
+
+- Tổ chức theo hướng admin của repo Interview_Practice_Website. Route group `(admin)` dùng AdminShell, AdminHeader và AdminSidebar. Component theo nghiệp vụ trong `src/components`, API trong `src/lib/api`. Nhãn trạng thái được dùng chung qua `src/lib/profiles.ts`.
+- Giao diện chuyển sang xanh dương, xám và trắng, giảm padding và bán kính bo góc. Thanh công cụ Hồ sơ nằm cùng hàng với tiêu đề khi đủ chiều rộng. Các bảng nằm trong panel riêng, phân trang hiển thị số trang hiện tại. Sidebar thu gọn được trên desktop và tablet.
+- Thêm Prettier và hướng dẫn ở [README frontend](../../../frontend/README.md). `format:check`, `typecheck` và production build đạt. Kiểm tra trình duyệt với dữ liệu hiện có đạt cho điều hướng, panel chi tiết, mở biểu mẫu, thuộc tính, đợt CSV và tab tài nguyên. Kiểm tra viewport 820 px với sidebar mở/thu và màn kết quả nhập không tràn ngang toàn trang.
 
 ## Chi tiết triển khai và kiểm thử
 

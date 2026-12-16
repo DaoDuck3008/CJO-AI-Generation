@@ -1,0 +1,180 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowLeft, Check } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { display, problem, profileApi } from "@/lib/api/profiles";
+import { batchLabels, rowLabels } from "@/lib/profiles";
+import { Pagination } from "@/components/admin/Pagination";
+import { Notice } from "@/components/ui/Notice";
+import { cell, panel, primary } from "@/components/ui/styles";
+
+interface ImportDetailProps {
+  id: string;
+}
+
+export function ImportDetail({ id }: ImportDetailProps) {
+  const cache = useQueryClient();
+  const [cursors, setCursors] = useState<number[]>([]);
+  const queryKey = ["profile-import", id];
+
+  const batch = useQuery({
+    queryKey,
+    queryFn: () => profileApi.batch(id),
+    refetchInterval: (query) =>
+      query.state.data?.status === "QUEUED" ? 2000 : false,
+  });
+  const preview = batch.data?.status === "PREVIEW";
+
+  const rows = useQuery({
+    enabled: !!batch.data,
+    queryKey: ["profile-import-rows", id, cursors.at(-1), batch.data?.status],
+    queryFn: () => profileApi.rows(id, cursors.at(-1) ?? 0),
+    refetchInterval: batch.data?.status === "QUEUED" ? 2000 : false,
+  });
+  const confirm = useMutation({
+    mutationFn: () => profileApi.confirm(id),
+    onSuccess: (result) => {
+      setCursors([]);
+      cache.setQueryData(queryKey, result);
+    },
+  });
+  const columns = preview ? (batch.data?.columns ?? []) : [];
+
+  return (
+    <div className="space-y-3">
+      <Link
+        href="/profiles/imports"
+        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+      >
+        <ArrowLeft size={15} aria-hidden="true" />
+        Về Nhập CSV
+      </Link>
+      {batch.isError && <Notice>{problem(batch.error).message}</Notice>}
+      {batch.data?.lastError && (
+        <Notice>{batch.data.lastError} Hệ thống sẽ tự thử lại.</Notice>
+      )}
+      {preview && !!batch.data?.ignoredColumns.length && (
+        <Notice>
+          Cột bị bỏ qua gồm {batch.data.ignoredColumns.join(", ")}.
+        </Notice>
+      )}
+      {confirm.isError && <Notice>{problem(confirm.error).message}</Notice>}
+      <section aria-label="Chi tiết đợt nhập" className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold">
+              {preview ? "Xem trước" : "Kết quả nhập"}
+            </h2>
+            {batch.data && (
+              <p role="status" className="text-xs text-muted">
+                {batch.data.seedVersion ?? "CSV"} ·{" "}
+                {batchLabels[batch.data.status]}
+              </p>
+            )}
+          </div>
+          {preview && (
+            <button
+              type="button"
+              className={primary}
+              disabled={confirm.isPending || !rows.data || rows.isError}
+              onClick={() => confirm.mutate()}
+            >
+              <Check size={16} aria-hidden="true" />
+              {confirm.isPending ? "Đang xác nhận…" : "Xác nhận nhập"}
+            </button>
+          )}
+        </div>
+        {preview && (
+          <p className="border-b border-line bg-primary-soft px-4 py-2.5 text-sm text-muted">
+            Dòng hợp lệ sẽ được nhập. Ô trống xóa giá trị tùy chọn.
+          </p>
+        )}
+        {batch.isPending && (
+          <p role="status" className="p-4 text-muted">
+            Đang tải đợt nhập…
+          </p>
+        )}
+        {rows.isError && (
+          <div className="p-4">
+            <Notice>{problem(rows.error).message}</Notice>
+          </div>
+        )}
+        {batch.data && rows.isPending && (
+          <p role="status" className="p-4 text-muted">
+            Đang tải kết quả từng dòng…
+          </p>
+        )}
+        {rows.data && (
+          <>
+            <div className="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Dòng",
+                      "Mã hồ sơ",
+                      ...columns.map((column) => column.label),
+                      "Trạng thái",
+                      "Chi tiết",
+                    ].map((label, index) => (
+                      <th key={index} scope="col" className={cell}>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.data.items.map((row) => (
+                    <tr key={row.number}>
+                      <td className={cell + " tabular-nums text-muted"}>
+                        {row.number}
+                      </td>
+                      <td className={cell + " font-medium"}>
+                        {display(row.externalId)}
+                      </td>
+                      {columns.map((column) => (
+                        <td key={column.id} className={cell}>
+                          {display(row.attributes[column.code])}
+                        </td>
+                      ))}
+                      <td
+                        className={
+                          cell +
+                          (row.status === "INVALID" ? " text-warning" : "")
+                        }
+                      >
+                        {preview && row.status === "PENDING"
+                          ? "Hợp lệ ở bước xem trước"
+                          : rowLabels[row.status]}
+                      </td>
+                      <td className={cell + " min-w-48 text-muted"}>
+                        {row.error ?? "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {(cursors.length > 0 || rows.data.nextCursor !== null) && (
+              <Pagination
+                page={cursors.length + 1}
+                previous={
+                  cursors.length
+                    ? () => setCursors(cursors.slice(0, -1))
+                    : undefined
+                }
+                next={
+                  rows.data.nextCursor !== null
+                    ? () => setCursors([...cursors, rows.data!.nextCursor!])
+                    : undefined
+                }
+              />
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
