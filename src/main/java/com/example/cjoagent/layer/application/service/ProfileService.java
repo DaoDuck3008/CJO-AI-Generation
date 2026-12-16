@@ -9,6 +9,7 @@ import com.example.cjoagent.layer.domain.model.ProfileValues;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
 import java.util.LinkedHashMap;
 import java.util.List;
+import com.example.cjoagent.layer.domain.model.SegmentFilter;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -76,7 +77,16 @@ public class ProfileService {
     public Page list(String after, int limit) {
         var fields = repository.fields(false);
         index.ensureMapping(fields);
-        var documents = index.list(after, limit + 1);
+        return page(index.list(after, limit + 1), fields, limit);
+    }
+
+    public Page match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions, String after, int limit) {
+        var fields = repository.fields(false);
+        index.ensureMapping(fields);
+        return page(index.match(mode, conditions, after, limit + 1), fields, limit);
+    }
+
+    private Page page(List<Document> documents, List<CdpField> fields, int limit) {
         var items = documents.stream().limit(limit).map(document -> profile(document, fields)).toList();
         return new Page(items, documents.size() > limit ? items.getLast().id() : null);
     }

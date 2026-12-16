@@ -1,0 +1,5 @@
+CREATE TABLE segments (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(160) NOT NULL,
+    expression JSON NOT NULL
+);

@@ -2,12 +2,15 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.elasticsearch
 
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.domain.model.CdpField;
+import com.example.cjoagent.layer.domain.model.SegmentFilter;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -113,9 +116,40 @@ public class ElasticProfileIndex implements ProfileIndex {
 
     @Override
     public List<Document> list(String after, int size) {
-        var sort = List.of(Map.of("profile_id", "asc"));
-        return search(after == null ? Map.of("size", size, "sort", sort)
-                : Map.of("size", size, "sort", sort, "search_after", List.of(after)));
+        return searchPage(Map.of("match_all", Map.of()), after, size);
+    }
+
+    @Override
+    public List<Document> match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions,
+            String after, int size) {
+        var clauses = conditions.stream().map(ElasticProfileIndex::clause).toList();
+        var query = mode == SegmentFilter.Mode.ALL ? Map.of("filter", clauses)
+                : Map.of("should", clauses, "minimum_should_match", 1);
+        return searchPage(Map.of("bool", query), after, size);
+    }
+
+    private static Map<String, ?> clause(SegmentFilter.EncodedCondition condition) {
+        var field = "attributes." + condition.fieldId();
+        var exists = Map.of("exists", Map.of("field", field));
+        return switch (condition.operator()) {
+            case EMPTY -> Map.of("bool", Map.of("must_not", exists));
+            case NOT_EMPTY -> exists;
+            case EQ -> Map.of("term", Map.of(field, condition.values().getFirst()));
+            case NE -> Map.of("bool", Map.of("filter", exists,
+                    "must_not", Map.of("term", Map.of(field, condition.values().getFirst()))));
+            case IN -> Map.of("terms", Map.of(field, condition.values()));
+            case GT, GTE, LT, LTE -> Map.of("range", Map.of(field,
+                    Map.of(condition.operator().name().toLowerCase(Locale.ROOT), condition.values().getFirst())));
+        };
+    }
+
+    private List<Document> searchPage(Map<String, Object> query, String after, int size) {
+        var body = new HashMap<String, Object>();
+        body.put("query", query);
+        body.put("size", size);
+        body.put("sort", List.of(Map.of("profile_id", "asc")));
+        if (after != null) body.put("search_after", List.of(after));
+        return search(body);
     }
 
     private List<Document> search(Map<String, Object> query) {

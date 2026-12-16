@@ -5,12 +5,6 @@ server:
 spring:
   profiles:
     active: local
-  config:
-    activate:
-      on-profile: local
-  output:
-    ansi:
-      enabled: always
   servlet:
     multipart:
       max-file-size: 5MB
@@ -39,6 +33,7 @@ cjo:
     elastic-url: ${CJO_ES_URL:http://127.0.0.1:${CJO_ES_PORT:39200}}
     index: ${CJO_PROFILE_INDEX:cjo-profiles-v1}
     storage: ${CJO_CSV_STORAGE:r2}
+    local-dir: ${CJO_CSV_LOCAL_DIR:_local/profile-csv}
     r2:
       endpoint: ${CJO_R2_ENDPOINT:}
       bucket: ${CJO_R2_BUCKET:}
@@ -52,3 +47,12 @@ cjo:
 logging:
   pattern:
     level: "%5p [requestId=%X{requestId}]"
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  output:
+    ansi:
+      enabled: always

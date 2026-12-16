@@ -1,6 +1,7 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
 import com.example.cjoagent.layer.domain.model.CdpField;
+import com.example.cjoagent.layer.domain.model.SegmentFilter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -11,6 +12,7 @@ public interface ProfileIndex {
     boolean write(Document document, Document previous);
     void verifyVisible(String id, String operation);
     List<Document> list(String after, int size);
+    List<Document> match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions, String after, int size);
 
     record Document(String id, String externalId, Map<String, Object> attributes, String operation,
                     long sequence, long primaryTerm) {}

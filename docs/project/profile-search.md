@@ -38,6 +38,18 @@ Ví dụ, dòng 4 đổi số điện thoại rồi tiến trình dừng ngay sa
 - Biểu thức Segment bản đầu có một danh sách điều kiện với một chế độ khớp chung là **Tất cả** hoặc **Bất kỳ**.
 - Khai báo mapping theo ID field với `dynamic: strict`, hoàn tất mapping field mới trước khi chấp nhận ghi. Khi đổi kiểu field đã có dữ liệu hoặc đang được tham chiếu, tạo field mới và giữ mapping cũ cho tới khi đối tượng sử dụng được thay thế. [Elastic về dynamic mapping](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dynamic)
 
+## Hợp đồng API Bước 3
+
+Các đường dẫn tính từ `/api/v1/segments`. Biểu thức gồm `mode` (`ALL` hoặc `ANY`) và từ 1 đến 30 `conditions`. Mỗi điều kiện có `fieldId`, `operator` và mảng chuỗi `values`. Toán tử `EMPTY` và `NOT_EMPTY` dùng mảng rỗng, `IN` nhận từ 1 đến 100 giá trị và các toán tử còn lại nhận một giá trị.
+
+| API | Hợp đồng |
+| --- | --- |
+| `GET /`, `GET /{id}` | Đọc danh sách và biểu thức hiện hành. |
+| `POST /`, `PUT /{id}` | Nhận `{ name, expression }`, kiểm tra theo CDPField và trả Segment đã lưu. |
+| `POST /preview` | Nhận trực tiếp biểu thức, cùng query param `after` và `limit` (1–100, mặc định 25). Trả `items` và `nextCursor` từ truy vấn ES. |
+
+Lỗi ở điều kiện dùng `field` dạng `conditions.0` cho điều kiện đầu tiên. Preview dùng dữ liệu có thể truy vấn tại thời điểm mỗi trang được tải. Khi ES tạm lỗi hoặc trả kết quả không hoàn chỉnh, API trả 503 để giao diện cho thử lại.
+
 ## Hợp đồng API Bước 2
 
 Các đường dẫn dưới đây tính từ `/api/v1/profiles`. Lỗi dùng Problem Details, kèm `field` khi có thể gắn lỗi với ô nhập.

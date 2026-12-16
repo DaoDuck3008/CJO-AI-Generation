@@ -46,6 +46,13 @@
 - Giao diện chuyển sang xanh dương, xám và trắng, giảm padding và bán kính bo góc. Thanh công cụ Hồ sơ nằm cùng hàng với tiêu đề khi đủ chiều rộng. Các bảng nằm trong panel riêng, phân trang hiển thị số trang hiện tại. Sidebar thu gọn được trên desktop và tablet.
 - Thêm Prettier và hướng dẫn ở [README frontend](../../../frontend/README.md). `format:check`, `typecheck` và production build đạt. Kiểm tra trình duyệt với dữ liệu hiện có đạt cho điều hướng, panel chi tiết, mở biểu mẫu, thuộc tính, đợt CSV và tab tài nguyên. Kiểm tra viewport 820 px với sidebar mở/thu và màn kết quả nhập không tràn ngang toàn trang.
 
+## Kết quả Bước 3
+
+- Flyway V6 tạo bảng `segments` với tên và biểu thức theo ID CDPField. Trang **Segment** hỗ trợ tạo, mở và sửa bộ lọc hiện hành. Trên desktop, điều kiện và kết quả nằm cạnh nhau. Trên tablet, kết quả nằm bên dưới.
+- **Xem kết quả** chạy bộ lọc đang chỉnh trực tiếp trên Elasticsearch và phân trang theo ID hồ sơ. API dùng codec của hồ sơ để kiểm tra toán hạng và trả lỗi tại điều kiện tương ứng. Xem [hợp đồng API Segment](../profile-search.md#hợp-đồng-api-bước-3).
+- Phase 04 sao chép biểu thức vào phiên bản hành trình khi phát hành. Phase 05 dùng biểu thức của phiên bản để chốt ghi danh đầu kỳ.
+- `mvn verify` chạy thành công với MySQL 8.4 và Elasticsearch 8.19 thử nghiệm. `SegmentSmokeTest` kiểm tra lưu và sửa biểu thức, khớp tất cả hoặc bất kỳ, giá trị thiếu, `false`, `0` và phân trang. Frontend đạt Prettier, TypeScript và production build.
+
 ## Chi tiết triển khai và kiểm thử
 
 - Chốt hợp đồng API và migration cho từng nhóm tính năng trước khi nối giao diện. Ghi rõ payload, cách phân trang, mã lỗi, kết quả từng dòng CSV, kiểu cột, ràng buộc và chỉ mục.

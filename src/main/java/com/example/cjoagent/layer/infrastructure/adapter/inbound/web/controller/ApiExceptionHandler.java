@@ -6,6 +6,7 @@ import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase.
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.application.service.ProfileService;
+import com.example.cjoagent.layer.application.service.SegmentService;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
 import java.net.URI;
 import java.util.Map;
@@ -28,7 +29,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({ DraftException.class, PromptException.class, Invalid.class, ProfileService.Conflict.class,
             ProfileImports.DuplicateField.class, ProfileImports.Missing.class, ProfileIndex.Unavailable.class,
-            QueueUnavailable.class, MultipartException.class })
+            SegmentService.NotFound.class, QueueUnavailable.class, MultipartException.class })
     public ResponseEntity<Object> domain(Exception ex, WebRequest request) {
         HttpStatus status;
         String code;
@@ -55,6 +56,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             status = HttpStatus.NOT_FOUND;
             code = "PROFILE_RESOURCE_NOT_FOUND";
             detail = "Không tìm thấy hồ sơ hoặc đợt nhập.";
+        } else if (ex instanceof SegmentService.NotFound) {
+            status = HttpStatus.NOT_FOUND;
+            code = "SEGMENT_NOT_FOUND";
         } else if (ex instanceof ProfileService.Conflict) {
             status = HttpStatus.CONFLICT;
             code = "PROFILE_CONFLICT";
