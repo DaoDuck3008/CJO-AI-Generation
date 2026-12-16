@@ -3,25 +3,24 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import { Mail, MessageSquare, Plug } from "lucide-react";
 import { panel } from "@/components/ui/styles";
+import { ConnectionEditor } from "./ConnectionEditor";
+import { TemplateEditor } from "./TemplateEditor";
 
 const channels = [
   {
     id: "email",
     label: "Email",
     icon: Mail,
-    message: "Chưa kết nối kho template Email.",
   },
   {
     id: "zns",
     label: "ZNS",
     icon: MessageSquare,
-    message: "Chưa kết nối kho template ZNS.",
   },
   {
     id: "connections",
     label: "Kết nối",
     icon: Plug,
-    message: "Quản lý kết nối gửi sẽ có ở bước tài nguyên gửi.",
   },
 ];
 
@@ -43,13 +42,13 @@ export function ChannelTabs() {
           </Tabs.Trigger>
         ))}
       </Tabs.List>
-      {channels.map(({ id, message }) => (
-        <Tabs.Content
-          key={id}
-          value={id}
-          className="px-4 py-8 text-center text-sm text-muted"
-        >
-          {message}
+      {channels.map(({ id }) => (
+        <Tabs.Content key={id} value={id}>
+          {id === "connections" ? (
+            <ConnectionEditor />
+          ) : (
+            <TemplateEditor channel={id === "email" ? "EMAIL" : "ZNS"} />
+          )}
         </Tabs.Content>
       ))}
     </Tabs.Root>
