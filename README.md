@@ -50,6 +50,10 @@ Root layout chấp nhận khác biệt thuộc tính trên thẻ `html` bằng `
 
 ### Nhập hồ sơ
 
+R2 dùng cặp **Access Key ID** và **Secret Access Key** được cấp cho S3 API. Điền lần lượt vào `cjo.profiles.r2.access-key` và `cjo.profiles.r2.secret-key` trong file local. Nếu log báo `Credential access key has length ..., should be 32`, kiểm tra lại Access Key ID. Sau khi sửa credential, khởi động lại backend.
+
+Để kiểm tra ghi, đọc và chống ghi đè một CSV mẫu trên bucket thật bằng cấu hình `application-local.yml`, đặt `$env:CJO_R2_SMOKE='true'` rồi chạy `mvn "-Dtest=R2OriginalCsvStorageSmokeTest" test`. Ca thử thành công để lại một object mẫu dưới `imports/<id>/original.csv` và in khóa object ra terminal.
+
 Chạy MySQL và Elasticsearch (`docker compose up -d --wait mysql elasticsearch`), khởi động Spring Boot rồi mở trang **Hồ sơ**. Tại đây có thể tạo từng hồ sơ, thêm CDPField hoặc mở **Nhập CSV** để tải tệp, xem trước và xác nhận. Dùng **Nạp hồ sơ mẫu** trong trang nhập để nạp fixture `profiles-v1`.
 
 Mặc định backend giữ CSV gốc trong `_local/profile-csv/` để chạy demo trên máy local. Có thể đổi thư mục bằng `CJO_CSV_LOCAL_DIR`. Để dùng R2, đặt `CJO_CSV_STORAGE=r2`, `CJO_R2_ENDPOINT`, `CJO_R2_BUCKET`, `CJO_R2_ACCESS_KEY_ID` và `CJO_R2_SECRET_ACCESS_KEY` trong môi trường chạy Spring Boot. Cấu hình quy tắc hết hạn 30 ngày theo tiền tố `imports/` trên bucket riêng tư trước khi dùng. Giữ nguyên lựa chọn kho trong lúc còn đợt cần tiếp tục. Xem [hợp đồng nhập hồ sơ](docs/project/profile-search.md#hợp-đồng-api-bước-2).

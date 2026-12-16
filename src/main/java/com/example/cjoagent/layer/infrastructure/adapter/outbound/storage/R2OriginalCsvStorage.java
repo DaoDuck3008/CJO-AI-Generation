@@ -16,8 +16,10 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @Component
@@ -34,6 +36,11 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
         if (endpoint.isBlank() || bucket.isBlank() || key.isBlank() || secret.isBlank()) {
             throw new IllegalArgumentException("Thiếu cấu hình kho CSV R2.");
         }
+        if (key.length() != 32) {
+            throw new IllegalArgumentException(
+                    "CJO R2 access-key cần là Access Key ID gồm 32 ký tự từ thông tin S3 của R2. "
+                    + "Kiểm tra cjo.profiles.r2.access-key trong cấu hình đang dùng.");
+        }
         var endpointUri = URI.create(endpoint);
         if (endpointUri.getHost() == null || !"https".equals(endpointUri.getScheme())
                 || !(endpointUri.getPath().isEmpty() || endpointUri.getPath().equals("/"))
@@ -44,6 +51,8 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
         this.bucket = bucket;
         this.client = S3Client.builder().endpointOverride(endpointUri)
                 .region(Region.of("auto")).forcePathStyle(true)
+                .serviceConfiguration(S3Configuration.builder().chunkedEncodingEnabled(false).build())
+                .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(key, secret)))
                 .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(20))
                         .apiCallAttemptTimeout(Duration.ofSeconds(8)))
@@ -59,9 +68,9 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
         } catch (S3Exception ex) {
             if (ex.statusCode() == 412)
                 return false;
-            log.warn("R2 CSV upload failed importId={} status={} code={} requestId={}", importId,
+            log.warn("R2 CSV upload failed importId={} status={} code={} requestId={} detail={}", importId,
                     ex.statusCode(), ex.awsErrorDetails() == null ? null : ex.awsErrorDetails().errorCode(),
-                    ex.requestId());
+                    ex.requestId(), ex.awsErrorDetails() == null ? null : ex.awsErrorDetails().errorMessage());
             throw new IOException("Không lưu được CSV lên R2.", ex);
         } catch (SdkException ex) {
             throw new IOException("Không lưu được CSV lên R2.", ex);
