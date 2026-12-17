@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { display, problem, profileApi } from "@/lib/api/profiles";
-import { batchLabels, rowLabels } from "@/lib/profiles";
+import { rowLabels } from "@/lib/profiles";
+import { FlowSteps } from "@/components/admin/FlowSteps";
+import { ImportStatus } from "./ImportStatus";
 import { Pagination } from "@/components/admin/Pagination";
 import { Notice } from "@/components/ui/Notice";
 import { cell, panel, primary } from "@/components/ui/styles";
@@ -74,6 +76,12 @@ export function ImportDetail({ id }: ImportDetailProps) {
         <ArrowLeft size={15} aria-hidden="true" />
         Về Nhập CSV
       </Link>
+      {batch.data?.source === "CSV" && (
+        <FlowSteps
+          labels={["Tải CSV", "Xem trước", "Xác nhận và kết quả"]}
+          current={preview ? 1 : 2}
+        />
+      )}
       {batch.isError && <Notice>{problem(batch.error).message}</Notice>}
       {batch.data?.lastError && (
         <Notice>{batch.data.lastError} Hệ thống sẽ tự thử lại.</Notice>
@@ -87,13 +95,16 @@ export function ImportDetail({ id }: ImportDetailProps) {
       <section aria-label="Chi tiết đợt nhập" className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div className="space-y-1">
-            <h2 className="text-sm font-semibold">
+            <h2 className="text-base font-semibold">
               {preview ? "Xem trước" : "Kết quả nhập"}
             </h2>
             {batch.data && (
-              <p role="status" className="text-xs text-muted">
-                {batch.data.seedVersion ?? "CSV"} ·{" "}
-                {batchLabels[batch.data.status]}
+              <p
+                role="status"
+                className="flex flex-wrap items-center gap-2 text-xs text-muted"
+              >
+                {batch.data.seedVersion ?? "CSV"}
+                <ImportStatus status={batch.data.status} />
               </p>
             )}
           </div>
@@ -180,23 +191,21 @@ export function ImportDetail({ id }: ImportDetailProps) {
                 </tbody>
               </table>
             </div>
-            {(cursors.length > 0 || rows.data.nextCursor !== null) && (
-              <Pagination
-                page={cursors.length + 1}
-                previous={
-                  cursors.length
-                    ? () => setCursors(cursors.slice(0, -1))
-                    : undefined
-                }
-                next={
-                  rows.data.nextCursor !== null
-                    ? () => setCursors([...cursors, rows.data!.nextCursor!])
-                    : undefined
-                }
-              />
-            )}
           </>
         )}
+        <Pagination
+          page={cursors.length + 1}
+          previous={
+            cursors.length > 0
+              ? () => setCursors(cursors.slice(0, -1))
+              : undefined
+          }
+          next={
+            rows.data?.nextCursor != null
+              ? () => setCursors([...cursors, rows.data!.nextCursor!])
+              : undefined
+          }
+        />
       </section>
     </div>
   );

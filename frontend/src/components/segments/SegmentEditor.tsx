@@ -1,7 +1,10 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FlowSteps } from "@/components/admin/FlowSteps";
 import { toast } from "react-toastify";
 import { Pagination } from "@/components/admin/Pagination";
 import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
@@ -36,15 +39,16 @@ const hints: Partial<Record<FieldType, string>> = {
   DECIMAL: "Ví dụ 125000.5",
 };
 
-export function SegmentEditor() {
+export function SegmentEditor({ segment }: { segment?: Segment }) {
   const client = useQueryClient();
-  const list = useQuery({ queryKey: ["segments"], queryFn: segmentsApi.list });
+  const router = useRouter();
   const fields = useQuery({
-    queryKey: ["profile-fields"],
+    queryKey: ["cdp-fields"],
     queryFn: profileApi.fields,
   });
-  const [selected, setSelected] = useState<number | null>(null);
-  const [draft, setDraft] = useState(newDraft);
+  const [step, setStep] = useState(0);
+  const stepTarget = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<Draft>(() => segment ?? newDraft());
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const preview = useMutation({
     mutationFn: (pages: (string | null)[]) =>
@@ -52,12 +56,12 @@ export function SegmentEditor() {
     onSuccess: (_, pages) => setCursors(pages),
   });
   const save = useMutation({
-    mutationFn: () => segmentsApi.save(selected, draft),
-    onSuccess: (segment) => {
-      setSelected(segment.id);
-      setDraft({ name: segment.name, expression: segment.expression });
+    mutationFn: () => segmentsApi.save(segment?.id ?? null, draft),
+    onSuccess: (saved) => {
+      client.setQueryData(["segment", saved.id], saved);
       void client.invalidateQueries({ queryKey: ["segments"] });
       toast.success("Đã lưu Segment");
+      router.push("/segments");
     },
     onError: (error) => {
       const issue = problem(error);
@@ -65,16 +69,10 @@ export function SegmentEditor() {
     },
   });
 
-  function select(segment?: Segment) {
-    setSelected(segment?.id ?? null);
-    setDraft(
-      segment
-        ? { name: segment.name, expression: segment.expression }
-        : newDraft(),
-    );
-    setCursors([null]);
-    preview.reset();
-    save.reset();
+  function goTo(next: number) {
+    setStep(next);
+    stepTarget.current?.focus();
+    if (next === 2) preview.mutate([null]);
   }
 
   function update(next: Draft) {
@@ -105,235 +103,203 @@ export function SegmentEditor() {
   ].flatMap((id) => (fields.data ?? []).filter((field) => field.id === id));
 
   return (
-    <div className="space-y-4">
-      <section className={`${panel} p-4`} aria-label="Segment đã lưu">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className={secondary}
-            disabled={busy}
-            onClick={() => select()}
-          >
-            Tạo Segment
-          </button>
-          {(list.data ?? []).map((segment) => (
-            <button
-              key={segment.id}
-              type="button"
-              className={selected === segment.id ? primary : secondary}
-              aria-pressed={selected === segment.id}
-              disabled={busy}
-              onClick={() => select(segment)}
-            >
-              {segment.name}
-            </button>
-          ))}
-        </div>
-        {list.isPending && (
-          <p className="mt-2 text-sm text-muted">Đang tải Segment…</p>
-        )}
-        {list.error && (
-          <p role="alert" className="mt-2 text-sm text-red-700">
-            {problem(list.error).message}{" "}
-            <button className="underline" onClick={() => void list.refetch()}>
-              Thử lại
-            </button>
-          </p>
-        )}
-      </section>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <form
-          className={`${panel} space-y-3 p-4`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate();
-          }}
-        >
-          <h2 className="font-semibold">
-            {selected === null ? "Segment mới" : "Chỉnh sửa Segment"}
-          </h2>
-          <fieldset disabled={busy} className="space-y-3">
-            <label className="block text-sm">
-              Tên Segment
-              <input
-                className={input}
-                maxLength={160}
-                value={draft.name}
-                onChange={(event) =>
-                  update({ ...draft, name: event.target.value })
-                }
-              />
-            </label>
-            {errorAt("name") && (
-              <p role="alert" className="text-sm text-red-700">
-                {errorAt("name")}
-              </p>
-            )}
-            <label className="block text-sm">
-              Cách khớp
-              <select
-                className={input}
-                value={draft.expression.mode}
-                onChange={(event) =>
-                  update({
-                    ...draft,
-                    expression: {
-                      ...draft.expression,
-                      mode: event.target.value === "ANY" ? "ANY" : "ALL",
-                    },
-                  })
-                }
-              >
-                <option value="ALL">Tất cả điều kiện</option>
-                <option value="ANY">Bất kỳ điều kiện</option>
-              </select>
-            </label>
-            {fields.isPending && (
-              <p className="text-sm text-muted">Đang tải thuộc tính…</p>
-            )}
-            {fields.error && (
-              <p role="alert" className="text-sm text-red-700">
-                {problem(fields.error).message}{" "}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => void fields.refetch()}
+    <div ref={stepTarget} tabIndex={-1} className="space-y-4">
+      <FlowSteps
+        current={step}
+        labels={["Thông tin", "Điều kiện lọc", "Xem trước và lưu"]}
+      />
+      <form
+        className={`${panel} space-y-4 p-4 lg:p-6`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (step === 0 && draft.name.trim()) goTo(1);
+          if (step === 2) save.mutate();
+        }}
+      >
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
+          {step === 0 && (
+            <div className="max-w-xl space-y-2">
+              <h2 className="text-base font-semibold">Thông tin Segment</h2>
+              <label className="block text-sm">
+                Tên Segment
+                <input
+                  className={input}
+                  maxLength={160}
+                  value={draft.name}
+                  onChange={(event) =>
+                    update({ ...draft, name: event.target.value })
+                  }
+                />
+              </label>
+              {errorAt("name") && (
+                <p role="alert" className="text-sm text-danger">
+                  {errorAt("name")}
+                </p>
+              )}
+            </div>
+          )}
+          {step === 1 && (
+            <div className="space-y-4">
+              <h2 className="text-base font-semibold">Điều kiện lọc</h2>
+              <label className="block text-sm">
+                Cách khớp
+                <select
+                  className={input}
+                  value={draft.expression.mode}
+                  onChange={(event) =>
+                    update({
+                      ...draft,
+                      expression: {
+                        ...draft.expression,
+                        mode: event.target.value === "ANY" ? "ANY" : "ALL",
+                      },
+                    })
+                  }
                 >
-                  Thử lại
-                </button>
-              </p>
-            )}
-            {draft.expression.conditions.map((condition, index) => {
-              const field = fields.data?.find(
-                ({ id }) => id === condition.fieldId,
-              );
-              const available =
-                field && !["TEXT", "BOOLEAN"].includes(field.type)
-                  ? [...basic, ...range]
-                  : basic;
-              return (
-                <div
-                  key={index}
-                  className="space-y-2 rounded-sm border border-line p-3"
-                >
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="text-sm">
-                      Thuộc tính
-                      <select
-                        className={input}
-                        value={condition.fieldId}
-                        onChange={(event) =>
-                          changeCondition(index, {
-                            ...blank(),
-                            fieldId: Number(event.target.value),
-                          })
-                        }
-                      >
-                        <option value={0}>Chọn thuộc tính</option>
-                        {condition.fieldId !== 0 && !field && (
-                          <option value={condition.fieldId}>
-                            Thuộc tính #{condition.fieldId}
-                          </option>
-                        )}
-                        {fields.data?.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="text-sm">
-                      Toán tử
-                      <select
-                        className={input}
-                        value={condition.operator}
-                        onChange={(event) => {
-                          const operator = event.target.value as Operator;
-                          changeCondition(index, {
-                            ...condition,
-                            operator,
-                            values: isEmpty(operator) ? [] : [""],
-                          });
-                        }}
-                      >
-                        {!available.includes(condition.operator) && (
-                          <option value={condition.operator}>
-                            {operators[condition.operator]}
-                          </option>
-                        )}
-                        {available.map((operator) => (
-                          <option key={operator} value={operator}>
-                            {operators[operator]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  {!isEmpty(condition.operator) && (
-                    <label className="block text-sm">
-                      {condition.operator === "IN"
-                        ? "Giá trị (mỗi dòng một mục)"
-                        : "Giá trị"}
-                      {condition.operator === "IN" ? (
-                        <textarea
-                          className={input}
-                          rows={3}
-                          value={condition.values.join("\n")}
-                          onChange={(event) =>
-                            changeCondition(index, {
-                              ...condition,
-                              values: event.target.value.split("\n"),
-                            })
-                          }
-                        />
-                      ) : (
-                        <input
-                          className={input}
-                          placeholder={field ? hints[field.type] : undefined}
-                          value={condition.values[0] ?? ""}
-                          onChange={(event) =>
-                            changeCondition(index, {
-                              ...condition,
-                              values: [event.target.value],
-                            })
-                          }
-                        />
-                      )}
-                    </label>
-                  )}
-                  {errorAt(`conditions.${index}`) && (
-                    <p role="alert" className="text-sm text-red-700">
-                      {errorAt(`conditions.${index}`)}
-                    </p>
-                  )}
+                  <option value="ALL">Tất cả điều kiện</option>
+                  <option value="ANY">Bất kỳ điều kiện</option>
+                </select>
+              </label>
+              {fields.isPending && (
+                <p className="text-sm text-muted">Đang tải thuộc tính…</p>
+              )}
+              {fields.error && (
+                <p role="alert" className="text-sm text-danger">
+                  {problem(fields.error).message}{" "}
                   <button
                     type="button"
-                    className={secondary}
-                    disabled={draft.expression.conditions.length === 1}
-                    onClick={() =>
-                      setConditions(
-                        draft.expression.conditions.filter(
-                          (_, i) => i !== index,
-                        ),
-                      )
-                    }
+                    className="underline"
+                    onClick={() => void fields.refetch()}
                   >
-                    Bỏ điều kiện
+                    Thử lại
                   </button>
-                </div>
-              );
-            })}
-            {errorAt("expression") && (
-              <p role="alert" className="text-sm text-red-700">
-                {errorAt("expression")}
-              </p>
-            )}
-            {save.error && !problem(save.error).field && (
-              <p role="alert" className="text-sm text-red-700">
-                {problem(save.error).message}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
+                </p>
+              )}
+              {draft.expression.conditions.map((condition, index) => {
+                const field = fields.data?.find(
+                  ({ id }) => id === condition.fieldId,
+                );
+                const available =
+                  field && !["TEXT", "BOOLEAN"].includes(field.type)
+                    ? [...basic, ...range]
+                    : basic;
+                return (
+                  <div
+                    key={index}
+                    className="space-y-2 rounded-control border border-line bg-surface-subtle p-3"
+                  >
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="text-sm">
+                        Thuộc tính
+                        <select
+                          className={input}
+                          value={condition.fieldId}
+                          onChange={(event) =>
+                            changeCondition(index, {
+                              ...blank(),
+                              fieldId: Number(event.target.value),
+                            })
+                          }
+                        >
+                          <option value={0}>Chọn thuộc tính</option>
+                          {condition.fieldId !== 0 && !field && (
+                            <option value={condition.fieldId}>
+                              Thuộc tính #{condition.fieldId}
+                            </option>
+                          )}
+                          {fields.data?.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-sm">
+                        Toán tử
+                        <select
+                          className={input}
+                          value={condition.operator}
+                          onChange={(event) => {
+                            const operator = event.target.value as Operator;
+                            changeCondition(index, {
+                              ...condition,
+                              operator,
+                              values: isEmpty(operator) ? [] : [""],
+                            });
+                          }}
+                        >
+                          {!available.includes(condition.operator) && (
+                            <option value={condition.operator}>
+                              {operators[condition.operator]}
+                            </option>
+                          )}
+                          {available.map((operator) => (
+                            <option key={operator} value={operator}>
+                              {operators[operator]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    {!isEmpty(condition.operator) && (
+                      <label className="block text-sm">
+                        {condition.operator === "IN"
+                          ? "Giá trị (mỗi dòng một mục)"
+                          : "Giá trị"}
+                        {condition.operator === "IN" ? (
+                          <textarea
+                            className={input}
+                            rows={3}
+                            value={condition.values.join("\n")}
+                            onChange={(event) =>
+                              changeCondition(index, {
+                                ...condition,
+                                values: event.target.value.split("\n"),
+                              })
+                            }
+                          />
+                        ) : (
+                          <input
+                            className={input}
+                            placeholder={field ? hints[field.type] : undefined}
+                            value={condition.values[0] ?? ""}
+                            onChange={(event) =>
+                              changeCondition(index, {
+                                ...condition,
+                                values: [event.target.value],
+                              })
+                            }
+                          />
+                        )}
+                      </label>
+                    )}
+                    {errorAt(`conditions.${index}`) && (
+                      <p role="alert" className="text-sm text-danger">
+                        {errorAt(`conditions.${index}`)}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className={secondary}
+                      disabled={draft.expression.conditions.length === 1}
+                      onClick={() =>
+                        setConditions(
+                          draft.expression.conditions.filter(
+                            (_, i) => i !== index,
+                          ),
+                        )
+                      }
+                    >
+                      Bỏ điều kiện
+                    </button>
+                  </div>
+                );
+              })}
+              {errorAt("expression") && (
+                <p role="alert" className="text-sm text-danger">
+                  {errorAt("expression")}
+                </p>
+              )}
               <button
                 type="button"
                 className={secondary}
@@ -344,95 +310,150 @@ export function SegmentEditor() {
               >
                 Thêm điều kiện
               </button>
+            </div>
+          )}
+          {step === 2 && (
+            <section className={panel} aria-live="polite">
+              <h2 className="border-b border-line px-4 py-3 font-semibold">
+                Hồ sơ khớp
+              </h2>
+              <p className="border-b border-line px-4 py-3 text-sm text-muted">
+                <strong className="text-foreground">{draft.name.trim()}</strong>
+                {" · "}
+                {draft.expression.mode === "ALL"
+                  ? "Khớp tất cả"
+                  : "Khớp bất kỳ"}
+                {" · "}
+                {draft.expression.conditions.length} điều kiện
+              </p>
+              {preview.isPending && (
+                <p className="p-4 text-sm text-muted">Đang truy vấn…</p>
+              )}
+              {preview.error && (
+                <p role="alert" className="p-4 text-sm text-danger">
+                  {problem(preview.error).message}{" "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => preview.mutate(preview.variables ?? cursors)}
+                  >
+                    Thử lại
+                  </button>
+                </p>
+              )}
+              {preview.isIdle && (
+                <p className="p-4 text-sm text-muted">
+                  Chưa có kết quả xem trước.
+                </p>
+              )}
+              {preview.data && (
+                <>
+                  {preview.data.items.length === 0 ? (
+                    <p className="p-4 text-sm text-muted">
+                      Không có hồ sơ khớp.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-canvas">
+                          <tr>
+                            <th scope="col" className={cell}>
+                              Mã hồ sơ
+                            </th>
+                            {columns.map((field) => (
+                              <th key={field.id} scope="col" className={cell}>
+                                {field.label}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {preview.data.items.map((profile) => (
+                            <tr key={profile.id}>
+                              <td className={cell}>{profile.externalId}</td>
+                              {columns.map((field) => (
+                                <td key={field.id} className={cell}>
+                                  {display(profile.attributes[field.code])}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <Pagination
+                    page={cursors.length}
+                    previous={
+                      !busy && cursors.length > 1
+                        ? () => preview.mutate(cursors.slice(0, -1))
+                        : undefined
+                    }
+                    next={
+                      !busy && preview.data.nextCursor
+                        ? () =>
+                            preview.mutate([
+                              ...cursors,
+                              preview.data.nextCursor,
+                            ])
+                        : undefined
+                    }
+                  />
+                </>
+              )}
+            </section>
+          )}
+          {save.error && (
+            <p role="alert" className="text-danger">
+              {problem(save.error).message}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+            {step > 0 ? (
               <button
                 type="button"
                 className={secondary}
-                disabled={!fields.data}
-                onClick={() => preview.mutate([null])}
+                onClick={() => goTo(step - 1)}
               >
-                Xem kết quả
+                Quay lại
               </button>
+            ) : (
+              <Link className={secondary} href="/segments">
+                Về danh sách
+              </Link>
+            )}
+            {step === 0 && (
+              <button
+                type="submit"
+                className={primary}
+                disabled={!draft.name.trim()}
+              >
+                Tiếp theo
+              </button>
+            )}
+            {step === 1 && (
+              <button
+                type="button"
+                className={primary}
+                disabled={
+                  !fields.data ||
+                  draft.expression.conditions.some(
+                    (condition) => !condition.fieldId,
+                  )
+                }
+                onClick={() => goTo(2)}
+              >
+                Xem trước
+              </button>
+            )}
+            {step === 2 && (
               <button type="submit" className={primary} disabled={!fields.data}>
                 Lưu Segment
               </button>
-            </div>
-          </fieldset>
-        </form>
-        <section className={panel} aria-live="polite">
-          <h2 className="border-b border-line px-4 py-3 font-semibold">
-            Hồ sơ khớp
-          </h2>
-          {preview.isPending && (
-            <p className="p-4 text-sm text-muted">Đang truy vấn…</p>
-          )}
-          {preview.error && (
-            <p role="alert" className="p-4 text-sm text-red-700">
-              {problem(preview.error).message}{" "}
-              <button
-                className="underline"
-                onClick={() => preview.mutate(preview.variables ?? cursors)}
-              >
-                Thử lại
-              </button>
-            </p>
-          )}
-          {preview.isIdle && (
-            <p className="p-4 text-sm text-muted">
-              Chọn Xem kết quả để truy vấn hồ sơ.
-            </p>
-          )}
-          {preview.data && (
-            <>
-              {preview.data.items.length === 0 ? (
-                <p className="p-4 text-sm text-muted">Không có hồ sơ khớp.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-canvas">
-                      <tr>
-                        <th scope="col" className={cell}>
-                          Mã hồ sơ
-                        </th>
-                        {columns.map((field) => (
-                          <th key={field.id} scope="col" className={cell}>
-                            {field.label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {preview.data.items.map((profile) => (
-                        <tr key={profile.id}>
-                          <td className={cell}>{profile.externalId}</td>
-                          {columns.map((field) => (
-                            <td key={field.id} className={cell}>
-                              {display(profile.attributes[field.code])}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              <Pagination
-                page={cursors.length}
-                previous={
-                  !busy && cursors.length > 1
-                    ? () => preview.mutate(cursors.slice(0, -1))
-                    : undefined
-                }
-                next={
-                  !busy && preview.data.nextCursor
-                    ? () =>
-                        preview.mutate([...cursors, preview.data.nextCursor])
-                    : undefined
-                }
-              />
-            </>
-          )}
-        </section>
-      </div>
+            )}
+          </div>
+        </fieldset>
+      </form>
     </div>
   );
 }

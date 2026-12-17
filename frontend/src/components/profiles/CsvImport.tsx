@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Pagination } from "@/components/admin/Pagination";
 import { toast } from "react-toastify";
 
 import Link from "next/link";
@@ -7,17 +9,24 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, Upload } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { problem, profileApi, type ImportBatch } from "@/lib/api/profiles";
-import { batchLabels } from "@/lib/profiles";
+import { FlowSteps } from "@/components/admin/FlowSteps";
+import { ImportStatus } from "./ImportStatus";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
 
 export function CsvImport() {
   const router = useRouter();
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const imports = useQuery({
     queryKey: ["profile-imports"],
     queryFn: profileApi.imports,
   });
+
+  const total = imports.data?.length ?? 0;
+  const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
+  const start = (current - 1) * pageSize;
 
   function openBatch(batch: ImportBatch) {
     router.push(`/profiles/imports/${batch.id}`);
@@ -52,14 +61,18 @@ export function CsvImport() {
         <ArrowLeft size={15} aria-hidden="true" />
         Về Hồ sơ
       </Link>
+      <FlowSteps
+        labels={["Tải CSV", "Xem trước", "Xác nhận và kết quả"]}
+        current={0}
+      />
       <section aria-labelledby="upload-title" className={panel}>
         <h2
           id="upload-title"
-          className="border-b border-line px-4 py-3 text-sm font-semibold"
+          className="border-b border-line px-4 py-3 text-base font-semibold"
         >
           Tải tệp
         </h2>
-        <form className="space-y-3 p-4" onSubmit={handleUpload}>
+        <form className="space-y-4 p-4 lg:p-6" onSubmit={handleUpload}>
           <p className="text-sm text-muted">
             CSV UTF-8 có cột external_id, tối đa 5 MiB và 10.000 dòng.
           </p>
@@ -114,7 +127,7 @@ export function CsvImport() {
       <section aria-labelledby="import-history-title" className={panel}>
         <h2
           id="import-history-title"
-          className="border-b border-line px-4 py-3 text-sm font-semibold"
+          className="border-b border-line px-4 py-3 text-base font-semibold"
         >
           Đợt nhập gần đây
         </h2>
@@ -144,7 +157,7 @@ export function CsvImport() {
                 </tr>
               </thead>
               <tbody>
-                {imports.data.map((batch) => (
+                {imports.data.slice(start, start + pageSize).map((batch) => (
                   <tr key={batch.id}>
                     <td className={cell}>
                       <Link
@@ -155,13 +168,22 @@ export function CsvImport() {
                       </Link>
                     </td>
                     <td className={cell}>{batch.seedVersion ?? "CSV"}</td>
-                    <td className={cell}>{batchLabels[batch.status]}</td>
+                    <td className={cell}>
+                      <ImportStatus status={batch.status} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        <Pagination
+          page={current}
+          previous={current > 1 ? () => setPage(current - 1) : undefined}
+          next={
+            start + pageSize < total ? () => setPage(current + 1) : undefined
+          }
+        />
       </section>
     </div>
   );

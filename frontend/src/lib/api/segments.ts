@@ -44,6 +44,7 @@ async function request<T>(
 
 export const segmentsApi = {
   list: () => request<Segment[]>(root),
+  detail: (id: number) => request<Segment>(`${root}/${id}`),
   save: (id: number | null, draft: Draft) =>
     id === null
       ? request<Segment>(root, "POST", draft)
