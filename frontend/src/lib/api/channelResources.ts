@@ -2,6 +2,17 @@ import { apiRequest } from "./client";
 import type { FieldType } from "./profiles";
 
 export type Channel = "EMAIL" | "ZNS";
+export const resourceLabels = {
+  email: "Email",
+  zns: "ZNS",
+  connections: "Kết nối",
+};
+export type Resource = keyof typeof resourceLabels;
+export const connectionStatus = {
+  DEMO: "Giả lập",
+  DECLARED: "Đã khai báo cấu hình",
+  MISSING_CONFIGURATION: "Thiếu cấu hình",
+};
 export type ConnectionInput = {
   channel: Channel;
   code: string;
@@ -62,12 +73,16 @@ async function request<T>(
 
 export const channelApi = {
   connections: () => request<Connection[]>("/api/v1/channel-connectors"),
+  connection: (id: number) =>
+    request<Connection>(`/api/v1/channel-connectors/${id}`),
   saveConnection: (draft: ConnectionInput, id?: number) =>
     id === undefined
       ? request<Connection>("/api/v1/channel-connectors", draft)
       : request<Connection>(`/api/v1/channel-connectors/${id}`, draft, "PUT"),
   templates: (channel: Channel) =>
     request<Template[]>(`/api/v1/message-templates?channel=${channel}`),
+  template: (id: number) =>
+    request<Template>(`/api/v1/message-templates/${id}`),
   saveTemplate: (draft: TemplateInput, id?: number) =>
     id === undefined
       ? request<Template>("/api/v1/message-templates", draft)

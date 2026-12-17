@@ -27,15 +27,15 @@ export function Drawer({ title, onClose, children }: DrawerProps) {
         event.preventDefault();
         onClose();
       }}
-      className="fixed inset-y-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-lg border-l border-line bg-white p-0 text-foreground shadow-xl backdrop:bg-black/25"
+      className="fixed inset-y-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-[480px] border-l border-line bg-surface p-0 text-foreground shadow-[0_8px_24px_rgb(15_23_42_/_12%)] backdrop:bg-slate-900/40"
     >
-      <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-line bg-white px-4">
+      <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4">
         <h2 className="text-base font-semibold">{title}</h2>
         <button
           type="button"
           aria-label="Đóng"
           onClick={onClose}
-          className="grid size-8 place-items-center rounded-sm text-muted hover:bg-canvas hover:text-foreground"
+          className="grid size-9 place-items-center rounded-control text-muted hover:bg-canvas hover:text-foreground"
         >
           <X size={18} aria-hidden="true" />
         </button>

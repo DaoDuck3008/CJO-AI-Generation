@@ -4,24 +4,40 @@
 :root {
   --toastify-color-success: #166534;
   --toastify-color-warning: #92400e;
-  --toastify-color-error: #b91c1c;
+  --toastify-color-error: #991b1b;
   --toastify-font-family: "Segoe UI", system-ui, sans-serif;
-  --toastify-toast-bd-radius: 4px;
+  --toastify-toast-bd-radius: 6px;
 }
 
 @theme {
   --font-sans: "Segoe UI", system-ui, sans-serif;
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-focus: #2563eb;
   --color-primary-soft: #eff6ff;
-  --color-foreground: #1e293b;
-  --color-sidebar: #14243b;
-  --color-sidebar-active: #213c60;
-  --color-canvas: #f3f5f8;
+  --color-foreground: #0f172a;
+  --color-sidebar: #111827;
+  --color-sidebar-text: #cbd5e1;
+  --color-sidebar-hover: #1f2937;
+  --color-sidebar-active: #1d4ed8;
+  --color-canvas: #f4f5f7;
   --color-surface: #ffffff;
-  --color-line: #dce2ea;
-  --color-muted: #64748b;
-  --color-warning: #9a3412;
+  --color-surface-subtle: #f8fafc;
+  --color-line: #e2e8f0;
+  --color-control: #8492a6;
+  --color-muted: #475569;
+  --color-success: #166534;
+  --color-success-soft: #dcfce7;
+  --color-warning: #92400e;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #991b1b;
+  --color-danger-soft: #fee2e2;
+  --color-neutral: #334155;
+  --color-neutral-soft: #f1f5f9;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --spacing-sidebar: 240px;
+  --spacing-sidebar-rail: 64px;
 }
 
 @layer base {
@@ -42,7 +58,7 @@
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary;
+    @apply outline-2 outline-offset-2 outline-focus;
   }
 
   table {
@@ -50,7 +66,7 @@
   }
 
   thead {
-    @apply bg-canvas;
+    @apply bg-surface-subtle;
   }
 
   th {

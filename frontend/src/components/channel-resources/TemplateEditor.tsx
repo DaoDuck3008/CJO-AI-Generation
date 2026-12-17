@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import {
@@ -12,13 +13,10 @@ import {
 } from "@/lib/api/channelResources";
 import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, primary, secondary } from "@/components/ui/styles";
+import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
+import { TemplatePreview } from "./TemplatePreview";
+import { HtmlEditor } from "./HtmlEditor";
 
-const samples = [
-  { id: "demo-maintenance-001", label: "Khách mẫu Bảo dưỡng" },
-  { id: "demo-consulting-001", label: "Khách mẫu Tư vấn" },
-  { id: "demo-missing-contact-001", label: "Khách mẫu thiếu lịch tư vấn" },
-];
 const empty = (channel: Channel): TemplateInput => ({
   channel,
   code: "",
@@ -33,15 +31,16 @@ const empty = (channel: Channel): TemplateInput => ({
     variables: [],
   },
 });
-const csp =
-  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'\">";
 
-export function TemplateEditor({ channel }: { channel: Channel }) {
+export function TemplateEditor({
+  channel,
+  item,
+}: {
+  channel: Channel;
+  item?: Template;
+}) {
   const cache = useQueryClient();
-  const templates = useQuery({
-    queryKey: ["channel-templates", channel],
-    queryFn: () => channelApi.templates(channel),
-  });
+  const router = useRouter();
   const connections = useQuery({
     queryKey: ["channel-connections"],
     queryFn: channelApi.connections,
@@ -50,36 +49,23 @@ export function TemplateEditor({ channel }: { channel: Channel }) {
     queryKey: ["cdp-fields"],
     queryFn: profileApi.fields,
   });
-  const [selected, setSelected] = useState<Template>();
-  const [draft, setDraft] = useState(() => empty(channel));
-  const [profileId, setProfileId] = useState(samples[0].id);
-  const preview = useMutation({
-    mutationFn: () => channelApi.preview(draft, profileId),
-  });
+  const [draft, setDraft] = useState<TemplateInput>(
+    () => item ?? empty(channel),
+  );
   const save = useMutation({
-    mutationFn: () => channelApi.saveTemplate(draft, selected?.id),
-    onSuccess: (item) => {
-      setSelected(item);
+    mutationFn: () => channelApi.saveTemplate(draft, item?.id),
+    onSuccess: (saved) => {
+      cache.setQueryData(["channel-template", saved.id], saved);
       void cache.invalidateQueries({
         queryKey: ["channel-templates", channel],
       });
       toast.success("Đã lưu mẫu.");
+      router.push(`/channel-resources/${channel.toLowerCase()}/${saved.id}`);
     },
   });
   const content = draft.content;
 
-  function select(item?: Template) {
-    save.reset();
-    preview.reset();
-    setSelected(item);
-    setDraft(item ?? empty(channel));
-    setProfileId(
-      item?.code.includes("consulting") ? samples[1].id : samples[0].id,
-    );
-  }
-
   function update(patch: Partial<TemplateInput["content"]>) {
-    preview.reset();
     setDraft((current) => ({
       ...current,
       content: { ...current.content, ...patch },
@@ -95,69 +81,19 @@ export function TemplateEditor({ channel }: { channel: Channel }) {
   }
 
   return (
-    <div className="space-y-4 p-4">
-      <button className={secondary} onClick={() => select()}>
-        Thêm mẫu {channel === "EMAIL" ? "Email" : "ZNS"}
-      </button>
-      {templates.isError && <Notice>{problem(templates.error).message}</Notice>}
-      {connections.isError && (
+    <form
+      className={`${panel} space-y-4 p-4 lg:p-6`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      {connections.error && (
         <Notice>{problem(connections.error).message}</Notice>
       )}
-      {fields.isError && <Notice>{problem(fields.error).message}</Notice>}
-      <div className="overflow-x-auto">
-        <table>
-          <thead>
-            <tr>
-              {["Tên mẫu", "Mã mẫu", "Kết nối", "Phiên bản"].map((label) => (
-                <th className={cell} key={label}>
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {templates.data?.map((item) => {
-              const connection = connections.data?.find(
-                (itemConnection) =>
-                  itemConnection.id === item.content.connectorId,
-              );
-              return (
-                <tr key={item.id}>
-                  <td className={cell}>
-                    <button
-                      className="text-primary hover:underline"
-                      onClick={() => select(item)}
-                    >
-                      {item.content.name}
-                    </button>
-                  </td>
-                  <td className={cell}>
-                    {channel === "ZNS"
-                      ? item.content.providerTemplateCode
-                      : item.code}
-                  </td>
-                  <td className={cell}>
-                    {connection?.name ?? "—"}
-                    {connection?.demo && " · Giả lập"}
-                  </td>
-                  <td className={cell}>{item.version}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="grid gap-4 border-t border-line pt-4 xl:grid-cols-2">
-        <form
-          className="min-w-0 space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate();
-          }}
-        >
-          <h2 className="font-semibold">
-            {selected ? "Chỉnh sửa mẫu" : "Mẫu mới"}
-          </h2>
+      {fields.error && <Notice>{problem(fields.error).message}</Notice>}
+      <fieldset disabled={save.isPending} className="min-w-0 space-y-4">
+        <div className="grid gap-3 text-sm sm:grid-cols-2 2xl:grid-cols-4">
           <label className="grid gap-1">
             Mã nội bộ
             <input
@@ -216,194 +152,136 @@ export function TemplateEditor({ channel }: { channel: Channel }) {
               />
             </label>
           ))}
-          <label className="grid gap-1">
-            {channel === "EMAIL" ? "Nội dung HTML" : "Nội dung tin ZNS"}
-            <textarea
-              className={input + " py-2 font-mono"}
-              rows={7}
-              required
-              value={content.body}
-              onChange={(event) => update({ body: event.target.value })}
-            />
-          </label>
-          <div className="overflow-x-auto">
-            <table>
-              <thead>
-                <tr>
-                  {["Biến", "CDPField", "Kiểu", "Bắt buộc", ""].map((label) => (
-                    <th className={cell} key={label}>
-                      {label}
-                    </th>
-                  ))}
+        </div>
+        <TemplatePreview
+          draft={draft}
+          beside={
+            channel === "EMAIL" ? (
+              <HtmlEditor
+                value={content.body}
+                onChange={(body) => update({ body })}
+              />
+            ) : (
+              <label className="grid content-start gap-1 text-sm">
+                Nội dung tin ZNS
+                <textarea
+                  className={input + " py-2"}
+                  rows={12}
+                  required
+                  value={content.body}
+                  onChange={(event) => update({ body: event.target.value })}
+                />
+              </label>
+            )
+          }
+        />
+        <h2 className="text-base font-semibold">Ánh xạ biến</h2>
+        <div className="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                {["Biến", "CDPField", "Kiểu", "Bắt buộc", ""].map((label) => (
+                  <th className={cell} key={label}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {content.variables.map((variable, index) => (
+                <tr key={index}>
+                  <td className={cell}>
+                    <input
+                      aria-label="Tên biến"
+                      className={input + " min-w-24"}
+                      required
+                      value={variable.name}
+                      onChange={(event) =>
+                        changeVariable(index, { name: event.target.value })
+                      }
+                    />
+                  </td>
+                  <td className={cell}>
+                    <select
+                      aria-label="CDPField"
+                      className={input + " min-w-28"}
+                      required
+                      value={variable.fieldId || ""}
+                      onChange={(event) => {
+                        const field = fields.data?.find(
+                          (field) => field.id === Number(event.target.value),
+                        );
+                        changeVariable(index, {
+                          fieldId: field?.id ?? 0,
+                          type: field?.type ?? "TEXT",
+                        });
+                      }}
+                    >
+                      <option value="">Chọn trường</option>
+                      {fields.data?.map((field) => (
+                        <option value={field.id} key={field.id}>
+                          {field.label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className={cell}>{fieldLabels[variable.type]}</td>
+                  <td className={cell}>
+                    <input
+                      aria-label="Biến bắt buộc"
+                      type="checkbox"
+                      checked={variable.required}
+                      onChange={(event) =>
+                        changeVariable(index, {
+                          required: event.target.checked,
+                        })
+                      }
+                    />
+                  </td>
+                  <td className={cell}>
+                    <button
+                      type="button"
+                      className="text-warning"
+                      onClick={() =>
+                        update({
+                          variables: content.variables.filter(
+                            (_, i) => i !== index,
+                          ),
+                        })
+                      }
+                    >
+                      Xóa
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {content.variables.map((variable, index) => (
-                  <tr key={index}>
-                    <td className={cell}>
-                      <input
-                        aria-label="Tên biến"
-                        className={input + " min-w-24"}
-                        required
-                        value={variable.name}
-                        onChange={(event) =>
-                          changeVariable(index, { name: event.target.value })
-                        }
-                      />
-                    </td>
-                    <td className={cell}>
-                      <select
-                        aria-label="CDPField"
-                        className={input + " min-w-28"}
-                        required
-                        value={variable.fieldId || ""}
-                        onChange={(event) => {
-                          const field = fields.data?.find(
-                            (field) => field.id === Number(event.target.value),
-                          );
-                          changeVariable(index, {
-                            fieldId: field?.id ?? 0,
-                            type: field?.type ?? "TEXT",
-                          });
-                        }}
-                      >
-                        <option value="">Chọn trường</option>
-                        {fields.data?.map((field) => (
-                          <option value={field.id} key={field.id}>
-                            {field.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className={cell}>{fieldLabels[variable.type]}</td>
-                    <td className={cell}>
-                      <input
-                        aria-label="Biến bắt buộc"
-                        type="checkbox"
-                        checked={variable.required}
-                        onChange={(event) =>
-                          changeVariable(index, {
-                            required: event.target.checked,
-                          })
-                        }
-                      />
-                    </td>
-                    <td className={cell}>
-                      <button
-                        type="button"
-                        className="text-warning"
-                        onClick={() =>
-                          update({
-                            variables: content.variables.filter(
-                              (_, i) => i !== index,
-                            ),
-                          })
-                        }
-                      >
-                        Xóa
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {save.isError && (
-            <Notice>
-              {problem(save.error).field && `${problem(save.error).field} · `}
-              {problem(save.error).message}
-            </Notice>
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={secondary}
-              onClick={() =>
-                update({
-                  variables: [
-                    ...content.variables,
-                    { name: "", type: "TEXT", required: true, fieldId: 0 },
-                  ],
-                })
-              }
-            >
-              Thêm biến
-            </button>
-            <button className={primary} disabled={save.isPending}>
-              Lưu mẫu
-            </button>
-          </div>
-        </form>
-        <section className="min-w-0 space-y-3 rounded-md border border-line bg-canvas p-3">
-          <h2 className="font-semibold">Xem trước</h2>
-          <label className="grid gap-1">
-            Hồ sơ mẫu
-            <select
-              className={input}
-              value={profileId}
-              onChange={(event) => {
-                preview.reset();
-                setProfileId(event.target.value);
-              }}
-            >
-              {samples.map((sample) => (
-                <option value={sample.id} key={sample.id}>
-                  {sample.label}
-                </option>
               ))}
-            </select>
-          </label>
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <button
+            type="button"
             className={secondary}
-            disabled={preview.isPending}
-            onClick={() => preview.mutate()}
+            onClick={() =>
+              update({
+                variables: [
+                  ...content.variables,
+                  { name: "", type: "TEXT", required: true, fieldId: 0 },
+                ],
+              })
+            }
           >
-            Xem nội dung
+            Thêm biến
           </button>
-          {preview.isError && <Notice>{problem(preview.error).message}</Notice>}
-          {preview.data && (
-            <>
-              <div className="space-y-2 rounded-md border border-line bg-white p-4">
-                {channel === "ZNS" && (
-                  <p className="text-muted">{content.unit} · Giả lập</p>
-                )}
-                <h3 className="font-semibold">{preview.data.title}</h3>
-                {channel === "EMAIL" ? (
-                  <iframe
-                    title="Xem trước nội dung Email"
-                    className="h-64 w-full border border-line"
-                    sandbox=""
-                    inert
-                    referrerPolicy="no-referrer"
-                    srcDoc={`${csp}${preview.data.body}`}
-                  />
-                ) : (
-                  <>
-                    <p className="whitespace-pre-wrap">{preview.data.body}</p>
-                    <span className="inline-block rounded-sm border border-line px-3 py-1 text-primary">
-                      {content.button}
-                    </span>
-                  </>
-                )}
-              </div>
-              <dl className="space-y-2">
-                {preview.data.values.map((value) => (
-                  <div
-                    key={value.name}
-                    className="flex flex-wrap gap-2 text-sm"
-                  >
-                    <dt className="font-mono">{value.name}</dt>
-                    <dd>{value.value || "—"}</dd>
-                    {value.issue && (
-                      <dd className="text-warning">{value.issue}</dd>
-                    )}
-                  </div>
-                ))}
-              </dl>
-            </>
-          )}
-        </section>
-      </div>
-    </div>
+          <button
+            className={primary}
+            disabled={!content.body.trim() || save.isPending}
+          >
+            {save.isPending ? "Đang lưu…" : "Lưu mẫu"}
+          </button>
+        </div>
+      </fieldset>
+      {save.isError && <Notice>{problem(save.error).message}</Notice>}
+    </form>
   );
 }

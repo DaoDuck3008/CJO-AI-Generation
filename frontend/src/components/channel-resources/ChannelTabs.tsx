@@ -1,56 +1,31 @@
-"use client";
-
-import * as Tabs from "@radix-ui/react-tabs";
+import Link from "next/link";
 import { Mail, MessageSquare, Plug } from "lucide-react";
+import { resourceLabels, type Resource } from "@/lib/api/channelResources";
 import { panel } from "@/components/ui/styles";
-import { ConnectionEditor } from "./ConnectionEditor";
-import { TemplateEditor } from "./TemplateEditor";
 
-const channels = [
-  {
-    id: "email",
-    label: "Email",
-    icon: Mail,
-  },
-  {
-    id: "zns",
-    label: "ZNS",
-    icon: MessageSquare,
-  },
-  {
-    id: "connections",
-    label: "Kết nối",
-    icon: Plug,
-  },
-];
+const icons = { email: Mail, zns: MessageSquare, connections: Plug };
 
-export function ChannelTabs() {
+export function ChannelTabs({ resource }: { resource: Resource }) {
   return (
-    <Tabs.Root defaultValue="email" className={panel}>
-      <Tabs.List
-        aria-label="Loại tài nguyên"
-        className="flex max-w-full flex-wrap gap-1 border-b border-line px-3"
-      >
-        {channels.map(({ id, label, icon: Icon }) => (
-          <Tabs.Trigger
-            key={id}
-            value={id}
-            className="inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary"
+    <nav
+      aria-label="Loại tài nguyên"
+      className={`${panel} flex flex-wrap gap-1.5 p-1.5`}
+    >
+      {(Object.keys(icons) as Resource[]).map((key) => {
+        const Icon = icons[key];
+        const active = resource === key;
+        return (
+          <Link
+            key={key}
+            href={`/channel-resources/${key}`}
+            aria-current={active ? "page" : undefined}
+            className={`inline-flex min-h-9 items-center gap-2 rounded-control border px-3 text-sm font-medium ${active ? "border-primary bg-primary-soft text-primary" : "border-transparent text-muted hover:bg-surface-subtle hover:text-foreground"}`}
           >
             <Icon size={16} aria-hidden="true" />
-            {label}
-          </Tabs.Trigger>
-        ))}
-      </Tabs.List>
-      {channels.map(({ id }) => (
-        <Tabs.Content key={id} value={id}>
-          {id === "connections" ? (
-            <ConnectionEditor />
-          ) : (
-            <TemplateEditor channel={id === "email" ? "EMAIL" : "ZNS"} />
-          )}
-        </Tabs.Content>
-      ))}
-    </Tabs.Root>
+            {resourceLabels[key]}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

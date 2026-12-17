@@ -3,22 +3,30 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { adminNavigation } from "./navigation";
+import { resourceLabels } from "@/lib/api/channelResources";
+import { currentAdminItem } from "./navigation";
 
 export function AdminHeader() {
   const pathname = usePathname();
-  const section = adminNavigation.find(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  );
+  const section = currentAdminItem(pathname);
   const isNested = section && pathname !== section.href;
-  const page = pathname.endsWith("/fields")
-    ? "Thuộc tính"
-    : pathname.endsWith("/imports")
-      ? "Nhập CSV"
-      : "Đợt nhập";
+  const resource = pathname.split("/")[2];
+  const channelPage =
+    resource === "email" || resource === "zns" || resource === "connections"
+      ? resourceLabels[resource]
+      : undefined;
+  const profilePage = pathname.endsWith("/new") ? "Tạo mới" : "Đợt nhập";
+  const page =
+    section?.href === "/channel-resources"
+      ? channelPage
+      : section?.href === "/segments"
+        ? pathname.endsWith("/new")
+          ? "Tạo mới"
+          : "Chỉnh sửa"
+        : profilePage;
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-line bg-white px-3 sm:px-4 lg:px-5">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-line bg-surface px-4 lg:px-6">
       <nav
         aria-label="Đường dẫn"
         className="flex min-w-0 items-center gap-2 text-sm"
@@ -36,7 +44,7 @@ export function AdminHeader() {
         >
           {section?.label ?? "Hồ sơ"}
         </Link>
-        {isNested && (
+        {isNested && page && (
           <>
             <ChevronRight
               size={14}

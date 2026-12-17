@@ -1,6 +1,7 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import {
@@ -11,7 +12,7 @@ import {
 } from "@/lib/api/channelResources";
 import { problem } from "@/lib/api/profiles";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, primary, secondary } from "@/components/ui/styles";
+import { input, primary } from "@/components/ui/styles";
 
 const empty: ConnectionInput = {
   channel: "EMAIL",
@@ -21,136 +22,83 @@ const empty: ConnectionInput = {
   secretRef: "",
   demo: true,
 };
-const labels = {
-  DEMO: "Giả lập",
-  DECLARED: "Đã khai báo cấu hình",
-  MISSING_CONFIGURATION: "Thiếu cấu hình",
-};
 
-export function ConnectionEditor() {
+export function ConnectionEditor({ item }: { item?: Connection }) {
   const cache = useQueryClient();
-  const records = useQuery({
-    queryKey: ["channel-connections"],
-    queryFn: channelApi.connections,
-  });
-  const [selected, setSelected] = useState<Connection>();
-  const [draft, setDraft] = useState(empty);
+  const router = useRouter();
+  const [draft, setDraft] = useState<ConnectionInput>(() => item ?? empty);
   const save = useMutation({
-    mutationFn: () => channelApi.saveConnection(draft, selected?.id),
-    onSuccess: (item) => {
-      setSelected(item);
-      setDraft(item);
+    mutationFn: () => channelApi.saveConnection(draft, item?.id),
+    onSuccess: (saved) => {
+      cache.setQueryData(["channel-connection", saved.id], saved);
       void cache.invalidateQueries({ queryKey: ["channel-connections"] });
       toast.success("Đã lưu kết nối.");
+      router.push(`/channel-resources/connections/${saved.id}`);
     },
   });
 
-  function select(item?: Connection) {
-    save.reset();
-    setSelected(item);
-    setDraft(item ?? empty);
-  }
-
   return (
-    <div className="space-y-4 p-4">
-      <button className={secondary} onClick={() => select()}>
-        Thêm kết nối
-      </button>
-      {records.isError && <Notice>{problem(records.error).message}</Notice>}
-      <div className="overflow-x-auto">
-        <table>
-          <thead>
-            <tr>
-              {["Kết nối", "Kênh", "Nhà cung cấp", "Trạng thái"].map(
-                (label) => (
-                  <th className={cell} key={label}>
-                    {label}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {records.data?.map((item) => (
-              <tr key={item.id}>
-                <td className={cell}>
-                  <button
-                    className="text-primary hover:underline"
-                    onClick={() => select(item)}
-                  >
-                    {item.name}
-                  </button>
-                </td>
-                <td className={cell}>{item.channel}</td>
-                <td className={cell}>{item.provider}</td>
-                <td className={cell}>{labels[item.status]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <form
-        className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate();
-        }}
-      >
-        <label className="grid gap-1">
-          Kênh
-          <select
-            className={input}
-            value={draft.channel}
-            disabled={!!selected}
-            onChange={(event) =>
-              setDraft({ ...draft, channel: event.target.value as Channel })
-            }
-          >
-            <option>EMAIL</option>
-            <option>ZNS</option>
-          </select>
-        </label>
-        {(["name", "code", "provider", "secretRef"] as const).map((key) => (
-          <label key={key} className="grid gap-1">
+    <form
+      className="grid gap-4 rounded-panel border border-line bg-surface p-4 sm:grid-cols-2 lg:p-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <label className="grid gap-1">
+        Kênh
+        <select
+          className={input}
+          value={draft.channel}
+          disabled={!!item}
+          onChange={(event) =>
+            setDraft({ ...draft, channel: event.target.value as Channel })
+          }
+        >
+          <option>EMAIL</option>
+          <option>ZNS</option>
+        </select>
+      </label>
+      {(["name", "code", "provider", "secretRef"] as const).map((key) => (
+        <label key={key} className="grid gap-1">
+          {
             {
-              {
-                name: "Tên kết nối",
-                code: "Mã kết nối",
-                provider: "Nhà cung cấp",
-                secretRef: "Tên biến môi trường",
-              }[key]
-            }
-            <input
-              className={input}
-              required={key !== "secretRef"}
-              value={draft[key] ?? ""}
-              onChange={(event) =>
-                setDraft({ ...draft, [key]: event.target.value })
-              }
-            />
-          </label>
-        ))}
-        <label className="flex items-center gap-2">
+              name: "Tên kết nối",
+              code: "Mã kết nối",
+              provider: "Nhà cung cấp",
+              secretRef: "Tên biến môi trường",
+            }[key]
+          }
           <input
-            type="checkbox"
-            checked={draft.demo}
+            className={input}
+            required={key !== "secretRef"}
+            value={draft[key] ?? ""}
             onChange={(event) =>
-              setDraft({ ...draft, demo: event.target.checked })
+              setDraft({ ...draft, [key]: event.target.value })
             }
-          />{" "}
-          Giả lập
+          />
         </label>
-        {save.isError && (
-          <div className="sm:col-span-2">
-            <Notice>{problem(save.error).message}</Notice>
-          </div>
-        )}
-        <div>
-          <button className={primary} disabled={save.isPending}>
-            Lưu kết nối
-          </button>
+      ))}
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={draft.demo}
+          onChange={(event) =>
+            setDraft({ ...draft, demo: event.target.checked })
+          }
+        />{" "}
+        Giả lập
+      </label>
+      {save.isError && (
+        <div className="sm:col-span-2">
+          <Notice>{problem(save.error).message}</Notice>
         </div>
-      </form>
-    </div>
+      )}
+      <div>
+        <button className={primary} disabled={save.isPending}>
+          Lưu kết nối
+        </button>
+      </div>
+    </form>
   );
 }

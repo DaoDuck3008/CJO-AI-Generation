@@ -21,7 +21,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminHeader />
-        <main id="main" className="flex-1 p-3 sm:p-4 lg:p-5">
+        <main id="main" tabIndex={-1} className="flex-1 p-4 lg:p-6">
           {children}
         </main>
       </div>
