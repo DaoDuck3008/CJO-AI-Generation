@@ -7,7 +7,7 @@ import com.example.cjoagent.layer.domain.model.CjoDraft;
 public interface CjoDraftUseCase {
     int MAX_SEGMENT_IDS = 20;
 
-    Submission submit(String description, UUID campaignId, Long promptVersionId, List<UUID> segmentIds);
+    Submission submit(String description, UUID campaignId, Long promptVersionId, List<String> segmentIds);
 
     CjoDraft get(UUID id);
 

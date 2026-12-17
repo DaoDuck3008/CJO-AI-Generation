@@ -1,6 +1,7 @@
 package com.example.cjoagent;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -31,10 +33,16 @@ import com.example.cjoagent.layer.domain.model.CjoDraft;
 import com.example.cjoagent.layer.domain.model.CjoDraft.Outcome;
 import com.example.cjoagent.layer.domain.model.CjoDraft.Preview;
 import com.example.cjoagent.layer.domain.model.CjoDraft.Status;
+import com.example.cjoagent.layer.domain.model.CdpField;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog.Channel;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog.Connection;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog.Resource;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog.SendTemplate;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog.TemplateVariable;
 import com.example.cjoagent.layer.domain.model.PromptVersion;
 import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller.CjoDraftController;
 import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller.JourneyCatalogController;
-import com.example.cjoagent.layer.infrastructure.adapter.outbound.local.ClasspathSampleJourneyCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,19 +52,26 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class JourneyDraftFlowTest {
-    private static final String SEGMENT = "cntt_quan_tam";
+    private static final String SEGMENT = "segment_1";
+    private static final String TEMPLATE = "demo-maintenance";
     private final ObjectMapper json = new ObjectMapper();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicReference<CjoDraft> storedDraft = new AtomicReference<>();
     private final AtomicReference<Result> aiResult = new AtomicReference<>();
     private final CjoDraftRepositoryPort drafts = mock(CjoDraftRepositoryPort.class);
     private MockMvc mvc;
-    private UUID segmentId;
 
     @BeforeEach
     void setUp() throws Exception {
-        var catalog = new ClasspathSampleJourneyCatalog(json);
-        segmentId = catalog.read().segments().get(SEGMENT).id();
+        var field = new CdpField(1, "full_name", "Họ tên", CdpField.Type.TEXT, true);
+        var template = new SendTemplate(2, "Nhắc lịch bảo dưỡng", "Lịch hẹn", 8, 2, null, List.of());
+        var zns = new SendTemplate(3, "Nhắc lịch ZNS", "Lịch hẹn", 9, 1, "demo-101",
+                List.of(new TemplateVariable("person", 1, "full_name", CdpField.Type.TEXT, true)));
+        var catalog = new JourneyResourceCatalog(UUID.randomUUID(),
+                Map.of(SEGMENT, new Resource(1, "Bảo dưỡng"), "segment_5", new Resource(5, "Ngoài phạm vi")),
+                Map.of(TEMPLATE, template), Map.of("zns-only", zns), Map.of(field.code(), field),
+                Map.of(8L, new Connection(8, Channel.EMAIL, "mail", "Email demo", "Demo", "DEMO"),
+                        9L, new Connection(9, Channel.ZNS, "zalo", "ZNS demo", "Demo", "DEMO")));
         var prompt = new PromptVersion(5L, "v5", "Generate a journey draft");
         var resources = mock(CampaignAndPromptRepositoryPort.class);
         when(resources.findCampaigns()).thenReturn(List.of(new Campaign(UUID.randomUUID(), "Tuyển sinh")));
@@ -70,10 +85,13 @@ class JourneyDraftFlowTest {
         when(drafts.transition(any(), any(), any(), nullable(Preview.class), nullable(String.class)))
                 .thenAnswer(call -> updateDraft(call.getArgument(0), call.getArgument(1), call.getArgument(2),
                         call.getArgument(3), call.getArgument(4)));
-        var service = new CjoDraftService(drafts, resources, catalog,
-                (description, version, selectedResources) -> aiResult.get(), new CjoPreviewMapper(), worker);
+        var service = new CjoDraftService(drafts, resources, () -> catalog,
+                (description, version, selectedResources) -> {
+                    assertThat(selectedResources.segments()).containsOnlyKeys(SEGMENT);
+                    return aiResult.get();
+                }, new CjoPreviewMapper(), worker);
         mvc = MockMvcBuilders.standaloneSetup(new CjoDraftController(service),
-                new JourneyCatalogController(new ReadJourneyCatalogService(resources, catalog)))
+                new JourneyCatalogController(new ReadJourneyCatalogService(resources, () -> catalog)))
                 .setControllerAdvice(new com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller.ApiExceptionHandler())
                 .build();
     }
@@ -87,7 +105,7 @@ class JourneyDraftFlowTest {
     void mapsCatalogResourcesAndConfirmsDraftOnlyOnce() throws Exception {
         mvc.perform(get("/api/v1/journey-catalog"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.resources.segments." + SEGMENT + ".id").value(segmentId.toString()))
+                .andExpect(jsonPath("$.resources.segments." + SEGMENT + ".id").value(1))
                 .andExpect(jsonPath("$.promptVersions[0].version").value("v5"));
 
         var start = new Node("start", null, null, ActivationNodeType.SCHEDULED, "Bắt đầu", null,
@@ -95,14 +113,16 @@ class JourneyDraftFlowTest {
                         {"scheduled":{"startAt":"2027-01-15T01:00:00Z"}}
                         """));
         var email = new Node("email", "start", null, ActivationNodeType.EMAIL, "Giới thiệu CNTT",
-                "gioi_thieu_cntt", null);
+                TEMPLATE, null);
         aiResult.set(new Result(Outcome.GENERATED, "Tuyển sinh", SEGMENT, List.of(start, email), List.of()));
 
         var path = submitDraft();
         mvc.perform(get(path))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("READY_FOR_REVIEW"))
-                .andExpect(jsonPath("$.preview.nodeRequests[1].body.emailTemplateId").exists());
+                .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.email.templateId").value(2))
+                .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.email.templateVersion").value(2))
+                .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.email.connectorId").value(8));
         mvc.perform(post(path + "/confirm"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         mvc.perform(post(path + "/confirm"))
@@ -112,7 +132,7 @@ class JourneyDraftFlowTest {
 
     @Test
     void rejectsGeneratedJourneyWithoutStarter() throws Exception {
-        var email = new Node("email", null, null, ActivationNodeType.EMAIL, "Giới thiệu CNTT", "gioi_thieu_cntt", null);
+        var email = new Node("email", null, null, ActivationNodeType.EMAIL, "Giới thiệu CNTT", TEMPLATE, null);
         aiResult.set(new Result(Outcome.GENERATED, "Tuyển sinh", SEGMENT, List.of(email), List.of()));
 
         var path = submitDraft();
@@ -133,12 +153,47 @@ class JourneyDraftFlowTest {
                 .andExpect(jsonPath("$.preview.issue").value("Thiếu thời điểm bắt đầu."));
     }
 
+    @Test
+    void usesSavedZnsMappingAndRejectsCrossChannelTemplate() throws Exception {
+        var start = new Node("start", null, null, ActivationNodeType.SCHEDULED, "Start", null,
+                json.readTree("""
+                        {"scheduled":{"startAt":"2027-01-15T01:00:00Z"}}
+                        """));
+        var zns = new Node("zns", "start", null, ActivationNodeType.ZNS, "ZNS", "zns-only", null);
+        aiResult.set(new Result(Outcome.GENERATED, "Nhắc lịch", SEGMENT, List.of(start, zns), List.of()));
+        mvc.perform(get(submitDraft()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY_FOR_REVIEW"))
+                .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.zns.connectorId").value(9))
+                .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.zns.fieldMappings[0].cdpFieldId")
+                        .value("1"));
+
+        var invalid = new Node("email", "start", null, ActivationNodeType.EMAIL, "Email", "zns-only", null);
+        aiResult.set(new Result(Outcome.GENERATED, "Nhắc lịch", SEGMENT, List.of(start, invalid), List.of()));
+        mvc.perform(get(submitDraft()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.error", containsString("nằm ngoài danh mục")));
+    }
+
+    @Test
+    void readsLegacyUuidPreview() throws Exception {
+        var segment = UUID.randomUUID();
+        var connector = UUID.randomUUID();
+        var template = UUID.randomUUID();
+        var preview = json.readValue("""
+                {"modelStatus":"GENERATED","segmentIds":["%s"],"nodeRequests":[{"nodeKey":"old-email",
+                  "body":{"connectorId":"%s","emailTemplateId":"%s","configuration":{"email":{"senderEmail":"demo@example.invalid"}}}}]}
+                """.formatted(segment, connector, template), Preview.class);
+        assertThat(preview.segmentIds()).containsExactly(segment.toString());
+        assertThat(preview.nodeRequests().getFirst().body().connectorId()).isEqualTo(connector);
+        assertThat(preview.nodeRequests().getFirst().body().emailTemplateId()).isEqualTo(template);
+    }
+
     private String submitDraft() throws Exception {
         var result = mvc.perform(post("/api/v1/cjo-drafts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"description":"Gửi email giới thiệu CNTT", "segmentIds":["%s"], "promptVersionId":5}
-                                """.formatted(segmentId)))
+                                {"description":"Nhắc lịch bảo dưỡng", "segmentIds":[1], "promptVersionId":5}
+                                """))
                 .andExpect(status().isAccepted())
                 .andReturn();
         worker.submit(() -> {}).get(5, TimeUnit.SECONDS);

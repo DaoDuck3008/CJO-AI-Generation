@@ -43,8 +43,8 @@ public final class CjoNodeCatalog {
         return NODE_TYPES.stream()
                 .filter(spec -> switch (spec.type()) {
                     case CHECK_CONDITION -> extendedJourney && !resources.cdpFields().isEmpty();
-                    case EMAIL -> resources.emailChannel() != null && !resources.templates().isEmpty();
-                    case ZNS -> resources.znsChannel() != null && !resources.znsTemplates().isEmpty();
+                    case EMAIL -> !resources.templates().isEmpty();
+                    case ZNS -> !resources.znsTemplates().isEmpty();
                     default -> true;
                 })
                 .toList();

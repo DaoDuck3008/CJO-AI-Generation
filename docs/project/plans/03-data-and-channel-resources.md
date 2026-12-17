@@ -1,6 +1,6 @@
 # 03. Hồ sơ, segment và tài nguyên gửi
 
-**Trạng thái: Đang thực hiện.** [Phase 02](02-foundation-and-storage.md#kết-quả-bước-5-và-bàn-giao) đã bàn giao hạ tầng local, schema logic và quy tắc lưu trữ. Đầu ra của phase này là thư viện tài nguyên có thể sử dụng trên UI và qua API.
+**Trạng thái: Hoàn thành.** [Phase 02](02-foundation-and-storage.md#kết-quả-bước-5-và-bàn-giao) đã bàn giao hạ tầng local, schema logic và quy tắc lưu trữ. Đầu ra của phase này là thư viện tài nguyên có thể sử dụng trên UI và qua API.
 
 ## Hướng UI và frontend đã chốt
 
@@ -62,6 +62,13 @@
 - Email, ZNS và Kết nối có URL riêng cho danh sách, tạo mới, chi tiết và chỉnh sửa. Danh sách tìm kiếm, lọc, sắp xếp và phân trang trên dữ liệu API hiện có. Mẫu Email dùng CodeMirror và Prettier, với iframe cách ly để xem trước khi soạn hoặc điền bằng hồ sơ mẫu.
 - API danh sách, tạo và sửa mẫu nằm ở `/api/v1/message-templates`. Dùng `GET /api/v1/message-templates/{id}?version=1` để đọc một phiên bản cũ và `POST /api/v1/message-templates/preview` để xem trước. API kết nối nằm ở `/api/v1/channel-connectors` và trả tên biến môi trường tham chiếu.
 - Kiểm tra kết nối và gửi thử thuộc Phase 06. Bước 5 chuyển catalog sang kho tài nguyên đã lưu.
+
+## Kết quả Bước 5
+
+- `GET /api/v1/journey-catalog` đọc Segment, CDPField, kết nối và mẫu hiện hành từ MySQL. Kết nối thiếu cấu hình vẫn hiện theo trạng thái, mẫu gắn với kết nối đó được loại khỏi tập mẫu AI có thể chọn. Kết nối giả lập phục vụ bản nháp demo. Catalog không trả tên biến tham chiếu hoặc giá trị secret.
+- `POST /api/v1/cjo-drafts` nhận `segmentIds` là ID của Segment đã lưu. Catalog dùng khóa `segment_<id>` cho AI, mã mẫu riêng theo kênh và mã CDPField. AI chỉ thấy Segment đã chọn. Bản nháp lưu `connectorId`, `templateId` và `templateVersion` trong cấu hình node. ZNS lưu thêm mã mẫu nhà cung cấp và dùng ánh xạ theo phiên bản đã chọn.
+- Các bản nháp PoC vẫn đọc và lưu được dữ liệu UUID cũ qua hợp đồng tương thích. Bản nháp mới dùng ID số và cấu hình JSON hiện có của node. Hồ sơ tiếp tục nằm trong Elasticsearch. Bước này dùng seed `profiles-v1` cho bảo dưỡng và tư vấn, giữ cơ chế nạp lặp theo phiên bản.
+- `mvn clean verify` đạt trên MySQL thử nghiệm với AI giả. Kiểm tra tạo Segment, sửa mẫu Email bảo dưỡng, đọc phiên bản mới từ catalog, sinh và xác nhận bản nháp hai lần mà không chèn trùng node. Mẫu ZNS tư vấn dùng đúng ánh xạ đã lưu. Hồi quy kiểm tra mẫu sai kênh và đọc lại payload UUID PoC.
 
 ## Chi tiết triển khai và kiểm thử
 

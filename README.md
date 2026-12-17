@@ -29,7 +29,7 @@ mvn spring-boot:run
 
 MySQL mặc định dùng database `cjo_ai_agent` và user `cjo_agent`. Đặt cùng `CJO_DB_NAME`, `CJO_DB_USERNAME` và `CJO_DB_PASSWORD` cho Compose và Spring, hoặc ghi đè JDBC bằng `CJO_DB_URL` khi Spring kết nối tới một instance khác. Compose gắn volume và kiểm tra health cho cả ba dịch vụ. Elasticsearch và Redis trong cấu hình này chỉ bind cổng host trên loopback và dành cho local. Có thể đổi JVM heap của ES qua `CJO_ES_JAVA_OPTS`.
 
-Flyway tạo schema và nạp seed campaign, prompt của PoC khi backend khởi động. Danh mục tài nguyên vẫn đọc [file mẫu](src/main/resources/sample-data/journey-catalog.json). Luồng bản nháp hiện chỉ cần MySQL, có thể chạy riêng bằng `docker compose up -d --wait mysql`. Seed hồ sơ khách và nhập CSV trực tiếp vào Elasticsearch bắt đầu ở [Phase 03](docs/project/plans/03-data-and-channel-resources.md).
+Flyway tạo schema và nạp seed campaign, prompt, kết nối và mẫu gửi khi backend khởi động. Danh mục tạo bản nháp đọc Segment, CDPField, kết nối và phiên bản mẫu hiện hành từ MySQL. Luồng catalog và bản nháp có thể chạy với riêng MySQL. Nạp hồ sơ mẫu, nhập CSV và xem hồ sơ khớp Segment cần Elasticsearch.
 
 ### Mở giao diện CJO
 
@@ -84,7 +84,7 @@ Khi nối nhập CSV ở Phase 03, dùng bucket R2 Standard riêng tư và riên
 
 ## Tạo một bản nháp
 
-Trong một terminal khác, nạp prompt [v5](prompts/v5.md) nếu chưa có. Sau đó lấy segment từ API và gửi yêu cầu. Cổng trong ví dụ dùng giá trị mặc định.
+Tạo Segment **Khách bảo dưỡng** trên UI với điều kiện `scenario = maintenance`. Có thể nạp `profiles-v1` để xem trước hồ sơ khớp. Trong một terminal khác, nạp prompt [v5](prompts/v5.md) nếu chưa có, rồi dùng ID của Segment vừa tạo. Cổng trong ví dụ dùng giá trị mặc định.
 
 ```powershell
 $base = 'http://127.0.0.1:8085/api/v1'
@@ -101,9 +101,13 @@ if ($null -eq $prompt) {
 }
 
 $catalog = Invoke-RestMethod -Uri "$base/journey-catalog"
+$segmentId = $catalog.resources.segments.PSObject.Properties.Value |
+    Where-Object { $_.description -eq 'Khách bảo dưỡng' } |
+    Select-Object -ExpandProperty id -First 1
+if ($null -eq $segmentId) { throw 'Chưa có Segment Khách bảo dưỡng trong catalog.' }
 $body = @{
-    description = 'Lúc 8 giờ sáng ngày 15/01/2027 giờ Việt Nam, gửi mẫu giới thiệu CNTT cho nhóm thí sinh quan tâm ngành CNTT.'
-    segmentIds = @($catalog.resources.segments.cntt_quan_tam.id)
+    description = 'Lúc 8 giờ sáng ngày 15/01/2027 giờ Việt Nam, gửi Email bằng mẫu demo-maintenance cho nhóm Khách bảo dưỡng.'
+    segmentIds = @($segmentId)
     promptVersionId = $prompt.id
 } | ConvertTo-Json
 $job = Invoke-RestMethod -Method Post -Uri "$base/cjo-drafts" `
@@ -113,6 +117,8 @@ Invoke-RestMethod -Uri $draftUri | ConvertTo-Json -Depth 20
 ```
 
 Gọi lại `GET $draftUri` khi còn `PENDING` hoặc `RUNNING`. Khi thấy `READY_FOR_REVIEW`, kiểm tra preview rồi gọi `Invoke-RestMethod -Method Post -Uri "$draftUri/confirm"`. Thành công sẽ trả `CONFIRMED`. Với `NEEDS_INPUT` hoặc `UNSUPPORTED`, đọc `preview.issue`. Với `FAILED`, xem `error` và log.
+
+Bản nháp mới lưu `connectorId`, `templateId` và `templateVersion` trong `configuration.email` hoặc `configuration.zns`. Các khóa cũ trong bản nháp PoC vẫn đọc được. Kiểm tra cấu hình gửi thật và gửi thử thuộc Phase 06.
 
 Luồng backend được mô tả trong [sơ đồ xử lý bản nháp](docs/project/diagrams/journey-draft-flow.mmd). Dừng Spring bằng `Ctrl+C` và dùng `docker compose down` với cùng tên project đã dùng lúc khởi động. Lệnh này giữ các volume dữ liệu.
 

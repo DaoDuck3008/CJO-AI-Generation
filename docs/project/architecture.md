@@ -58,7 +58,7 @@ Các đường dẫn sau tương đối từ thư mục cha chứa các repo CDP
 - Profile và metadata: `CustomerElasticsearchRepository.java` trong segmentation, `SegmentProfileElasticsearchRepository.java`, `CdpFieldEntity.java` và `EmailTemplateEntity.java` trong marketing orchestration.
 - Trong checkout CDP đã đối chiếu, `ActivationNodeExecutionService` chuyển hồ sơ từ lượt quét segment trong ES vào `ActivationNodeJourneyService`. CJO chốt ghi danh từ lượt quét ES, sau đó tra lại hồ sơ hiện hành khi đánh giá điều kiện hoặc chuẩn bị gửi.
 - Tích hợp kênh: `ConnectorHandlerFactory.java` và các handler tương ứng trong marketing orchestration. Đối chiếu adapter hiện có với hợp đồng của provider đã chọn.
-- Backend hiện có: `CjoDraftService.confirm()`, `DeepSeekCjoGenerator`, [migration nền PoC](../../src/main/resources/db/migration/V1__create_poc_schema.sql) và [danh mục tài nguyên mẫu](../../src/main/resources/sample-data/journey-catalog.json).
+- Backend hiện có: `CjoDraftService.confirm()`, `DeepSeekCjoGenerator`, [migration nền PoC](../../src/main/resources/db/migration/V1__create_poc_schema.sql) và [catalog đọc tài nguyên MySQL](plans/03-data-and-channel-resources.md#kết-quả-bước-5).
 
 ## Còn mở
 

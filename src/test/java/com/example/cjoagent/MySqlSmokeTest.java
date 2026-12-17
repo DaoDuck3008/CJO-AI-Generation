@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import com.example.cjoagent.layer.application.port.outbound.CjoGenerationPort;
 import com.example.cjoagent.layer.application.port.outbound.CjoGenerationPort.Node;
 import com.example.cjoagent.layer.application.port.outbound.CjoGenerationPort.Result;
@@ -34,7 +36,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest(properties = "cjo.generation.deepseek.api-key=smoke-test")
 @AutoConfigureMockMvc
 class MySqlSmokeTest {
-    private static final String SEGMENT = "cntt_quan_tam";
 
     @Autowired
     private MockMvc mvc;
@@ -53,6 +54,34 @@ class MySqlSmokeTest {
     }
 
     @Test
+    void preparesConsultingZnsWithPersistedFieldMappings() throws Exception {
+        var scenarioField = jdbc.queryForObject("SELECT id FROM cdp_fields WHERE code='scenario'", Long.class);
+        var segmentResponse = mvc.perform(post("/api/v1/segments").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Khách tư vấn (smoke)","expression":{"mode":"ALL",
+                                  "conditions":[{"fieldId":%d,"operator":"EQ","values":["consulting"]}]}}
+                                """.formatted(scenarioField)))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        long segmentId = json.readTree(segmentResponse.getContentAsByteArray()).path("id").asLong();
+        var path = mvc.perform(post("/api/v1/cjo-drafts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"description":"zns:demo-consulting","segmentIds":[%d]}
+                                """.formatted(segmentId)))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getHeader("Location");
+        var expectedMappings = jdbc.queryForObject("""
+                SELECT JSON_LENGTH(content, '$.variables') FROM template_versions v JOIN message_templates t
+                    ON t.id=v.template_id AND t.current_version=v.version
+                WHERE t.seed_key='ZNS-demo-consulting'
+                """, Integer.class);
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> mvc.perform(get(path))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY_FOR_REVIEW"))
+                .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.zns.fieldMappings.length()")
+                        .value(expectedMappings)));
+        mvc.perform(post(path + "/confirm"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    @Test
     void seedsCatalogAndConfirmsDraftWithoutDuplicatingNodes() throws Exception {
         assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo(System.getenv("CJO_DB_NAME"));
         assertThat(jdbc.queryForList("SHOW TABLES", String.class))
@@ -64,17 +93,40 @@ class MySqlSmokeTest {
         assertThat(promptId).isNotNull();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM campaigns", Integer.class)).isGreaterThanOrEqualTo(3);
 
-        var catalogResponse = mvc.perform(get("/api/v1/journey-catalog"))
+        var scenarioField = jdbc.queryForObject("SELECT id FROM cdp_fields WHERE code='scenario'", Long.class);
+        var segmentBody = mvc.perform(post("/api/v1/segments").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Khách bảo dưỡng (smoke)","expression":{"mode":"ALL",
+                                  "conditions":[{"fieldId":%d,"operator":"EQ","values":["maintenance"]}]}}
+                                """.formatted(scenarioField)))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        long segmentId = json.readTree(segmentBody.getContentAsByteArray()).path("id").asLong();
+        long connectorId = jdbc.queryForObject("SELECT id FROM channel_connectors WHERE channel='EMAIL' AND demo=1 LIMIT 1",
+                Long.class);
+        var templateKey = "smoke-step5-" + UUID.randomUUID();
+        String templateInput = """
+                {"channel":"EMAIL","code":"%s","content":{"name":"Nhắc bảo dưỡng","connectorId":%d,
+                  "title":"Lịch bảo dưỡng","body":"<p>Nhắc lịch</p>","variables":[]}}
+                """.formatted(templateKey, connectorId);
+        var createdTemplate = mvc.perform(post("/api/v1/message-templates").contentType(MediaType.APPLICATION_JSON)
+                        .content(templateInput))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        long templateId = json.readTree(createdTemplate.getContentAsByteArray()).path("id").asLong();
+        mvc.perform(put("/api/v1/message-templates/{id}", templateId).contentType(MediaType.APPLICATION_JSON)
+                        .content(templateInput.replace("Lịch bảo dưỡng", "Lịch bảo dưỡng đã sửa")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+
+        mvc.perform(get("/api/v1/journey-catalog"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.resources.segments." + SEGMENT + ".id").isNotEmpty())
-                .andReturn().getResponse();
-        String segmentId = json.readTree(catalogResponse.getContentAsByteArray())
-                .path("resources").path("segments").path(SEGMENT).path("id").asText();
+                .andExpect(jsonPath("$.resources.segments.segment_" + segmentId + ".id").value((int) segmentId))
+                .andExpect(jsonPath("$.resources.templates['" + templateKey + "'].title").value("Lịch bảo dưỡng đã sửa"))
+                .andExpect(jsonPath("$.resources.templates['" + templateKey + "'].version").value(2))
+                .andExpect(jsonPath("$.resources.connections['" + connectorId + "'].secretRef").doesNotExist());
         String path = mvc.perform(post("/api/v1/cjo-drafts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"description":"CJO MySQL smoke test","segmentIds":["%s"],"promptVersionId":%d}
-                                """.formatted(segmentId, promptId)))
+                                {"description":"%s","segmentIds":[%d],"promptVersionId":%d}
+                                """.formatted(templateKey, segmentId, promptId)))
                 .andExpect(status().isAccepted())
                 .andReturn().getResponse().getHeader("Location");
         assertThat(path).isNotNull();
@@ -83,7 +135,9 @@ class MySqlSmokeTest {
                 mvc.perform(get(path))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.status").value("READY_FOR_REVIEW"))
-                        .andExpect(jsonPath("$.preview.nodeRequests[1].body.emailTemplateId").exists()));
+                        .andExpect(jsonPath("$.preview.segmentIds[0]").value(Long.toString(segmentId)))
+                        .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.email.templateId").value((int) templateId))
+                        .andExpect(jsonPath("$.preview.nodeRequests[1].body.configuration.email.templateVersion").value(2)));
         for (int attempt = 0; attempt < 2; attempt++) {
             mvc.perform(post(path + "/confirm"))
                     .andExpect(status().isOk())
@@ -95,6 +149,10 @@ class MySqlSmokeTest {
                 .isEqualTo("CONFIRMED");
         assertThat(jdbc.queryForList("SELECT type FROM activation_nodes WHERE activation_id = ?", String.class, draftId))
                 .containsExactlyInAnyOrder("SCHEDULED", "EMAIL");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_EXTRACT(configuration, '$.email.connectorId')
+                FROM activation_nodes WHERE activation_id = ? AND type = 'EMAIL'
+                """, Long.class, draftId)).isEqualTo(connectorId);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM activation_nodes child
                 JOIN activation_nodes parent
@@ -151,9 +209,14 @@ class MySqlSmokeTest {
             var config = JsonNodeFactory.instance.objectNode();
             config.putObject("scheduled").put("startAt", "2027-01-15T01:00:00Z");
             var start = new Node("start", null, null, ActivationNodeType.SCHEDULED, "Start", null, config);
-            var email = new Node("email", "start", null, ActivationNodeType.EMAIL, "Email", "gioi_thieu_cntt", null);
-            return (description, prompt, resources) ->
-                    new Result(Outcome.GENERATED, "MySQL smoke journey", SEGMENT, List.of(start, email), List.of());
+            return (description, prompt, resources) -> {
+                assertThat(resources.segments()).hasSize(1);
+                boolean zns = description.startsWith("zns:");
+                var channel = new Node("send", "start", null, zns ? ActivationNodeType.ZNS : ActivationNodeType.EMAIL,
+                        "Send", zns ? description.substring("zns:".length()) : description, null);
+                return new Result(Outcome.GENERATED, "MySQL smoke journey",
+                        resources.segments().keySet().iterator().next(), List.of(start, channel), List.of());
+            };
         }
     }
 }

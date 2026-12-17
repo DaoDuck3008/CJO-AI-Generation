@@ -38,7 +38,7 @@ public class CjoDraftService implements CjoDraftUseCase {
     private final ExecutorService cjoExecutor;
 
     @Override
-    public Submission submit(String description, UUID campaignId, Long promptVersionId, List<UUID> segmentIds) {
+    public Submission submit(String description, UUID campaignId, Long promptVersionId, List<String> segmentIds) {
         var catalog = resolveGenerationResources(segmentIds);
         var campaign = campaignsAndPrompts.findCampaigns().stream()
                 .filter(entry -> campaignId == null || entry.id().equals(campaignId))
@@ -68,12 +68,17 @@ public class CjoDraftService implements CjoDraftUseCase {
         }
     }
 
-    private JourneyResourceCatalog resolveGenerationResources(List<UUID> segmentIds) {
+    private JourneyResourceCatalog resolveGenerationResources(List<String> segmentIds) {
         if (segmentIds == null || segmentIds.isEmpty()) {
             throw new DraftException(ErrorReason.INVALID_INPUT, "Hãy cung cấp ít nhất một ID trong segmentIds.");
         }
 
-        var selectedIds = Set.copyOf(segmentIds);
+        Set<Long> selectedIds;
+        try {
+            selectedIds = segmentIds.stream().map(Long::parseLong).collect(Collectors.toSet());
+        } catch (NumberFormatException ex) {
+            throw new DraftException(ErrorReason.INVALID_INPUT, "segmentIds cần chứa ID số hợp lệ từ danh mục.");
+        }
         var catalog = resources.readForSegments(selectedIds);
         var resolvedIds = catalog.segments().values().stream()
                 .map(JourneyResourceCatalog.Resource::id).collect(Collectors.toSet());

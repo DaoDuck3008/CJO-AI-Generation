@@ -5,6 +5,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,8 +22,12 @@ import com.example.cjoagent.layer.domain.model.CjoDraft.NodeRequest;
 import com.example.cjoagent.layer.domain.model.CjoDraft.Outcome;
 import com.example.cjoagent.layer.domain.model.CjoDraft.Preview;
 import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog.Channel;
+import com.example.cjoagent.layer.domain.model.JourneyResourceCatalog.SendTemplate;
+import com.example.cjoagent.layer.domain.model.ProfileValues;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -68,15 +73,16 @@ public class CjoPreviewMapper {
                 result.usage(), segmentIds);
     }
 
-    private List<UUID> resolveSegmentIds(Result result, JourneyResourceCatalog resources) {
+    private List<String> resolveSegmentIds(Result result, JourneyResourceCatalog resources) {
         if (Boolean.TRUE.equals(result.useAllSegments())) {
             require(result.segmentKey() == null, "Không dùng đồng thời segmentKey và useAllSegments.");
             require(!resources.segments().isEmpty(), "Danh mục không có segment để sử dụng.");
-            return resources.segments().values().stream().map(JourneyResourceCatalog.Resource::id).distinct().sorted().toList();
+            return resources.segments().values().stream().map(JourneyResourceCatalog.Resource::id)
+                    .distinct().sorted().map(String::valueOf).toList();
         }
         require(result.segmentKey() != null && resources.segments().containsKey(result.segmentKey()),
                 "Segment nằm ngoài danh mục.");
-        return List.of(resources.segments().get(result.segmentKey()).id());
+        return List.of(Long.toString(resources.segments().get(result.segmentKey()).id()));
     }
 
     private List<Node> orderedNodes(List<Node> nodes, Set<ActivationNodeType> available) {
@@ -134,10 +140,6 @@ public class CjoPreviewMapper {
 
     private NodeBody toBody(UUID draftId, Node node, UUID previousId, JourneyResourceCatalog resources,
             ActivationNodeType previousChannel) {
-        UUID connectorId = null;
-        UUID credentialId = null;
-        UUID templateId = null;
-        String znsTemplateId = null;
         require(node.type() == ActivationNodeType.EMAIL || node.type() == ActivationNodeType.ZNS
                         || node.templateKey() == null,
                 "templateKey chỉ dành cho node CHANNEL.");
@@ -175,25 +177,31 @@ public class CjoPreviewMapper {
                 require(node.configuration() == null || node.configuration().isNull()
                                 || (node.configuration().isObject() && node.configuration().isEmpty()),
                         "Cấu hình EMAIL được lấy từ danh mục.");
-                var template = node.templateKey() == null ? null : resources.templates().get(node.templateKey());
-                require(template != null, "Mẫu email nằm ngoài danh mục: " + node.templateKey());
-                connectorId = resources.emailChannel().connectorId();
-                credentialId = resources.emailChannel().credentialId();
-                templateId = template.id();
-                config.putObject("email").put("senderEmail", resources.emailChannel().senderEmail());
+                var template = sendTemplate(resources, node.templateKey(), Channel.EMAIL);
+                config.set("email", templateReference(template));
             }
             case ZNS -> {
-                var template = node.templateKey() == null ? null : resources.znsTemplates().get(node.templateKey());
-                require(template != null, "Mẫu ZNS nằm ngoài danh mục: " + node.templateKey());
-                connectorId = resources.znsChannel().connectorId();
-                credentialId = resources.znsChannel().credentialId();
-                znsTemplateId = template.id();
-                config.set("zns", mapZnsConfiguration(node.configuration(), template, resources));
+                var template = sendTemplate(resources, node.templateKey(), Channel.ZNS);
+                config.set("zns", mapZnsConfiguration(node.configuration(), template));
             }
             default -> throw new IllegalArgumentException("Loại node chưa hỗ trợ tạo bản nháp.");
         }
         return new NodeBody(draftId, node.name(), node.type().getCategory(), node.type(),
-                previousId, node.previousCheck(), connectorId, credentialId, templateId, znsTemplateId, config, false);
+                previousId, node.previousCheck(), null, null, null, null, config, false);
+    }
+
+    private SendTemplate sendTemplate(JourneyResourceCatalog resources, String key, Channel channel) {
+        var templates = channel == Channel.EMAIL ? resources.templates() : resources.znsTemplates();
+        var template = key == null ? null : templates.get(key);
+        require(template != null, "Mẫu " + channel + " nằm ngoài danh mục: " + key);
+        var connection = resources.connections().get(template.connectorId());
+        require(connection != null && connection.channel() == channel, "Kết nối khác kênh với mẫu " + key + ".");
+        return template;
+    }
+
+    private ObjectNode templateReference(SendTemplate template) {
+        return JsonNodeFactory.instance.objectNode().put("connectorId", template.connectorId())
+                .put("templateId", template.id()).put("templateVersion", template.version());
     }
 
     private JsonNode mapCheckCondition(JsonNode configuration, JourneyResourceCatalog resources) {
@@ -218,7 +226,12 @@ public class CjoPreviewMapper {
                         "CHECK_CONDITION hiện chỉ hỗ trợ toán tử EQUAL.");
                 var value = item.path("cdpFieldValue");
                 require(value.isTextual() && !value.asText().isBlank(), "EQUAL cần cdpFieldValue dạng chuỗi.");
-                mappedItems.addObject().put("cdpFieldId", field.id().toString())
+                try {
+                    ProfileValues.encode(field, value.asText());
+                } catch (ProfileValues.Invalid ex) {
+                    throw new IllegalArgumentException(ex.getMessage(), ex);
+                }
+                mappedItems.addObject().put("cdpFieldId", Long.toString(field.id()))
                         .put("comparisonOperator", "EQUAL").put("cdpFieldValue", value.asText().strip());
             }
         }
@@ -231,25 +244,28 @@ public class CjoPreviewMapper {
         return operator;
     }
 
-    private JsonNode mapZnsConfiguration(JsonNode configuration, JourneyResourceCatalog.ZnsTemplate template,
-            JourneyResourceCatalog resources) {
-        var mappings = configuration(configuration, "zns", Set.of("fieldMappings")).path("fieldMappings");
-        require(mappings.isArray(), "ZNS cần configuration.zns.fieldMappings dạng mảng.");
-        var required = Set.copyOf(template.requiredParameters());
-        var fields = new HashMap<String, UUID>();
-        for (var mapping : mappings) {
-            require(onlyFields(mapping, Set.of("outputField", "fieldKey")), "Mapping ZNS có cấu trúc không hợp lệ.");
-            var output = mapping.path("outputField").asText();
-            var source = resources.cdpFields().get(mapping.path("fieldKey").asText());
-            require(required.contains(output), "Biến ZNS nằm ngoài mẫu: " + output);
-            require(source != null, "CDP field của biến ZNS nằm ngoài danh mục: " + output);
-            require(fields.putIfAbsent(output, source.id()) == null, "Mapping ZNS bị trùng: " + output);
+    private JsonNode mapZnsConfiguration(JsonNode configuration, SendTemplate template) {
+        if (configuration != null && !configuration.isNull()
+                && !(configuration.isObject() && configuration.isEmpty())) {
+            var mappings = configuration(configuration, "zns", Set.of("fieldMappings")).path("fieldMappings");
+            require(mappings.isArray(), "ZNS cần configuration.zns.fieldMappings dạng mảng.");
+            var saved = template.variables().stream().collect(Collectors.toMap(
+                    JourneyResourceCatalog.TemplateVariable::name, JourneyResourceCatalog.TemplateVariable::fieldKey));
+            var seen = new HashSet<String>();
+            for (var mapping : mappings) {
+                require(onlyFields(mapping, Set.of("outputField", "fieldKey")), "Mapping ZNS có cấu trúc không hợp lệ.");
+                var output = mapping.path("outputField").asText();
+                require(saved.containsKey(output), "Biến ZNS nằm ngoài mẫu: " + output);
+                require(saved.get(output).equals(mapping.path("fieldKey").asText()),
+                        "CDP field không khớp ánh xạ đã lưu của biến ZNS: " + output);
+                require(seen.add(output), "Mapping ZNS bị trùng: " + output);
+            }
+            require(seen.containsAll(template.requiredParameters()), "Thiếu mapping biến bắt buộc của mẫu ZNS.");
         }
-        require(fields.keySet().equals(required), "Thiếu mapping biến bắt buộc của mẫu ZNS.");
-        var config = JsonNodeFactory.instance.objectNode();
+        var config = templateReference(template).put("providerTemplateCode", template.providerTemplateCode());
         var mapped = config.putArray("fieldMappings");
-        template.requiredParameters().forEach(output -> mapped.addObject()
-                .put("outputField", output).put("cdpFieldId", fields.get(output).toString()));
+        template.variables().forEach(variable -> mapped.addObject()
+                .put("outputField", variable.name()).put("cdpFieldId", Long.toString(variable.fieldId())));
         return config;
     }
 

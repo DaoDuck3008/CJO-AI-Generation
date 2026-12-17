@@ -7,7 +7,7 @@ import com.example.cjoagent.layer.application.port.inbound.CjoDraftUseCase;
 import com.example.cjoagent.layer.domain.model.CjoDraft;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +50,6 @@ public class CjoDraftController {
             @NotBlank @Size(max = 4000) String description,
             UUID campaignId,
             @Positive Long promptVersionId,
-            @Size(max = CjoDraftUseCase.MAX_SEGMENT_IDS) List<@NotNull UUID> segmentIds) {
+            @Size(max = CjoDraftUseCase.MAX_SEGMENT_IDS) List<@NotBlank @Pattern(regexp = "[1-9][0-9]{0,18}") String> segmentIds) {
     }
 }

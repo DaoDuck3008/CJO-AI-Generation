@@ -21,7 +21,7 @@ public record CjoDraft(
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public record Preview(
                         Outcome modelStatus, String segmentKey, ActivationRequest activationRequest,
-                        List<NodeRequest> nodeRequests, String issue, GenerationUsage usage, List<UUID> segmentIds) {
+                        List<NodeRequest> nodeRequests, String issue, GenerationUsage usage, List<String> segmentIds) {
                 public Preview(Outcome modelStatus, String segmentKey, ActivationRequest activationRequest,
                                List<NodeRequest> nodeRequests, String issue, GenerationUsage usage) {
                         this(modelStatus, segmentKey, activationRequest, nodeRequests, issue, usage, null);

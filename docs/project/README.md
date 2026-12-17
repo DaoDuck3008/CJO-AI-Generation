@@ -8,6 +8,6 @@ Repo `cjo-ai-agent` phát triển từ bản `cjo-ai-poc` thành ứng dụng CJ
 | [Kiến trúc và quyết định kỹ thuật](architecture.md) | Phân vai dữ liệu, hạ tầng, tích hợp, các mốc đối chiếu source và quyết định còn mở |
 | [Kế hoạch](plans/README.md) | Danh mục các bản plan và quy ước cập nhật khi triển khai |
 
-Backend hiện gọi DeepSeek để sinh bản nháp, kiểm tra cấu trúc rồi xác nhận lưu node vào MySQL. Danh mục hiện được đọc từ dữ liệu mẫu. Tài liệu trong thư mục này ghi **đích triển khai** và **các quyết định đã trao đổi**. Đọc [README của dự án](../../README.md) và source để xác định chức năng đang chạy.
+Backend hiện gọi DeepSeek để sinh bản nháp, kiểm tra cấu trúc rồi xác nhận lưu node vào MySQL. Catalog lấy Segment, thuộc tính và tài nguyên gửi từ MySQL. Tài liệu trong thư mục này ghi **đích triển khai** và **các quyết định đã trao đổi**. Đọc [README của dự án](../../README.md) và source để xác định chức năng đang chạy.
 
 Đặt tài liệu dùng chung và kế hoạch trong Git để người và AI ở các checkout khác có cùng bối cảnh. Thông tin cục bộ có thể đặt trong `_local/` (Git bỏ qua). Không lưu token, secret hay danh sách người nhận thật trong tài liệu.
