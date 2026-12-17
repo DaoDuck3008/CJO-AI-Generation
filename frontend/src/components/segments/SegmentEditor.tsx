@@ -12,6 +12,7 @@ import {
   display,
   problem,
   profileApi,
+  type Field,
   type FieldType,
 } from "@/lib/api/profiles";
 import {
@@ -19,9 +20,16 @@ import {
   segmentsApi,
   type Condition,
   type Draft,
+  type Expression,
   type Operator,
   type Segment,
 } from "@/lib/api/segments";
+import {
+  fieldInputNotes,
+  normalizeFieldValue,
+  toDateInputValue,
+  toDateTimeLocalInputValue,
+} from "@/lib/fieldValues";
 
 const blank = (): Condition => ({ fieldId: 0, operator: "EQ", values: [""] });
 const newDraft = (): Draft => ({
@@ -33,11 +41,29 @@ const range: Operator[] = ["GT", "GTE", "LT", "LTE"];
 const isEmpty = (operator: Operator) =>
   operator === "EMPTY" || operator === "NOT_EMPTY";
 const hints: Partial<Record<FieldType, string>> = {
-  DATE: "YYYY-MM-DD",
-  DATETIME: "2027-01-15T09:00:00+07:00",
   BOOLEAN: "true hoặc false",
   DECIMAL: "Ví dụ 125000.5",
 };
+
+function prepareExpression(
+  expression: Expression,
+  allFields: Field[],
+): Expression {
+  const byId = new Map(allFields.map((field) => [field.id, field]));
+  return {
+    ...expression,
+    conditions: expression.conditions.map((condition) => {
+      const field = byId.get(condition.fieldId);
+      if (!field) return condition;
+      return {
+        ...condition,
+        values: condition.values.map((value) =>
+          normalizeFieldValue(field.type, value),
+        ),
+      };
+    }),
+  };
+}
 
 export function SegmentEditor({ segment }: { segment?: Segment }) {
   const client = useQueryClient();
@@ -52,11 +78,18 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const preview = useMutation({
     mutationFn: (pages: (string | null)[]) =>
-      segmentsApi.preview(draft.expression, pages.at(-1) ?? null),
+      segmentsApi.preview(
+        prepareExpression(draft.expression, fields.data ?? []),
+        pages.at(-1) ?? null,
+      ),
     onSuccess: (_, pages) => setCursors(pages),
   });
   const save = useMutation({
-    mutationFn: () => segmentsApi.save(segment?.id ?? null, draft),
+    mutationFn: () =>
+      segmentsApi.save(segment?.id ?? null, {
+        ...draft,
+        expression: prepareExpression(draft.expression, fields.data ?? []),
+      }),
     onSuccess: (saved) => {
       client.setQueryData(["segment", saved.id], saved);
       void client.invalidateQueries({ queryKey: ["segments"] });
@@ -258,9 +291,57 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
                               })
                             }
                           />
+                        ) : field?.type === "BOOLEAN" ? (
+                          <select
+                            className={input}
+                            value={condition.values[0] ?? ""}
+                            onChange={(event) =>
+                              changeCondition(index, {
+                                ...condition,
+                                values: [event.target.value],
+                              })
+                            }
+                          >
+                            <option value="">Chọn giá trị</option>
+                            <option value="true">Đúng</option>
+                            <option value="false">Sai</option>
+                          </select>
+                        ) : field?.type === "DATE" ? (
+                          <input
+                            type="date"
+                            className={input}
+                            value={toDateInputValue(condition.values[0] ?? "")}
+                            onChange={(event) =>
+                              changeCondition(index, {
+                                ...condition,
+                                values: [event.target.value],
+                              })
+                            }
+                          />
+                        ) : field?.type === "DATETIME" ? (
+                          <input
+                            type="datetime-local"
+                            className={input}
+                            value={toDateTimeLocalInputValue(
+                              condition.values[0] ?? "",
+                            )}
+                            onChange={(event) =>
+                              changeCondition(index, {
+                                ...condition,
+                                values: [event.target.value],
+                              })
+                            }
+                          />
                         ) : (
                           <input
                             className={input}
+                            inputMode={
+                              field?.type === "DECIMAL"
+                                ? "decimal"
+                                : field?.type === "INTEGER"
+                                  ? "numeric"
+                                  : undefined
+                            }
                             placeholder={field ? hints[field.type] : undefined}
                             value={condition.values[0] ?? ""}
                             onChange={(event) =>
@@ -270,6 +351,15 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
                               })
                             }
                           />
+                        )}
+                        {field && (
+                          <span className="mt-1 block text-xs text-muted">
+                            {condition.operator === "IN"
+                              ? field.type === "BOOLEAN"
+                                ? "Mỗi dòng nhập true hoặc false"
+                                : `${fieldInputNotes[field.type]} (mỗi dòng một mục)`
+                              : fieldInputNotes[field.type]}
+                          </span>
                         )}
                       </label>
                     )}

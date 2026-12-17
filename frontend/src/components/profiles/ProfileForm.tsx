@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/profiles";
 import { input, primary } from "@/components/ui/styles";
 import { Notice } from "@/components/ui/Notice";
+import { fieldInputNotes, normalizeAttributes } from "@/lib/fieldValues";
 
 const schema = z.object({
   externalId: z
@@ -43,7 +44,10 @@ export function ProfileForm({
 
   const submit = handleSubmit(async (values) => {
     try {
-      const profile = await profileApi.create(values);
+      const profile = await profileApi.create({
+        ...values,
+        attributes: normalizeAttributes(values.attributes, fields),
+      });
       toast.success("Đã tạo hồ sơ.");
       onCreated(profile.id);
     } catch (error) {
@@ -112,17 +116,24 @@ export function ProfileForm({
                 required={field.required}
                 aria-invalid={!!error}
                 {...registered}
-                type={field.type === "DATE" ? "date" : "text"}
-                inputMode={field.type === "DECIMAL" ? "decimal" : undefined}
-                placeholder={
-                  field.type === "DATETIME"
-                    ? "2027-01-15T09:00:00+07:00"
-                    : undefined
+                type={
+                  field.type === "DATE"
+                    ? "date"
+                    : field.type === "DATETIME"
+                      ? "datetime-local"
+                      : "text"
+                }
+                inputMode={
+                  field.type === "DECIMAL"
+                    ? "decimal"
+                    : field.type === "INTEGER"
+                      ? "numeric"
+                      : undefined
                 }
               />
             )}
-            <span className="text-xs text-muted">
-              {fieldLabels[field.type]}
+            <span className="text-xs font-normal text-muted">
+              {fieldLabels[field.type]} · {fieldInputNotes[field.type]}
             </span>
             {error && (
               <span role="alert" className="text-warning">
