@@ -11,7 +11,7 @@ description: Plan, design, implement, and review frontend UI in cjo-ai-agent usi
 
 - **Danh sách quản trị.** Dùng shell có sidebar tối và vùng nội dung xám nhạt. Đặt tiêu đề, CTA, toolbar và kết quả theo thứ tự. Dùng bảng cho bản ghi cần so theo cột. Dùng thẻ rộng cho Campaign khi có nhiều cụm metadata. Chỉ hiển thị KPI có API và định nghĩa nghiệp vụ tương ứng.
 - **Form và wizard.** Dùng panel trắng và nhóm field theo mục đích. Khi đang làm wizard, thể hiện bước hiện tại và bước đã hoàn tất, giữ dữ liệu khi quay lại, đặt lỗi ngay chỗ nhập. Đặt **Lưu bản nháp** riêng với **Phát hành**. Giữ đường dẫn chi tiết và chỉnh sửa mở trực tiếp được.
-- **Journey.** Ưu tiên canvas nền chấm và drawer bên phải cho chọn hoặc sửa node. Gắn nhãn Đúng/Sai ngay tại cổng nhánh. Dùng màu nhóm Starter, Wait, Check, Channel để hỗ trợ nhận diện. Giữ tiêu điểm khi mở/đóng drawer và hỗ trợ xem lỗi theo node.
+- **Journey.** Ưu tiên canvas nền chấm và drawer bên phải cho chọn hoặc sửa node. Gắn nhãn **Đúng/Sai** tại cổng nhánh của `CHECK_INTERACTION`. Với `CHECK_CONDITION`, hiển thị tên từng nhánh điều kiện và cổng **Không khớp**. Dùng màu nhóm Starter, Wait, Check, Channel để hỗ trợ nhận diện. Giữ tiêu điểm khi mở/đóng drawer và hỗ trợ xem lỗi theo node.
 - **Tài nguyên gửi.** Giữ danh sách, tạo mới, chi tiết và chỉnh sửa riêng. Email có editor và preview cạnh nhau khi đủ rộng. Giữ iframe cách ly và luồng điền biến bằng hồ sơ mẫu. ZNS hiển thị trạng thái mô phỏng hay trạng thái mẫu thật theo dữ liệu API. Kết nối chỉ hiển thị tên biến tham chiếu và trạng thái cấu hình.
 
 ## Ràng buộc khi triển khai

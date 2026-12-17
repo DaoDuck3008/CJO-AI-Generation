@@ -52,7 +52,7 @@
 
 - Flyway V6 tạo bảng `segments` với tên và biểu thức theo ID CDPField. Trang **Segment** hỗ trợ tạo, mở và sửa bộ lọc hiện hành. Trên desktop, điều kiện và kết quả nằm cạnh nhau. Trên tablet, kết quả nằm bên dưới.
 - **Xem kết quả** chạy bộ lọc đang chỉnh trực tiếp trên Elasticsearch và phân trang theo ID hồ sơ. API dùng codec của hồ sơ để kiểm tra toán hạng và trả lỗi tại điều kiện tương ứng. Xem [hợp đồng API Segment](../profile-search.md#hợp-đồng-api-bước-3).
-- Phase 04 sao chép biểu thức vào phiên bản hành trình khi phát hành. Phase 05 dùng biểu thức của phiên bản để chốt ghi danh đầu kỳ.
+- Phase 04 sao chép biểu thức vào cấu hình chạy khi phát hành. Phase 05 dùng biểu thức đó để chốt ghi danh đầu kỳ.
 - `mvn verify` chạy thành công với MySQL 8.4 và Elasticsearch 8.19 thử nghiệm. `SegmentSmokeTest` kiểm tra lưu và sửa biểu thức, khớp tất cả hoặc bất kỳ, giá trị thiếu, `false`, `0` và phân trang. Frontend đạt Prettier, TypeScript và production build.
 
 ## Kết quả Bước 4
