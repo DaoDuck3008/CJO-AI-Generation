@@ -120,6 +120,38 @@ public class ElasticProfileIndex implements ProfileIndex {
     }
 
     @Override
+    public List<Document> search(String text, ContactFilter contact, Sort sort, List<CdpField> fields,
+            String after, int size) {
+        var paths = fields.stream().filter(field -> field.type() == CdpField.Type.TEXT)
+                .collect(Collectors.toMap(CdpField::code, field -> "attributes." + field.id()));
+        var filters = new ArrayList<Map<String, ?>>();
+        if (!text.isEmpty()) {
+            var pattern = "*" + text.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?") + "*";
+            var searchable = new ArrayList<String>(List.of("external_id"));
+            for (var code : List.of("full_name", "email", "phone")) {
+                if (paths.containsKey(code)) searchable.add(paths.get(code));
+            }
+            var matches = searchable.stream().map(path -> Map.of("wildcard",
+                    Map.of(path, Map.of("value", pattern, "case_insensitive", true)))).toList();
+            filters.add(Map.of("bool", Map.of("should", matches, "minimum_should_match", 1)));
+        }
+        var email = exists(paths.get("email"));
+        var phone = exists(paths.get("phone"));
+        switch (contact) {
+            case HAS_EMAIL -> filters.add(email);
+            case HAS_PHONE -> filters.add(phone);
+            case NO_CONTACT -> filters.add(Map.of("bool", Map.of("must_not", List.of(email, phone))));
+            case ALL -> { }
+        }
+        return searchPage(Map.of("bool", Map.of("filter", filters)), after, size,
+                Map.of("external_id", sort == Sort.EXTERNAL_ASC ? "asc" : "desc"));
+    }
+
+    private static Map<String, ?> exists(String path) {
+        return path == null ? Map.of("match_none", Map.of()) : Map.of("exists", Map.of("field", path));
+    }
+
+    @Override
     public List<Document> match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions,
             String after, int size) {
         var clauses = conditions.stream().map(ElasticProfileIndex::clause).toList();
@@ -144,10 +176,14 @@ public class ElasticProfileIndex implements ProfileIndex {
     }
 
     private List<Document> searchPage(Map<String, Object> query, String after, int size) {
+        return searchPage(query, after, size, Map.of("profile_id", "asc"));
+    }
+
+    private List<Document> searchPage(Map<String, Object> query, String after, int size, Map<String, String> sort) {
         var body = new HashMap<String, Object>();
         body.put("query", query);
         body.put("size", size);
-        body.put("sort", List.of(Map.of("profile_id", "asc")));
+        body.put("sort", List.of(sort));
         if (after != null) body.put("search_after", List.of(after));
         return search(body);
     }

@@ -56,12 +56,14 @@ Các đường dẫn dưới đây tính từ `/api/v1/profiles`. Lỗi dùng Pr
 
 | API | Hợp đồng |
 | --- | --- |
-| `GET /`, `GET /{id}` | Danh sách trả `items` và `nextCursor`, nhận `after` và `limit` từ 1 đến 100. ID là SHA-256 của external_id. Chi tiết đọc từ ES. |
+| `GET /`, `GET /{id}` | Danh sách trả `items` và `nextCursor`, nhận `after` và `limit` từ 1 đến 100. Có thể tìm bằng `q` theo mã, họ tên, email hoặc điện thoại và lọc bằng `contact`. Chi tiết đọc từ ES theo ID SHA-256 của external_id. |
 | `GET /fields`, `POST /fields` | Liệt kê hoặc thêm CDPField bằng `code`, `label`, `type`, `required`. Thêm field bắt buộc khi kho hồ sơ trống. Kiểu được giữ ổn định theo ID. |
 | `POST /` | Tạo từng hồ sơ bằng `externalId` và `attributes` ánh xạ mã field sang chuỗi. Mã đã tồn tại trả lỗi tại `external_id`. |
 | `POST /imports`, `GET /imports/example` | Nhận multipart `file`, tối đa 5 MiB, 10.000 dòng dữ liệu, UTF-8. Trả đợt `PREVIEW` và cột nhận diện hoặc bị bỏ qua. Dòng đánh số theo record CSV, tiêu đề là dòng 1. |
 | `GET /imports`, `GET /imports/{id}`, `GET /imports/{id}/rows?after=0` | Danh sách 30 đợt gần nhất, trạng thái và kết quả từng dòng. Kết quả phân trang theo số dòng. Bản xem trước đọc và giải mã giá trị từ tệp gốc. |
 | `POST /imports/{id}/confirm`, `POST /imports/seed` | Xác nhận hoặc yêu cầu nạp fixture `profiles-v1`. Worker ghi tuần tự theo thời điểm xác nhận. API trả đợt để giao diện theo dõi. Gọi lại cùng phiên bản seed dùng lại đợt đã tạo. |
+
+Danh sách có `q`, `contact` hoặc `sort` dùng cursor theo mã hồ sơ. Giữ nguyên bộ lọc và thứ tự khi dùng `nextCursor`. `contact` nhận `ALL`, `HAS_EMAIL`, `HAS_PHONE` hoặc `NO_CONTACT`. `sort` nhận `EXTERNAL_ASC` hoặc `EXTERNAL_DESC`. Yêu cầu danh sách theo hợp đồng cũ tiếp tục dùng cursor theo ID SHA-256.
 
 Giá trị số nguyên và số thập phân được trả về dưới dạng chuỗi để giữ độ chính xác trên trình duyệt. Khi ES hoặc kho nguồn tạm lỗi, đợt đứng đầu đợi 5 giây trước khi thử tiếp. Tạo thủ công và thêm CDPField tạm chờ nếu còn đợt đã xác nhận. Worker dùng thứ tự đó để một thao tác đến sau không thay dấu ghi của dòng chưa đối soát.
 

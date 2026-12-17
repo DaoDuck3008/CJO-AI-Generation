@@ -1,5 +1,8 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.ContactFilter;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Sort;
+
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
 import com.example.cjoagent.layer.application.service.ProfileImportService;
 import com.example.cjoagent.layer.application.service.ProfileService;
@@ -33,9 +36,22 @@ public class ProfileController {
     private final ProfileImportService imports;
 
     @GetMapping
-    public ProfileService.Page list(@RequestParam(required = false) String after, @RequestParam(defaultValue = "25") int limit) {
+    public ProfileService.Page list(@RequestParam(required = false) String after,
+            @RequestParam(defaultValue = "25") int limit,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) ContactFilter contact,
+            @RequestParam(required = false) Sort sort) {
         if (limit < 1 || limit > 100) throw new Invalid("limit", "limit cần nằm trong khoảng 1–100.");
-        return profiles.list(after == null ? null : profileId(after), limit);
+        if (q == null && contact == null && sort == null) {
+            return profiles.list(after == null ? null : profileId(after), limit);
+        }
+        var text = q == null ? "" : q.strip();
+        if (text.length() > 255) throw new Invalid("q", "Từ khóa tối đa 255 ký tự.");
+        if (after != null && (after.isBlank() || after.length() > 255)) {
+            throw new Invalid("after", "Cursor không hợp lệ.");
+        }
+        return profiles.search(text, contact == null ? ContactFilter.ALL : contact,
+                sort == null ? Sort.EXTERNAL_ASC : sort, after, limit);
     }
 
     @GetMapping("/{id}")

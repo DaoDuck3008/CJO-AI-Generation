@@ -80,6 +80,14 @@ public class ProfileService {
         return page(index.list(after, limit + 1), fields, limit);
     }
 
+    public Page search(String text, ProfileIndex.ContactFilter contact, ProfileIndex.Sort sort, String after, int limit) {
+        var fields = repository.fields(false);
+        index.ensureMapping(fields);
+        var documents = index.search(text, contact, sort, fields, after, limit + 1);
+        var items = documents.stream().limit(limit).map(document -> profile(document, fields)).toList();
+        return new Page(items, documents.size() > limit ? items.getLast().externalId() : null);
+    }
+
     public Page match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions, String after, int limit) {
         var fields = repository.fields(false);
         index.ensureMapping(fields);

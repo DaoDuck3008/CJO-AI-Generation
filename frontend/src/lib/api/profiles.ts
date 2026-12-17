@@ -25,6 +25,11 @@ export type Profile = {
   attributes: Record<string, Value>;
 };
 export type Page<T, Cursor> = { items: T[]; nextCursor: Cursor | null };
+export type ProfileSearch = {
+  q: string;
+  contact: "ALL" | "HAS_EMAIL" | "HAS_PHONE" | "NO_CONTACT";
+  sort: "EXTERNAL_ASC" | "EXTERNAL_DESC";
+};
 export type ImportBatch = {
   id: string;
   source: "CSV" | "SEED";
@@ -57,8 +62,11 @@ function post<T>(path: `/api/${string}`, body: unknown) {
 }
 
 export const profileApi = {
-  list: (after: string | null) =>
-    json<Page<Profile, string>>(`${root}${after ? `?after=${after}` : ""}`),
+  list: (after: string | null, search: ProfileSearch) => {
+    const params = new URLSearchParams(search);
+    if (after !== null) params.set("after", after);
+    return json<Page<Profile, string>>(`${root}?${params}`);
+  },
   detail: (id: string) => json<Profile>(`${root}/${id}`),
   fields: () => json<Field[]>(`${root}/fields`),
   addField: (field: Omit<Field, "id">) => post<Field>(`${root}/fields`, field),

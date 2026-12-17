@@ -1,150 +1,164 @@
 "use client";
 
-import { toast } from "react-toastify";
-
-import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  fieldLabels,
-  problem,
-  profileApi,
-  type FieldType,
-} from "@/lib/api/profiles";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, panel, primary } from "@/components/ui/styles";
+import { cell, input, panel, secondary } from "@/components/ui/styles";
+
+import { Pagination } from "@/components/admin/Pagination";
+
+const pageSize = 10;
 
 export function FieldManager() {
-  const client = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState("");
+  const [required, setRequired] = useState("");
+  const [sort, setSort] = useState("name-asc");
+  const [page, setPage] = useState(1);
 
   const fields = useQuery({
     queryKey: ["cdp-fields"],
     queryFn: profileApi.fields,
   });
-  const add = useMutation({
-    mutationFn: profileApi.addField,
-    onSuccess: () => {
-      toast.success("Đã thêm thuộc tính.");
-      return client.invalidateQueries({ queryKey: ["cdp-fields"] });
-    },
-    onError: (error) => toast.error(problem(error).message),
-  });
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-
-    add.mutate(
-      {
-        code: String(data.get("code")),
-        label: String(data.get("label")),
-        type: data.get("type") as FieldType,
-        required: data.has("required"),
-      },
-      { onSuccess: () => form.reset() },
-    );
-  }
-
+  const needle = search.trim().toLocaleLowerCase("vi");
+  const visible = (fields.data ?? [])
+    .filter(
+      (field) =>
+        (!type || field.type === type) &&
+        (!required || field.required === (required === "yes")) &&
+        [field.label, field.code].some((value) =>
+          value.toLocaleLowerCase("vi").includes(needle),
+        ),
+    )
+    .sort((a, b) => {
+      const byCode = sort.startsWith("code");
+      const order = byCode
+        ? a.code.localeCompare(b.code, "vi")
+        : a.label.localeCompare(b.label, "vi");
+      return (sort.endsWith("desc") ? -order : order) || a.id - b.id;
+    });
+  const current = Math.min(
+    page,
+    Math.max(1, Math.ceil(visible.length / pageSize)),
+  );
+  const start = (current - 1) * pageSize;
   return (
-    <div className="space-y-3">
-      <Link
-        href="/profiles"
-        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-      >
-        <ArrowLeft size={15} aria-hidden="true" />
-        Về Hồ sơ
-      </Link>
-      <section aria-labelledby="new-field-title" className={panel}>
-        <h2
-          id="new-field-title"
-          className="border-b border-line px-4 py-3 text-sm font-semibold"
-        >
-          Thêm thuộc tính
-        </h2>
-        <form
-          className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4"
-          onSubmit={handleSubmit}
-        >
-          <label className="grid gap-1.5 text-sm">
-            Mã thuộc tính
-            <input
-              name="code"
-              className={input}
-              required
-              pattern="[a-z][a-z0-9_]{0,63}"
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm">
-            Tên hiển thị
-            <input name="label" className={input} required maxLength={120} />
-          </label>
-          <label className="grid gap-1.5 text-sm">
-            Kiểu
-            <select name="type" className={input}>
-              {Object.entries(fieldLabels).map(([type, label]) => (
-                <option key={type} value={type}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-2 self-end py-2 text-sm">
-            <input name="required" type="checkbox" />
-            Bắt buộc khi tạo hồ sơ
-          </label>
-          <div className="sm:col-span-2 xl:col-span-4">
-            <button className={primary} disabled={add.isPending}>
-              <Plus size={16} aria-hidden="true" />
-              {add.isPending ? "Đang lưu…" : "Thêm thuộc tính"}
-            </button>
-          </div>
-          {add.isError && (
-            <div className="sm:col-span-2 xl:col-span-4">
-              <Notice>{problem(add.error).message}</Notice>
-            </div>
-          )}
-        </form>
-      </section>
-      <section aria-label="Danh sách thuộc tính" className={panel}>
-        {fields.isError && (
-          <div className="p-4">
-            <Notice>{problem(fields.error).message}</Notice>
-          </div>
-        )}
-        {fields.isPending && (
-          <p role="status" className="p-4 text-muted">
-            Đang tải thuộc tính…
-          </p>
-        )}
-        {fields.data && (
-          <div className="overflow-x-auto">
-            <table>
-              <thead>
-                <tr>
-                  {["Mã", "Tên hiển thị", "Kiểu", "Bắt buộc"].map((label) => (
-                    <th key={label} scope="col" className={cell}>
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {fields.data.map((field) => (
-                  <tr key={field.id}>
-                    <td className={cell + " font-mono text-xs"}>
-                      {field.code}
-                    </td>
-                    <td className={cell}>{field.label}</td>
-                    <td className={cell}>{fieldLabels[field.type]}</td>
-                    <td className={cell}>{field.required ? "Có" : "Không"}</td>
-                  </tr>
+    <section aria-label="Danh sách thuộc tính" className={panel}>
+      <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
+        <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
+          Tìm thuộc tính
+          <input
+            type="search"
+            className={input}
+            value={search}
+            placeholder="Tên hoặc mã thuộc tính"
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Kiểu dữ liệu
+          <select
+            className={input}
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Tất cả</option>
+            {Object.entries(fieldLabels).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">
+          Bắt buộc
+          <select
+            className={input}
+            value={required}
+            onChange={(event) => {
+              setRequired(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Tất cả</option>
+            <option value="yes">Bắt buộc</option>
+            <option value="no">Tùy chọn</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">
+          Sắp xếp
+          <select
+            className={input}
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="name-asc">Tên A–Z</option>
+            <option value="name-desc">Tên Z–A</option>
+            <option value="code-asc">Mã A–Z</option>
+            <option value="code-desc">Mã Z–A</option>
+          </select>
+        </label>
+      </div>
+      {fields.isError && (
+        <div className="space-y-2 p-4">
+          <Notice>{problem(fields.error).message}</Notice>
+          <button className={secondary} onClick={() => void fields.refetch()}>
+            Thử lại
+          </button>
+        </div>
+      )}
+      {fields.isPending && (
+        <p role="status" className="p-4 text-muted">
+          Đang tải thuộc tính…
+        </p>
+      )}
+      {fields.data && visible.length === 0 && (
+        <p className="p-4 text-muted">Không có thuộc tính phù hợp.</p>
+      )}
+      {visible.length > 0 && (
+        <div className="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                {["Mã", "Tên hiển thị", "Kiểu", "Bắt buộc"].map((label) => (
+                  <th key={label} scope="col" className={cell}>
+                    {label}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.slice(start, start + pageSize).map((field) => (
+                <tr key={field.id}>
+                  <td className={cell + " font-mono text-xs"}>{field.code}</td>
+                  <td className={cell}>{field.label}</td>
+                  <td className={cell}>{fieldLabels[field.type]}</td>
+                  <td className={cell}>{field.required ? "Có" : "Không"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pagination
+        page={current}
+        previous={current > 1 ? () => setPage(current - 1) : undefined}
+        next={
+          start + pageSize < visible.length
+            ? () => setPage(current + 1)
+            : undefined
+        }
+      />
+    </section>
   );
 }
