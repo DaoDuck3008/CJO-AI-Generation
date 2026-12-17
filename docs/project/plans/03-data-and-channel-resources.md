@@ -48,6 +48,8 @@
 
 ## Kết quả Bước 3
 
+Đợt thiết kế lại frontend dùng wizard tên, điều kiện và xem trước khi lưu. Giữ một kho hồ sơ Elasticsearch và một danh sách điều kiện với chế độ ALL hoặc ANY. Xem [kế hoạch giao diện theo tham chiếu CDP](frontend-redesign-cdp.md).
+
 - Flyway V6 tạo bảng `segments` với tên và biểu thức theo ID CDPField. Trang **Segment** hỗ trợ tạo, mở và sửa bộ lọc hiện hành. Trên desktop, điều kiện và kết quả nằm cạnh nhau. Trên tablet, kết quả nằm bên dưới.
 - **Xem kết quả** chạy bộ lọc đang chỉnh trực tiếp trên Elasticsearch và phân trang theo ID hồ sơ. API dùng codec của hồ sơ để kiểm tra toán hạng và trả lỗi tại điều kiện tương ứng. Xem [hợp đồng API Segment](../profile-search.md#hợp-đồng-api-bước-3).
 - Phase 04 sao chép biểu thức vào phiên bản hành trình khi phát hành. Phase 05 dùng biểu thức của phiên bản để chốt ghi danh đầu kỳ.
@@ -57,6 +59,7 @@
 
 - Migration V5 lưu kết nối, mẫu và các phiên bản bất biến. Seed lặp tạo hai kết nối và bốn mẫu cho bảo dưỡng và tư vấn, giữ chỉnh sửa dựa trên định danh seed riêng.
 - Ba tab Tài nguyên gửi đã nối API. API xem trước nhận cấu hình đang chỉnh và mã hồ sơ mẫu. Nạp hồ sơ bằng **Hồ sơ → Nhập CSV → Nạp hồ sơ mẫu** trước khi xem nội dung. Màn Email cách ly HTML và màn ZNS thể hiện dữ liệu giả lập.
+- Email, ZNS và Kết nối có URL riêng cho danh sách, tạo mới, chi tiết và chỉnh sửa. Danh sách tìm kiếm, lọc, sắp xếp và phân trang trên dữ liệu API hiện có. Mẫu Email dùng CodeMirror và Prettier, với iframe cách ly để xem trước khi soạn hoặc điền bằng hồ sơ mẫu.
 - API danh sách, tạo và sửa mẫu nằm ở `/api/v1/message-templates`. Dùng `GET /api/v1/message-templates/{id}?version=1` để đọc một phiên bản cũ và `POST /api/v1/message-templates/preview` để xem trước. API kết nối nằm ở `/api/v1/channel-connectors` và trả tên biến môi trường tham chiếu.
 - Kiểm tra kết nối và gửi thử thuộc Phase 06. Bước 5 chuyển catalog sang kho tài nguyên đã lưu.
 

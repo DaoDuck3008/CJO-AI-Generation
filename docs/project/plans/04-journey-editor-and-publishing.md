@@ -2,6 +2,8 @@
 
 **Trạng thái: Đề xuất.** Phụ thuộc catalog và resource ID ở phase 03. Đầu ra là một hành trình có thể cấu hình bằng tay và phát hành từ UI.
 
+Wizard tạo Campaign cấu hình một hành trình CJO mỗi lần. Người vận hành khai báo Segment và lịch, xem lại và mở canvas để hoàn tất graph trước khi phát hành. Drawer Email/ZNS cho chọn nhà cung cấp, kết nối đã cấu hình và mẫu theo thứ tự. Xem [kế hoạch giao diện theo tham chiếu CDP](frontend-redesign-cdp.md).
+
 1. Chốt mô hình graph và schema cấu hình cho tám loại node. Đối chiếu source CDP theo nhóm starter, chờ, kiểm tra và kênh. Mở rộng validator hiện tại khi cần để biểu diễn đủ cả tám loại, nhất là `RECURRING` và `WAIT_UNTIL_TIME`. Giữ quy tắc nhánh và kiểm tra tài nguyên tập trung phía backend. Ghi cách xử lý graph cũ.
 2. Xây management campaign/journey và canvas Next.js. Hỗ trợ kéo thả, nối nhánh, chỉnh cấu hình, hiển thị lỗi ngay ở phần liên quan và lưu bố cục. Chỉnh trên cùng graph schema mà agent sẽ dùng sau này.
 3. Thêm preview segment, thời gian và template đã render. Tách bản nháp, xác nhận/lưu và phát hành. Khi phát hành, đóng băng graph, sao chép biểu thức segment hiện hành vào `journey_versions` và xác định cách tham chiếu phiên bản template/ánh xạ. Dùng khóa phiên bản bản nháp để tránh ghi đè khi hai người cùng chỉnh.

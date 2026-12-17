@@ -15,4 +15,6 @@
 
 Khi thêm plan, lưu tại đây theo tên `NN-chu-de.md` và cập nhật bảng bằng liên kết. Dùng các trạng thái **Đề xuất**, **Sẵn sàng**, **Đang thực hiện**, **Hoàn thành** hoặc **Được thay thế**. Nếu có bản thay thế, liên kết từ bản cũ sang bản mới.
 
+Kế hoạch xuyên phase [Thiết kế lại frontend CJO theo tham chiếu CDP](frontend-redesign-cdp.md) đang ở trạng thái **Đang thực hiện**.
+
 Mỗi plan cần ghi mục tiêu, phạm vi, quyết định đang áp dụng, phụ thuộc còn mở, các bước, tiêu chí nghiệm thu và bằng chứng kiểm thử. Trong quá trình làm, cập nhật tiến độ ở cùng file để phiên AI khác biết phần nào có thể tiếp tục. Khi người dùng đổi một quyết định chung, cập nhật cả tài liệu phạm vi hoặc kiến trúc tương ứng.
