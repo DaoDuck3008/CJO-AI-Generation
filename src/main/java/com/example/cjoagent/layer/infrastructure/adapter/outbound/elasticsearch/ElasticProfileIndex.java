@@ -38,6 +38,7 @@ public class ElasticProfileIndex implements ProfileIndex {
         this.index = index;
     }
 
+    /** Đồng bộ kiểu ES theo ID thuộc tính, giữ mapping tường minh để tránh ES tự suy kiểu từ dữ liệu nhập. */
     @Override
     public void ensureMapping(List<CdpField> fields) {
         var attributes = fields.stream().collect(Collectors.toMap(field -> Long.toString(field.id()),
@@ -57,6 +58,7 @@ public class ElasticProfileIndex implements ProfileIndex {
         }
     }
 
+    /** Tạo index nếu chưa có. Khi một tiến trình khác vừa tạo trước, cập nhật mapping trên index đó. */
     private void createIndex(Map<String, Object> mapping) {
         try {
             client.put().uri("/{index}", index)
@@ -70,6 +72,7 @@ public class ElasticProfileIndex implements ProfileIndex {
         }
     }
 
+    /** Đọc thuộc tính, dấu thao tác và phiên bản của tài liệu để dùng khi ghi có điều kiện. */
     @Override
     public Optional<Document> find(String id) {
         try {
@@ -85,6 +88,10 @@ public class ElasticProfileIndex implements ProfileIndex {
         }
     }
 
+    /**
+     * Tạo có điều kiện hoặc cập nhật theo sequence number và primary term để tránh ghi đè bản mới hơn.
+     * Chờ refresh trước khi báo ghi thành công. Trả false khi ES báo xung đột phiên bản.
+     */
     @Override
     public boolean write(Document document, Document previous) {
         String condition = previous == null ? "op_type=create"
@@ -104,6 +111,7 @@ public class ElasticProfileIndex implements ProfileIndex {
         }
     }
 
+    /** Refresh và xác minh dấu thao tác tra cứu được trước khi worker ghi thành công cho dòng CSV. */
     @Override
     public void verifyVisible(String id, String operation) {
         var refresh = call(() -> client.post().uri("/{index}/_refresh", index).retrieve().body(JsonNode.class));
@@ -114,11 +122,13 @@ public class ElasticProfileIndex implements ProfileIndex {
         if (result.isEmpty()) throw new Unavailable("Chưa xác nhận được hồ sơ trong truy vấn Elasticsearch.");
     }
 
+    /** Phân trang theo ID tài liệu với search_after. */
     @Override
     public List<Document> list(String after, int size) {
         return searchPage(Map.of("match_all", Map.of()), after, size);
     }
 
+    /** Tìm theo mã và thông tin liên hệ, áp dụng bộ lọc rồi phân trang theo mã hồ sơ. */
     @Override
     public List<Document> search(String text, ContactFilter contact, Sort sort, List<CdpField> fields,
             String after, int size) {
@@ -151,6 +161,7 @@ public class ElasticProfileIndex implements ProfileIndex {
         return path == null ? Map.of("match_none", Map.of()) : Map.of("exists", Map.of("field", path));
     }
 
+    /** Ghép các mệnh đề Segment theo ALL hoặc ANY rồi truy vấn theo thứ tự ID. */
     @Override
     public List<Document> match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions,
             String after, int size) {
@@ -160,6 +171,7 @@ public class ElasticProfileIndex implements ProfileIndex {
         return searchPage(Map.of("bool", query), after, size);
     }
 
+    /** Chuyển một điều kiện đã định kiểu sang DSL của ES. Phép khác yêu cầu thuộc tính có mặt. */
     private static Map<String, ?> clause(SegmentFilter.EncodedCondition condition) {
         var field = "attributes." + condition.fieldId();
         var exists = Map.of("exists", Map.of("field", field));
@@ -197,6 +209,7 @@ public class ElasticProfileIndex implements ProfileIndex {
         return documents;
     }
 
+    /** Báo lỗi tạm thời khi ES timeout hoặc có shard lỗi để tránh sử dụng kết quả dở dang. */
     private void requireComplete(JsonNode result) {
         if (result == null || result.path("timed_out").asBoolean() || result.path("_shards").path("failed").asInt() > 0) {
             throw new Unavailable("Elasticsearch chưa trả về kết quả hoàn chỉnh.");

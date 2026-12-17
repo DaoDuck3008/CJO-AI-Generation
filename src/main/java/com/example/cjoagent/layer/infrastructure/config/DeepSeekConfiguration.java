@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 
 @Configuration(proxyBeanMethods = false)
 public class DeepSeekConfiguration {
+    /** Kiểm tra cấu hình và tạo client với bearer token cùng thời hạn kết nối, đọc phản hồi. */
     @Bean
     DeepSeekCjoGenerator deepSeekCjoGenerator(
             RestClient.Builder builder,

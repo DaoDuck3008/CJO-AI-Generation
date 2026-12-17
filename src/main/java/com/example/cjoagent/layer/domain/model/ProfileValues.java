@@ -19,6 +19,7 @@ public final class ProfileValues {
     private ProfileValues() {
     }
 
+    /** Chuẩn hóa mã ngoài bằng cách bỏ khoảng trắng hai đầu, giữ nguyên hoa thường và số 0 đầu. */
     public static String externalId(String raw) {
         var value = raw == null ? "" : raw.strip();
         if (value.isEmpty() || value.codePointCount(0, value.length()) > 255) {
@@ -35,10 +36,15 @@ public final class ProfileValues {
         }
     }
 
+    /** Sinh ID tài liệu ES ổn định từ mã ngoài đã chuẩn hóa. */
     public static String id(String externalId) {
         return hash(externalId.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Chuyển các thuộc tính có mặt sang bản cập nhật theo ID CDPField.
+     * Bỏ qua trường vắng. Ô trống của trường tùy chọn tạo giá trị null để xóa khi gộp.
+     */
     public static Map<String, Object> patch(Map<String, String> input, List<CdpField> fields) {
         Map<String, Object> values = new LinkedHashMap<>();
         for (var field : fields) {
@@ -56,6 +62,7 @@ public final class ProfileValues {
         return values;
     }
 
+    /** Kiểm tra tập thuộc tính sau khi gộp còn đủ các trường phải có. */
     public static void requireFields(Map<String, Object> values, List<CdpField> fields) {
         for (var field : fields) {
             if (field.required() && !values.containsKey(Long.toString(field.id())))
@@ -67,6 +74,7 @@ public final class ProfileValues {
         return new Invalid(field.code(), "Thiếu giá trị bắt buộc cho " + field.label() + ".");
     }
 
+    /** Đổi chuỗi nhập sang kiểu ES, gồm ngày theo epoch day, thời điểm theo epoch millis và số thập phân đã nhân hệ số. */
     public static Object encode(CdpField field, String raw) {
         var value = raw.strip();
         try {
@@ -132,6 +140,7 @@ public final class ProfileValues {
         }
     }
 
+    /** Chuyển giá trị của ES về kiểu trả qua API, dùng chuỗi cho số cần giữ chính xác. */
     public static Object decode(CdpField.Type type, Object value) {
         return switch (type) {
             case TEXT, BOOLEAN -> value;

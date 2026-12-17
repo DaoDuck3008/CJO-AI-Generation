@@ -23,6 +23,10 @@ final class ProfileCsv {
     private ProfileCsv() {
     }
 
+    /**
+     * Đọc CSV UTF-8 theo RFC 4180, giữ lỗi theo số dòng để người dùng sửa.
+     * Đếm mã ngoài trên toàn tệp để mọi dòng có mã trùng đều được đánh dấu.
+     */
     static Parsed parse(byte[] bytes, List<CdpField> fields) {
         if (bytes.length > MAX_BYTES)
             throw invalid("Tệp CSV vượt giới hạn 5 MiB.");

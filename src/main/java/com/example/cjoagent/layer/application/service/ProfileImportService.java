@@ -43,6 +43,7 @@ public class ProfileImportService {
         this.profiles = profiles;
     }
 
+    /** Phân tích CSV, lưu tệp gốc rồi tạo đợt xem trước cùng kết quả kiểm tra từng dòng. */
     public Batch upload(InputStream upload) {
         try {
             var bytes = read(upload);
@@ -58,6 +59,7 @@ public class ProfileImportService {
         }
     }
 
+    /** Dùng lại đợt seed cùng phiên bản nếu đã có và đưa đợt xem trước vào hàng đợi. */
     public Batch seed() {
         return repository.locked(work -> {
             var batch = work.seed(SEED_VERSION).orElseGet(this::prepareSeed);
@@ -66,6 +68,7 @@ public class ProfileImportService {
         }).orElseThrow(ProfileService::busy);
     }
 
+    /** Xác nhận trong phạm vi khóa xử lý hồ sơ, rồi trả trạng thái hiện tại để client theo dõi. */
     public Batch confirm(UUID id) {
         return repository.locked(work -> {
             confirm(work, repository.batch(id));
@@ -73,14 +76,17 @@ public class ProfileImportService {
         }).orElseThrow(ProfileService::busy);
     }
 
+    /** Đọc thông tin đợt nhập theo ID để client theo dõi trạng thái. */
     public Batch get(UUID id) {
         return repository.batch(id);
     }
 
+    /** Lấy danh sách các đợt nhập gần nhất để hiển thị lịch sử. */
     public List<Batch> recent() {
         return repository.recent();
     }
 
+    /** Đọc theo số dòng. Khi còn xem trước, giải mã thuộc tính từ CSV gốc đã đối chiếu. */
     public Rows rows(UUID id, int after) {
         var batch = repository.batch(id);
         int pageSize = 50;
@@ -106,6 +112,7 @@ public class ProfileImportService {
         return new Rows(page, records.size() > pageSize ? page.getLast().number() : null);
     }
 
+    /** Đọc fixture theo phiên bản rồi dùng cùng bộ phân tích và cách lưu metadata với CSV tải lên. */
     private Batch prepareSeed() {
         try (var stream = source(null, SEED_VERSION)) {
             var bytes = read(stream);
@@ -117,6 +124,7 @@ public class ProfileImportService {
         }
     }
 
+    /** Lưu checksum, ánh xạ cột và khóa schema cùng trạng thái ban đầu của từng dòng trong MySQL. */
     private Batch save(UUID id, String source, String seedVersion, byte[] bytes, List<CdpField> fields,
             ProfileCsv.Parsed parsed) {
         var batch = new Batch(id, source, seedVersion, ProfileValues.hash(bytes), parsed.mapped(), parsed.ignored(),
@@ -127,6 +135,7 @@ public class ProfileImportService {
         return batch;
     }
 
+    /** Chỉ chuyển đợt xem trước sang hàng đợi sau khi đối chiếu schema thuộc tính của tệp. */
     private void confirm(Work work, Batch batch) {
         if (!batch.status().equals("PREVIEW"))
             return;
@@ -136,6 +145,7 @@ public class ProfileImportService {
         work.confirm(batch.id());
     }
 
+    /** Mỗi nhịp worker xử lý đợt xác nhận sớm nhất nếu đã tới thời điểm có thể xử lý. */
     @Scheduled(fixedDelayString = "${cjo.profiles.worker-delay-ms:1000}")
     public void processNext() {
         repository.locked(work -> {
@@ -144,6 +154,7 @@ public class ProfileImportService {
         });
     }
 
+    /** Xử lý một lô dòng mỗi nhịp. Khi lỗi kho dữ liệu tạm thời, đặt thời điểm thử lại cho đợt. */
     private void process(Work work, Batch batch) {
         try {
             var pending = work.pending(batch.id(), CHUNK);
@@ -169,6 +180,10 @@ public class ProfileImportService {
         }
     }
 
+    /**
+     * Dùng cặp ID đợt và số dòng làm dấu ghi. Khi ES đã lưu đúng dấu, chỉ xác minh tài liệu tra cứu được rồi hoàn tất trạng thái MySQL.
+     * Nếu chưa có dấu, đối chiếu nguồn CSV trước khi ghi để tránh áp dụng nhầm dữ liệu.
+     */
     private void processRow(Work work, Row row, List<CdpField> fields, SourceRows sourceRows) {
         var operation = row.importId() + ":" + row.number();
         work.update(row, "WRITING", null);
@@ -192,6 +207,7 @@ public class ProfileImportService {
         }
     }
 
+    /** Mở tệp tải lên theo ID đợt hoặc mở fixture trong classpath theo phiên bản seed. */
     private InputStream source(UUID id, String version) throws IOException {
         return version == null ? storage.open(id)
                 : new ClassPathResource("sample-data/" + version + ".csv").getInputStream();
@@ -204,6 +220,7 @@ public class ProfileImportService {
         return bytes;
     }
 
+    /** Tính dấu kiểm tra từ thuộc tính liên quan tới tệp và trường bắt buộc để phát hiện schema đổi sau khi xem trước. */
     private static String schemaKey(List<CdpField> fields, List<CdpField> columns, List<String> ignored) {
         var codes = columns.stream().map(CdpField::code).collect(Collectors.toSet());
         codes.addAll(ignored);
@@ -220,6 +237,7 @@ public class ProfileImportService {
             this.batch = batch;
         }
 
+        /** Đọc và phân tích nguồn một lần trong lô hiện tại sau khi đối chiếu checksum với bản đã lưu. */
         ProfileCsv.Row get(int number) {
             if (rows == null) {
                 try (var stream = source(batch.id(), batch.seedVersion())) {

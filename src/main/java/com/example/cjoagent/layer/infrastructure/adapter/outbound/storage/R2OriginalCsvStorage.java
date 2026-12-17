@@ -29,6 +29,7 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
     private final S3Client client;
     private final String bucket;
 
+    /** Kiểm tra cấu hình R2 và tạo S3 client theo chế độ tương thích của kho CSV. */
     public R2OriginalCsvStorage(@Value("${cjo.profiles.r2.endpoint}") String endpoint,
             @Value("${cjo.profiles.r2.bucket}") String bucket,
             @Value("${cjo.profiles.r2.access-key}") String key,
@@ -59,6 +60,7 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
                 .build();
     }
 
+    /** Tạo object theo ID đợt với điều kiện If-None-Match. Nếu object đã tồn tại, trả false. */
     @Override
     public boolean create(UUID importId, InputStream content, long contentLength) throws IOException {
         try {
@@ -77,6 +79,7 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
         }
     }
 
+    /** Mở CSV gốc theo ID đợt. Phân biệt object không còn với lỗi đọc tạm thời để worker xử lý phù hợp. */
     @Override
     public InputStream open(UUID importId) throws IOException {
         try {
@@ -92,6 +95,7 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
         }
     }
 
+    /** Đóng S3 client khi Spring dừng ứng dụng. */
     @PreDestroy
     public void close() {
         client.close();

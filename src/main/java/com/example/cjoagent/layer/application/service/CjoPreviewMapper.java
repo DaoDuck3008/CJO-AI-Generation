@@ -32,6 +32,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CjoPreviewMapper {
+    /** Kiểm tra kết quả bộ sinh theo catalog của lần tạo và chuyển graph hợp lệ thành payload xem trước. */
     public Preview map(CjoDraft draft, Result result, JourneyResourceCatalog resources, boolean extendedJourney) {
         require(result != null && result.status() != null, "Kết quả sinh thiếu trạng thái.");
         if (result.status() != Outcome.GENERATED) {
@@ -73,6 +74,7 @@ public class CjoPreviewMapper {
                 result.usage(), segmentIds);
     }
 
+    /** Đổi alias thành ID đã lưu. Với useAllSegments, chỉ dùng các Segment đã chọn lúc gửi yêu cầu. */
     private List<String> resolveSegmentIds(Result result, JourneyResourceCatalog resources) {
         if (Boolean.TRUE.equals(result.useAllSegments())) {
             require(result.segmentKey() == null, "Không dùng đồng thời segmentKey và useAllSegments.");
@@ -85,6 +87,7 @@ public class CjoPreviewMapper {
         return List.of(Long.toString(resources.segments().get(result.segmentKey()).id()));
     }
 
+    /** Kiểm tra một gốc SCHEDULED và duyệt từ gốc để node cha luôn đi trước node con khi lưu. */
     private List<Node> orderedNodes(List<Node> nodes, Set<ActivationNodeType> available) {
         require(nodes != null && !nodes.isEmpty() && nodes.size() <= 50, "Số lượng node phải từ 1 đến 50.");
         var byKey = new HashMap<String, Node>();
@@ -118,6 +121,7 @@ public class CjoPreviewMapper {
         return ordered;
     }
 
+    /** Áp quy tắc nối cạnh theo loại node. Node kiểm tra có đủ hai nhánh đúng và sai. */
     private void validateChildren(String key, List<Node> successors, Map<String, Node> nodes) {
         Node parent = nodes.get(key);
         require(parent != null, "Không tìm thấy node cha: " + key);
@@ -138,6 +142,7 @@ public class CjoPreviewMapper {
         return type == ActivationNodeType.CHECK_INTERACTION || type == ActivationNodeType.CHECK_CONDITION;
     }
 
+    /** Tạo cấu hình lưu trữ theo loại node, gồm liên kết cha và phiên bản mẫu gửi đã chọn. */
     private NodeBody toBody(UUID draftId, Node node, UUID previousId, JourneyResourceCatalog resources,
             ActivationNodeType previousChannel) {
         require(node.type() == ActivationNodeType.EMAIL || node.type() == ActivationNodeType.ZNS
@@ -190,6 +195,7 @@ public class CjoPreviewMapper {
                 previousId, node.previousCheck(), null, null, null, null, config, false);
     }
 
+    /** Tra mã mẫu trong đúng kênh và kiểm tra kết nối đi kèm khớp kênh. */
     private SendTemplate sendTemplate(JourneyResourceCatalog resources, String key, Channel channel) {
         var templates = channel == Channel.EMAIL ? resources.templates() : resources.znsTemplates();
         var template = key == null ? null : templates.get(key);
@@ -199,11 +205,13 @@ public class CjoPreviewMapper {
         return template;
     }
 
+    /** Giữ ID kết nối, ID mẫu và số phiên bản để lần sửa mẫu sau không đổi bản nháp đã sinh. */
     private ObjectNode templateReference(SendTemplate template) {
         return JsonNodeFactory.instance.objectNode().put("connectorId", template.connectorId())
                 .put("templateId", template.id()).put("templateVersion", template.version());
     }
 
+    /** Đổi alias CDPField thành ID và kiểm tra giá trị điều kiện bằng cùng codec với hồ sơ. */
     private JsonNode mapCheckCondition(JsonNode configuration, JourneyResourceCatalog resources) {
         var check = configuration(configuration, "checkCondition", Set.of("logicalOperator", "conditionGroups"));
         var config = JsonNodeFactory.instance.objectNode().put("logicalOperator", logicalOperator(check));
@@ -244,6 +252,7 @@ public class CjoPreviewMapper {
         return operator;
     }
 
+    /** Đối chiếu ánh xạ do bộ sinh khai báo với cấu hình mẫu. Node lưu ánh xạ đã chốt của phiên bản mẫu. */
     private JsonNode mapZnsConfiguration(JsonNode configuration, SendTemplate template) {
         if (configuration != null && !configuration.isNull()
                 && !(configuration.isObject() && configuration.isEmpty())) {

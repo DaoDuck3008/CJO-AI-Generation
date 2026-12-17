@@ -28,6 +28,7 @@ public class StoredJourneyCatalog implements JourneyResourceCatalogPort {
     private final ProfileService profiles;
     private final ChannelResources resources;
 
+    /** Đọc Segment, CDPField, kết nối và mẫu hiện hành trong giao dịch chỉ đọc trên MySQL. */
     @Override
     public JourneyResourceCatalog read() {
         var savedSegments = segments.list().stream().collect(Collectors.toMap(
@@ -43,6 +44,7 @@ public class StoredJourneyCatalog implements JourneyResourceCatalogPort {
                 templates(ChannelResources.Channel.ZNS, connections, fieldsById), fieldsByCode, connections);
     }
 
+    /** Gộp mẫu với kết nối và CDPField. Chỉ đưa vào catalog các mẫu có cấu hình và ánh xạ phù hợp. */
     private Map<String, SendTemplate> templates(ChannelResources.Channel channel, Map<Long, Connection> connections,
             Map<Long, CdpField> fields) {
         var catalog = new LinkedHashMap<String, SendTemplate>();

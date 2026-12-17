@@ -37,6 +37,7 @@ public class CjoDraftService implements CjoDraftUseCase {
     private final CjoPreviewMapper mapper;
     private final ExecutorService cjoExecutor;
 
+    /** Kiểm tra tài nguyên, lưu bản nháp và giữ phiên bản prompt trước khi giao việc sinh cho worker. */
     @Override
     public Submission submit(String description, UUID campaignId, Long promptVersionId, List<String> segmentIds) {
         var catalog = resolveGenerationResources(segmentIds);
@@ -68,6 +69,7 @@ public class CjoDraftService implements CjoDraftUseCase {
         }
     }
 
+    /** Chỉ đưa Segment đã chọn vào catalog sinh và báo lỗi nếu một ID vắng trong danh mục. */
     private JourneyResourceCatalog resolveGenerationResources(List<String> segmentIds) {
         if (segmentIds == null || segmentIds.isEmpty()) {
             throw new DraftException(ErrorReason.INVALID_INPUT, "Hãy cung cấp ít nhất một ID trong segmentIds.");
@@ -88,6 +90,7 @@ public class CjoDraftService implements CjoDraftUseCase {
         return catalog;
     }
 
+    /** Chuyển bản nháp sang RUNNING, gọi bộ sinh rồi lưu kết quả đã kiểm tra hoặc lý do thất bại. */
     private void generate(CjoDraft draft, PromptVersion prompt, JourneyResourceCatalog catalog, long submittedAt) {
         UUID id = draft.id();
         long startedAt = System.nanoTime();
@@ -136,11 +139,16 @@ public class CjoDraftService implements CjoDraftUseCase {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
     }
 
+    /** Đọc bản nháp theo UUID, kể cả bản đã xác nhận. */
     @Override
     public CjoDraft get(UUID id) {
         return drafts.find(id).orElseThrow(() -> notFound(id));
     }
 
+    /**
+     * Khóa bản nháp trong giao dịch trước khi kiểm tra quan hệ cha con và chèn các node.
+     * Nếu đã CONFIRMED, trả bản hiện có để xác nhận lặp không tạo node trùng.
+     */
     @Override
     @Transactional
     public CjoDraft confirm(UUID id) {

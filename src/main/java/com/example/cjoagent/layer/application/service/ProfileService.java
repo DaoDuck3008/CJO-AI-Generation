@@ -24,10 +24,15 @@ public class ProfileService {
         this.index = index;
     }
 
+    /** Đọc các CDPField đang hoạt động để tạo hồ sơ và kiểm tra dữ liệu nhập. */
     public List<CdpField> fields() {
         return repository.fields(true);
     }
 
+    /**
+     * Kiểm tra mã, tên và kiểu trước khi thêm định nghĩa thuộc tính.
+     * Dùng cùng khóa với worker nhập CSV. Chỉ thêm trường bắt buộc khi chỉ mục hồ sơ còn trống.
+     */
     public CdpField addField(String rawCode, String label, CdpField.Type type, boolean required) {
         String code = rawCode == null ? "" : rawCode.strip();
         if (!code.matches("[a-z][a-z0-9_]{0,63}") || code.equals("external_id")) {
@@ -51,6 +56,10 @@ public class ProfileService {
         }).orElseThrow(ProfileService::busy);
     }
 
+    /**
+     * Tạo hồ sơ thủ công bằng ID suy ra từ {@code external_id}.
+     * Giữ khóa khi kiểm tra trùng và ghi ES để thao tác tạo không xen vào đợt nhập đã xác nhận.
+     */
     public Profile create(String rawId, Map<String, String> rawValues) {
         var externalId = ProfileValues.externalId(rawId);
         var profileId = ProfileValues.id(externalId);
@@ -74,12 +83,14 @@ public class ProfileService {
         }).orElseThrow(ProfileService::busy);
     }
 
+    /** Đọc một trang theo ID tài liệu ES cho hợp đồng danh sách dùng cursor cũ. */
     public Page list(String after, int limit) {
         var fields = repository.fields(false);
         index.ensureMapping(fields);
         return page(index.list(after, limit + 1), fields, limit);
     }
 
+    /** Tìm trên toàn bộ chỉ mục theo từ khóa và thông tin liên hệ, phân trang theo mã hồ sơ đã sắp xếp. */
     public Page search(String text, ProfileIndex.ContactFilter contact, ProfileIndex.Sort sort, String after, int limit) {
         var fields = repository.fields(false);
         index.ensureMapping(fields);
@@ -88,28 +99,36 @@ public class ProfileService {
         return new Page(items, documents.size() > limit ? items.getLast().externalId() : null);
     }
 
+    /** Chạy các điều kiện Segment đã được chuyển sang kiểu dữ liệu của ES. */
     public Page match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions, String after, int limit) {
         var fields = repository.fields(false);
         index.ensureMapping(fields);
         return page(index.match(mode, conditions, after, limit + 1), fields, limit);
     }
 
+    /** Dùng phần tử đọc dư để biết có trang sau. Cursor là ID của hồ sơ cuối được trả. */
     private Page page(List<Document> documents, List<CdpField> fields, int limit) {
         var items = documents.stream().limit(limit).map(document -> profile(document, fields)).toList();
         return new Page(items, documents.size() > limit ? items.getLast().id() : null);
     }
 
+    /** Đọc hồ sơ theo ID tài liệu và chuyển thuộc tính về tên mã, kiểu dữ liệu của API. */
     public Profile get(String id) {
         index.ensureMapping(repository.fields(false));
         return index.find(id).map(document -> profile(document, repository.fields(false)))
                 .orElseThrow(ProfileImports.Missing::new);
     }
 
+    /** Ghi bản cập nhật từ dòng CSV với dấu thao tác riêng cho lần đối soát sau. */
     void importRow(Work work, String id, String externalId, String operation,
             Map<String, Object> patch, List<CdpField> fields, Document previous) {
         write(work, id, externalId, operation, patch, fields, previous);
     }
 
+    /**
+     * Gộp dữ liệu mới với hồ sơ hiện có. Thuộc tính vắng trong bản cập nhật giữ giá trị cũ, còn null xóa thuộc tính.
+     * Kiểm tra trường bắt buộc sau khi gộp và xác nhận còn giữ khóa trước khi ghi có điều kiện vào ES.
+     */
     private Document write(Work work, String id, String externalId, String operation,
             Map<String, Object> patch, List<CdpField> fields, Document previous) {
         if (previous != null && !previous.externalId().equals(externalId)) {

@@ -22,6 +22,7 @@ public class LocalOriginalCsvStorage implements OriginalCsvStorage {
         this.root = Path.of(root);
     }
 
+    /** Lưu CSV gốc theo ID đợt. Nếu ghi dở, xóa tệp chưa hoàn tất trước khi báo lỗi. */
     @Override
     public boolean create(UUID importId, InputStream content, long contentLength) throws IOException {
         var path = path(importId);
@@ -37,6 +38,7 @@ public class LocalOriginalCsvStorage implements OriginalCsvStorage {
         }
     }
 
+    /** Đọc tệp CSV local theo ID đợt và báo riêng nếu tệp đã mất. */
     @Override
     public InputStream open(UUID importId) throws IOException {
         try {

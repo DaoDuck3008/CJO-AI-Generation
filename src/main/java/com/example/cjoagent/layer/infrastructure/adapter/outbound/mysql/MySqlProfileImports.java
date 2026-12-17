@@ -34,12 +34,14 @@ public class MySqlProfileImports implements ProfileImports {
         this.mapper = mapper;
     }
 
+    /** Đọc CDPField từ MySQL. Có thể đọc cả trường đã ngừng dùng để duy trì mapping ES. */
     @Override
     public List<CdpField> fields(boolean activeOnly) {
         return jdbc.query("SELECT * FROM cdp_fields " + (activeOnly ? "WHERE active = TRUE " : "") + "ORDER BY id",
                 (rs, i) -> field(rs));
     }
 
+    /** Tạo định nghĩa thuộc tính và trả ID số được cấp bởi MySQL. */
     @Override
     public CdpField addField(String code, String label, CdpField.Type type, boolean required) {
         try {
@@ -51,17 +53,20 @@ public class MySqlProfileImports implements ProfileImports {
         return jdbc.queryForObject("SELECT * FROM cdp_fields WHERE code = ?", (rs, i) -> field(rs), code);
     }
 
+    /** Đọc một đợt nhập cùng metadata của tệp, ánh xạ và trạng thái hiện tại. */
     @Override
     public Batch batch(UUID id) {
         return jdbc.query(BATCH_SELECT + " WHERE id = ?", this::mapBatch, id.toString())
                 .stream().findFirst().orElseThrow(Missing::new);
     }
 
+    /** Lấy tối đa 30 đợt mới nhất cho màn lịch sử. */
     @Override
     public List<Batch> recent() {
         return jdbc.query(BATCH_SELECT + " ORDER BY created_at DESC, id DESC LIMIT 30", this::mapBatch);
     }
 
+    /** Đọc các dòng sau số dòng của cursor để giữ thứ tự trong CSV gốc. */
     @Override
     public List<Row> rows(UUID id, int after, int limit) {
         return jdbc.query("""
@@ -70,6 +75,7 @@ public class MySqlProfileImports implements ProfileImports {
                 """, this::row, id.toString(), after, limit);
     }
 
+    /** Lưu đợt xem trước và toàn bộ trạng thái dòng trong cùng giao dịch. */
     @Override
     @Transactional
     public void save(Batch batch, List<Row> rows) {
@@ -93,6 +99,10 @@ public class MySqlProfileImports implements ProfileImports {
         });
     }
 
+    /**
+     * Giữ advisory lock theo tên cơ sở dữ liệu và dùng đúng kết nối MySQL đã nhận khóa.
+     * Thao tác không chờ nếu tiến trình khác đang giữ khóa. Giải phóng khóa trước khi trả kết nối.
+     */
     @Override
     public <T> Optional<T> locked(Function<Work, T> work) {
         try (var connection = dataSource.getConnection()) {
@@ -127,20 +137,24 @@ public class MySqlProfileImports implements ProfileImports {
             this.key = key;
         }
 
+        /** Đối chiếu chủ khóa với connection ID hiện tại trước khi tiếp tục ghi ES. */
         public boolean ownsLock() {
             return Boolean.TRUE.equals(session.queryForObject("SELECT IS_USED_LOCK(?) = CONNECTION_ID()", Boolean.class, key));
         }
 
+        /** Tìm đợt nhập cũ theo phiên bản fixture để gọi lại seed an toàn. */
         public Optional<Batch> seed(String version) {
             return session.query(BATCH_SELECT + " WHERE seed_version = ?", MySqlProfileImports.this::mapBatch, version)
                     .stream().findFirst();
         }
 
+        /** Chọn đợt QUEUED theo thứ tự xác nhận để đợt cũ được xử lý trước. */
         public Optional<Batch> oldestConfirmed() {
             return session.query(BATCH_SELECT + " WHERE status = 'QUEUED' ORDER BY confirmed_at, id LIMIT 1",
                     MySqlProfileImports.this::mapBatch).stream().findFirst();
         }
 
+        /** Chỉ chuyển đợt PREVIEW sang QUEUED và ghi mốc xác nhận. */
         public void confirm(UUID id) {
             session.update("""
                     UPDATE profile_imports SET status = 'QUEUED', confirmed_at = CURRENT_TIMESTAMP(6)
@@ -148,6 +162,7 @@ public class MySqlProfileImports implements ProfileImports {
                     """, id.toString());
         }
 
+        /** Lấy cả dòng PENDING và WRITING để tiếp tục sau khi tiến trình dừng giữa chừng. */
         public List<Row> pending(UUID id, int limit) {
             return session.query("""
                     SELECT * FROM profile_import_rows WHERE import_id = ? AND status IN ('PENDING', 'WRITING')
@@ -155,12 +170,14 @@ public class MySqlProfileImports implements ProfileImports {
                     """, MySqlProfileImports.this::row, id.toString(), limit);
         }
 
+        /** Ghi trạng thái và lỗi của đúng dòng trong đợt nhập. */
         public void update(Row row, String status, String message) {
             session.update("""
                     UPDATE profile_import_rows SET status = ?, error_message = ? WHERE import_id = ? AND line_no = ?
                     """, status, message, row.importId().toString(), row.number());
         }
 
+        /** Đặt mốc thử lại và giữ thông báo lỗi cho đợt đang chờ xử lý. */
         public void waitToRetry(UUID id, String message) {
             session.update("""
                     UPDATE profile_imports SET retry_at = CURRENT_TIMESTAMP(6) + INTERVAL 5 SECOND, last_error = ?
@@ -168,6 +185,7 @@ public class MySqlProfileImports implements ProfileImports {
                     """, message, id.toString());
         }
 
+        /** Đánh dấu đợt đã xử lý hết, xóa mốc thử lại và lỗi tạm thời. */
         public void finish(UUID id) {
             session.update("UPDATE profile_imports SET status = 'COMPLETED', last_error = NULL, retry_at = NULL WHERE id = ?",
                     id.toString());

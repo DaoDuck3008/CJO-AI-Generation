@@ -38,11 +38,13 @@ public class MySqlCampaignAndPromptRepository implements CampaignAndPromptReposi
         return prompts.findById(id).map(this::toPrompt);
     }
 
+    /** Đọc phiên bản prompt có khóa ghi để phối hợp với thao tác tạo bản nháp. */
     @Override
     public Optional<PromptVersion> lockPromptVersion(long id) {
         return prompts.findByIdForUpdate(id).map(this::toPrompt);
     }
 
+    /** Kiểm tra có bản nháp tham chiếu tới prompt trước khi cho sửa hoặc xóa. */
     @Override
     public boolean promptVersionIsInUse(long id) {
         return Boolean.TRUE.equals(jdbc.queryForObject(

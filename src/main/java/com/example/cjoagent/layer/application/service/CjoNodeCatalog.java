@@ -35,10 +35,12 @@ public final class CjoNodeCatalog {
 
     private CjoNodeCatalog() {}
 
+    /** Xác định phiên bản prompt hỗ trợ điều kiện hồ sơ và hành trình kết hợp nhiều kênh. */
     public static boolean supportsExtendedJourney(String promptVersion) {
         return !EARLIER_PROMPTS.contains(promptVersion);
     }
 
+    /** Chọn loại node theo phiên bản prompt và tài nguyên mà yêu cầu hiện tại có thể dùng. */
     public static List<NodeSpec> available(JourneyResourceCatalog resources, boolean extendedJourney) {
         return NODE_TYPES.stream()
                 .filter(spec -> switch (spec.type()) {
@@ -50,6 +52,7 @@ public final class CjoNodeCatalog {
                 .toList();
     }
 
+    /** Tạo danh sách loại node, action và alias thuộc tính để giới hạn đầu ra của bộ sinh. */
     public static Map<String, Object> generationCapabilities(JourneyResourceCatalog resources, boolean extendedJourney) {
         var types = available(resources, extendedJourney).stream().map(NodeSpec::type).toList();
         var actions = new LinkedHashMap<String, List<String>>();
@@ -65,6 +68,7 @@ public final class CjoNodeCatalog {
                 "cdpFields", resources.cdpFields().keySet().stream().sorted().toList());
     }
 
+    /** Mô tả hợp đồng sinh gồm trường JSON, quy tắc chọn Segment và hành vi của các loại node. */
     public static Map<String, Object> generationContract(JourneyResourceCatalog resources, boolean extendedJourney) {
         return Map.of(
                 "nodeTypes", available(resources, extendedJourney).stream().map(spec -> Map.of(

@@ -46,6 +46,7 @@ public class DeepSeekCjoGenerator implements CjoGenerationPort {
         this.maxTokens = maxTokens;
     }
 
+    /** Gọi DeepSeek với prompt đã chốt và catalog riêng của lần sinh, sau đó trả kết quả đã giải mã. */
     @Override
     public Result generate(String description, PromptVersion prompt, JourneyResourceCatalog resources) {
         var payload = Map.of(
@@ -72,6 +73,7 @@ public class DeepSeekCjoGenerator implements CjoGenerationPort {
         return readResult(response);
     }
 
+    /** Đính kèm hợp đồng phù hợp phiên bản prompt và giới hạn alias vào catalog hiện tại. */
     private String buildSystemPrompt(PromptVersion prompt, JourneyResourceCatalog resources) {
         String catalogPolicy = "\n\nChỉ lấy alias từ allowedResources của yêu cầu hiện tại. "
                 + "Các alias trong ví dụ của prompt chỉ minh họa cấu trúc. "
@@ -87,6 +89,7 @@ public class DeepSeekCjoGenerator implements CjoGenerationPort {
                         CjoNodeCatalog.supportsExtendedJourney(prompt.version())));
     }
 
+    /** Đưa mô tả yêu cầu cùng danh sách Segment, mẫu và thuộc tính được phép vào dữ liệu gửi model. */
     private String buildUserData(String description, JourneyResourceCatalog resources) {
         var znsTemplates = resources.znsTemplates().entrySet().stream().collect(Collectors.toMap(
                 Map.Entry::getKey, entry -> Map.of("description", entry.getValue().description(),
@@ -118,6 +121,7 @@ public class DeepSeekCjoGenerator implements CjoGenerationPort {
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().description()));
     }
 
+    /** Kiểm tra model đã kết thúc đầy đủ và đọc JSON theo schema nghiêm ngặt trước khi kiểm tra graph. */
     private Result readResult(ChatResponse response) {
         var usage = response == null ? null : readUsage(response);
         if (response == null || response.choices() == null || response.choices().isEmpty()
@@ -145,6 +149,7 @@ public class DeepSeekCjoGenerator implements CjoGenerationPort {
         }
     }
 
+    /** Đọc model và số token nếu có, giữ dữ liệu chi tiết của nhà cung cấp để tra cứu. */
     private GenerationUsage readUsage(ChatResponse response) {
         String usedModel = response.model() == null || response.model().isBlank() ? model : response.model();
         var details = response.usage();

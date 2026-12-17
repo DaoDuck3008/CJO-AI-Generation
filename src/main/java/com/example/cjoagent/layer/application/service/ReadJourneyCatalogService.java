@@ -12,6 +12,7 @@ public class ReadJourneyCatalogService implements ReadJourneyCatalogUseCase {
     private final CampaignAndPromptRepositoryPort campaignsAndPrompts;
     private final JourneyResourceCatalogPort resources;
 
+    /** Gộp danh mục tài nguyên MySQL với campaign, phiên bản prompt và hợp đồng sinh để trả cho API. */
     @Override
     public Catalog readCatalog() {
         var versions = campaignsAndPrompts.findPromptVersions().stream()

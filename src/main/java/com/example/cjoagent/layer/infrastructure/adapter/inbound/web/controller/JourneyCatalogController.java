@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class JourneyCatalogController {
     private final ReadJourneyCatalogUseCase catalog;
 
+    /** Trả danh mục campaign, prompt, Segment, thuộc tính và tài nguyên gửi dành cho luồng sinh bản nháp. */
     @GetMapping
     public ReadJourneyCatalogUseCase.Catalog readCatalog() {
         return catalog.readCatalog();

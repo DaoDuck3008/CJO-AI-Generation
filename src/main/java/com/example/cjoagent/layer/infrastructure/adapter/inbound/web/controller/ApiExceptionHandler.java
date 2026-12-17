@@ -27,6 +27,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @Slf4j
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+    /** Chuyển lỗi nghiệp vụ đã biết thành HTTP status, mã lỗi và thông tin trường tương ứng. */
     @ExceptionHandler({ DraftException.class, PromptException.class, Invalid.class, ProfileService.Conflict.class,
             ProfileImports.DuplicateField.class, ProfileImports.Missing.class, ProfileIndex.Unavailable.class,
             SegmentService.NotFound.class, QueueUnavailable.class, MultipartException.class })
@@ -88,6 +89,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, headers, status, request);
     }
 
+    /** Giữ hợp đồng của lỗi HTTP Spring đã nhận diện. Đưa lỗi ngoài dự kiến về phản hồi 500. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> unexpected(Exception ex, WebRequest request) {
         if (ex instanceof ErrorResponse error) {
@@ -96,6 +98,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, null, HttpHeaders.EMPTY, HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 
+    /**
+     * Chuẩn hóa lỗi Spring MVC thành ProblemDetail và đính kèm request ID để tra log.
+     * Thông tin lỗi kỹ thuật nằm trong log, còn phản hồi 500 dùng nội dung chung.
+     */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {

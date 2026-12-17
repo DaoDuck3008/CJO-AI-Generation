@@ -18,6 +18,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
     static final String ATTRIBUTE = RequestIdFilter.class.getName();
     static final String HEADER = "X-Request-Id";
 
+    /** Sinh mã đối chiếu cho request, trả trong header và gắn vào MDC trong thời gian xử lý. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

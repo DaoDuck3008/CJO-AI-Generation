@@ -33,6 +33,7 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper json;
 
+    /** Khóa phiên bản prompt rồi tạo bản nháp trong giao dịch riêng trước khi đưa việc sinh vào hàng đợi. */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<PromptVersion> create(CjoDraft draft) {
@@ -53,16 +54,19 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
         return selectedPrompt;
     }
 
+    /** Đọc bản nháp cùng JSON preview và số liệu sử dụng model theo UUID. */
     @Override
     public Optional<CjoDraft> find(UUID id) {
         return jdbc.query(SELECT_DRAFT, idParameter(id), this::readDraft).stream().findFirst();
     }
 
+    /** Khóa hàng bản nháp để chỉ một giao dịch có thể xác nhận tại một thời điểm. */
     @Override
     public Optional<CjoDraft> lockForConfirmation(UUID id) {
         return jdbc.query(SELECT_DRAFT + " FOR UPDATE", idParameter(id), this::readDraft).stream().findFirst();
     }
 
+    /** Cập nhật có điều kiện theo trạng thái kỳ vọng để worker không ghi đè bước đã chuyển. */
     @Override
     public boolean transition(UUID id, Status expected, Status next, Preview preview, String error) {
         var name = preview == null || preview.activationRequest() == null ? null : preview.activationRequest().name();
@@ -87,6 +91,7 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
                 .addValue("usageDetails", usage == null ? null : writeJson(usage.details()))) == 1;
     }
 
+    /** Chèn node theo thứ tự cha trước con để khóa ngoại trong cùng bản nháp luôn hợp lệ. */
     @Override
     public void insertNodes(Preview preview) {
         for (var node : preview.nodeRequests()) {
@@ -106,6 +111,7 @@ public class MySqlCjoDraftRepository implements CjoDraftRepositoryPort {
         }
     }
 
+    /** Đọc preview đã lưu và ghép số liệu sử dụng model từ các cột riêng của MySQL. */
     private CjoDraft readDraft(ResultSet row, int index) throws SQLException {
         String payload = row.getString("generated_payload");
         try {

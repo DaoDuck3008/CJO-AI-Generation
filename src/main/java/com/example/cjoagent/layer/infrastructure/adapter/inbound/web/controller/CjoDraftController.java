@@ -25,6 +25,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class CjoDraftController {
     private final CjoDraftUseCase drafts;
 
+    /**
+     * Nhận yêu cầu tạo bản nháp với các ID Segment từ catalog hiện tại.
+     * Khi đã vào hàng đợi, trả HTTP 202 và URL theo dõi qua header {@code Location}.
+     */
     @PostMapping
     public ResponseEntity<CjoDraftUseCase.Submission> submit(@Valid @RequestBody SubmitRequest request) {
         var submission = drafts.submit(request.description(), request.campaignId(), request.promptVersionId(),
@@ -34,11 +38,13 @@ public class CjoDraftController {
         return ResponseEntity.accepted().location(path).body(submission);
     }
 
+    /** Đọc trạng thái sinh, bản xem trước hoặc thông báo lỗi theo UUID bản nháp. */
     @GetMapping("/{id}")
     public CjoDraft get(@PathVariable UUID id) {
         return drafts.get(id);
     }
 
+    /** Lưu các node của bản nháp hợp lệ vào MySQL. Gọi lại trả bản nháp đã xác nhận. */
     @PostMapping("/{id}/confirm")
     public CjoDraft confirm(@PathVariable UUID id) {
         var draft = drafts.confirm(id);

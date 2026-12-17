@@ -30,15 +30,18 @@ public class SegmentService {
     public record Segment(long id, String name, SegmentFilter expression) {}
     public record Draft(String name, SegmentFilter expression) {}
 
+    /** Đọc các Segment cùng biểu thức lọc đã lưu trong MySQL. */
     public List<Segment> list() {
         return jdbc.query("SELECT id, name, expression FROM segments ORDER BY id DESC", this::read);
     }
 
+    /** Đọc biểu thức Segment theo ID và báo không tìm thấy nếu bản ghi vắng. */
     public Segment get(long id) {
         return jdbc.query("SELECT id, name, expression FROM segments WHERE id=?", this::read, id)
                 .stream().findFirst().orElseThrow(NotFound::new);
     }
 
+    /** Kiểm tra biểu thức rồi lưu điều kiện theo ID thuộc tính để tên hiển thị có thể đổi. */
     @Transactional
     public Segment save(Long id, Draft draft) {
         if (draft.name() == null || draft.name().isBlank() || draft.name().strip().length() > 160) {
@@ -63,6 +66,7 @@ public class SegmentService {
         return new Segment(Objects.requireNonNull(keys.getKey()).longValue(), name, draft.expression());
     }
 
+    /** Chạy bộ lọc thử trong Elasticsearch và trả kết quả theo cursor, kể cả với biểu thức chưa lưu. */
     public ProfileService.Page preview(SegmentFilter expression, String after, int limit) {
         if (after != null && !after.matches("[0-9a-f]{64}")) throw new Invalid("after", "Cursor không hợp lệ.");
         if (limit < 1 || limit > 100) throw new Invalid("limit", "Kích thước trang phải từ 1 đến 100.");
@@ -70,6 +74,7 @@ public class SegmentService {
         return profiles.match(expression.mode(), conditions, after, limit);
     }
 
+    /** Kiểm tra toán tử, số lượng và kiểu giá trị của từng điều kiện trước khi chuyển sang biểu diễn dùng trong ES. */
     private List<EncodedCondition> encode(SegmentFilter expression) {
         if (expression == null || expression.mode() == null || expression.conditions() == null
                 || expression.conditions().isEmpty() || expression.conditions().size() > 30) {

@@ -35,6 +35,11 @@ public class ProfileController {
     private final ProfileService profiles;
     private final ProfileImportService imports;
 
+    /**
+     * Liệt kê hoặc tìm hồ sơ theo bộ lọc và thứ tự yêu cầu.
+     * Dùng {@code nextCursor} của trang trước làm {@code after} với cùng bộ lọc và thứ tự.
+     * Cursor của danh sách mặc định là ID hồ sơ, còn cursor tìm kiếm là mã hồ sơ.
+     */
     @GetMapping
     public ProfileService.Page list(@RequestParam(required = false) String after,
             @RequestParam(defaultValue = "25") int limit,
@@ -54,11 +59,13 @@ public class ProfileController {
                 sort == null ? Sort.EXTERNAL_ASC : sort, after, limit);
     }
 
+    /** Đọc chi tiết theo ID hồ sơ dạng SHA-256 trong Elasticsearch. */
     @GetMapping("/{id}")
     public ProfileService.Profile detail(@PathVariable String id) {
         return profiles.get(profileId(id));
     }
 
+    /** Tạo hồ sơ thủ công từ mã ngoài và dữ liệu thuộc tính, trả HTTP 201 khi đã lưu. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProfileService.Profile create(@RequestBody CreateProfile request) {
@@ -67,11 +74,13 @@ public class ProfileController {
         return result;
     }
 
+    /** Trả danh mục thuộc tính đang dùng cho biểu mẫu và bộ lọc. */
     @GetMapping("/fields")
     public List<CdpField> fields() {
         return profiles.fields();
     }
 
+    /** Thêm định nghĩa thuộc tính và trả lại ID do MySQL cấp. */
     @PostMapping("/fields")
     @ResponseStatus(HttpStatus.CREATED)
     public CdpField addField(@RequestBody CreateField request) {
@@ -80,11 +89,13 @@ public class ProfileController {
         return field;
     }
 
+    /** Lấy 30 đợt nhập gần đây để hiển thị lịch sử nhập hồ sơ. */
     @GetMapping("/imports")
     public List<ProfileImports.Batch> recent() {
         return imports.recent();
     }
 
+    /** Nhận CSV và trả đợt ở trạng thái xem trước để người dùng kiểm tra lỗi trước khi xác nhận. */
     @PostMapping(path = "/imports", consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
     public ProfileImports.Batch upload(@RequestPart("file") MultipartFile upload) throws IOException {
@@ -95,6 +106,7 @@ public class ProfileController {
         }
     }
 
+    /** Trả CSV mẫu UTF-8 dưới dạng tệp đính kèm để thử luồng tải lên. */
     @GetMapping("/imports/example")
     public ResponseEntity<Resource> example() {
         return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=profile-import-example.csv")
@@ -102,6 +114,7 @@ public class ProfileController {
                 .body(new ClassPathResource("sample-data/profile-import-example.csv"));
     }
 
+    /** Yêu cầu nạp bộ hồ sơ mẫu theo phiên bản hiện hành, trả HTTP 202 để theo dõi tiến độ. */
     @PostMapping("/imports/seed")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ProfileImports.Batch seed() {
@@ -110,16 +123,19 @@ public class ProfileController {
         return batch;
     }
 
+    /** Đọc trạng thái và thông tin ánh xạ cột của đợt nhập theo UUID. */
     @GetMapping("/imports/{id}")
     public ProfileImports.Batch getImport(@PathVariable UUID id) {
         return imports.get(id);
     }
 
+    /** Trả trang dữ liệu xem trước hoặc kết quả nhập. Cursor là số dòng cuối của trang trước. */
     @GetMapping("/imports/{id}/rows")
     public ProfileImportService.Rows rows(@PathVariable UUID id, @RequestParam(defaultValue = "0") int after) {
         return imports.rows(id, after);
     }
 
+    /** Đưa đợt đã xem trước vào hàng đợi, trả HTTP 202 trước khi worker nhập hồ sơ. */
     @PostMapping("/imports/{id}/confirm")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ProfileImports.Batch confirm(@PathVariable UUID id) {

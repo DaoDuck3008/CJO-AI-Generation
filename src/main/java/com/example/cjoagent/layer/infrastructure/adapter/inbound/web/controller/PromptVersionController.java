@@ -26,16 +26,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class PromptVersionController {
     private final PromptVersionUseCase prompts;
 
+    /** Liệt kê các phiên bản prompt đã lưu để người dùng chọn khi tạo bản nháp. */
     @GetMapping
     public List<PromptVersion> list() {
         return prompts.list();
     }
 
+    /** Đọc nội dung một phiên bản prompt theo ID số. */
     @GetMapping("/{id}")
     public PromptVersion get(@PathVariable long id) {
         return prompts.get(id);
     }
 
+    /** Tạo phiên bản prompt mới và trả URL của bản ghi qua header Location. */
     @PostMapping
     public ResponseEntity<PromptVersion> create(@Valid @RequestBody CreatePrompt request) {
         var prompt = prompts.create(request.version(), request.content());
@@ -43,6 +46,7 @@ public class PromptVersionController {
         return ResponseEntity.created(URI.create("/api/v1/prompt-versions/" + prompt.id())).body(prompt);
     }
 
+    /** Cập nhật nội dung phiên bản prompt còn có thể chỉnh sửa. */
     @PutMapping("/{id}")
     public PromptVersion update(@PathVariable long id, @Valid @RequestBody UpdatePrompt request) {
         var prompt = prompts.update(id, request.content());
@@ -50,6 +54,7 @@ public class PromptVersionController {
         return prompt;
     }
 
+    /** Xóa phiên bản prompt chưa được bản nháp tham chiếu và trả HTTP 204. */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable long id) {
         prompts.delete(id);

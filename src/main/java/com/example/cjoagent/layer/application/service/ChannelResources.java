@@ -48,6 +48,7 @@ public class ChannelResources {
     public record Value(String name, String value, String issue) {}
     public record Preview(String title, String body, List<Value> values) {}
 
+    /** Đọc cấu hình và suy ra trạng thái từ chế độ demo và tên biến môi trường đã khai báo. */
     public List<Connection> connections() {
         return jdbc.query("SELECT * FROM channel_connectors ORDER BY channel, code", (rs, i) -> {
             String ref = rs.getString("secret_ref");
@@ -58,10 +59,12 @@ public class ChannelResources {
         });
     }
 
+    /** Tìm kết nối theo ID để hiển thị chi tiết hoặc kiểm tra mẫu gửi. */
     public Connection connection(long id) {
         return connections().stream().filter(c -> c.id() == id).findFirst().orElseThrow(ProfileImports.Missing::new);
     }
 
+    /** Lưu cấu hình kết nối theo kênh. Trường secret chỉ nhận tên biến môi trường. */
     public Connection saveConnection(Long id, ConnectionInput input) {
         var channel = channel(input.channel());
         var code = code(input.code());
@@ -84,6 +87,7 @@ public class ChannelResources {
         }
     }
 
+    /** Đọc mỗi mẫu cùng phiên bản hiện hành để lập danh sách theo kênh. */
     public List<Template> templates(Channel channel) {
         return jdbc.query("""
                 SELECT t.*, v.version, v.content FROM message_templates t JOIN template_versions v
@@ -92,6 +96,7 @@ public class ChannelResources {
                         rs.getInt("version"), decode(rs.getString("content"))), channel.name());
     }
 
+    /** Đọc nội dung bản hiện hành hoặc một phiên bản cụ thể vẫn được lưu. */
     public Template template(long id, Integer version) {
         return jdbc.query("""
                 SELECT t.*, v.version, v.content FROM message_templates t JOIN template_versions v
@@ -101,6 +106,10 @@ public class ChannelResources {
                 .stream().findFirst().orElseThrow(ProfileImports.Missing::new);
     }
 
+    /**
+     * Giữ bất biến từng phiên bản. Khi mẫu đổi, khóa bản ghi chính, thêm phiên bản và cập nhật con trỏ trong cùng giao dịch.
+     * Nếu mã và nội dung giống bản hiện hành, trả ngay phiên bản đó.
+     */
     @Transactional
     public Template saveTemplate(Long id, TemplateInput input) {
         var channel = channel(input.channel());
@@ -128,6 +137,7 @@ public class ChannelResources {
         }
     }
 
+    /** Đối chiếu kênh kết nối, kiểu CDPField và khai báo biến trong tiêu đề, nội dung. */
     private Map<Long, CdpField> validate(Channel channel, Content content) {
         if (content == null) throw new Invalid("content", "Cần có nội dung mẫu.");
         required("name", content.name(), 160);
@@ -156,6 +166,7 @@ public class ChannelResources {
         return fields;
     }
 
+    /** Điền biến từ hồ sơ mẫu, định dạng ngày giờ theo múi giờ Việt Nam và trả lỗi riêng cho từng biến. */
     public Preview preview(TemplateInput input, String externalId) {
         var channel = channel(input.channel());
         var fields = validate(channel, input.content());
@@ -183,6 +194,7 @@ public class ChannelResources {
                 List.copyOf(values.values()));
     }
 
+    /** Thay token bằng giá trị đã định dạng. Với Email, escape giá trị chèn vào HTML. */
     private String render(String text, Map<String, Value> values, boolean html) {
         return VARIABLE.matcher(text).replaceAll(match -> {
             var value = values.get(match.group(1));
