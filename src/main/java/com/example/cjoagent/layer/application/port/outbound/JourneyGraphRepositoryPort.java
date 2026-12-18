@@ -1,8 +1,9 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
-import com.example.cjoagent.layer.domain.model.JourneyGraph;
 import java.util.Optional;
 import java.util.UUID;
+
+import com.example.cjoagent.layer.domain.model.JourneyGraph;
 
 public interface JourneyGraphRepositoryPort {
     Optional<JourneyGraph> findGraph(UUID journeyId, JourneyGraph.Kind kind);

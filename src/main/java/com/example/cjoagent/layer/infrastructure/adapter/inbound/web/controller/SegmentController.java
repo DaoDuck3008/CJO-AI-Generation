@@ -1,12 +1,15 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
 import com.example.cjoagent.layer.application.service.ProfileService;
 import com.example.cjoagent.layer.application.service.SegmentService;
 import com.example.cjoagent.layer.domain.model.SegmentFilter;
-import java.util.List;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/segments")
@@ -37,7 +40,8 @@ public class SegmentController {
 
     /** Lưu tên và biểu thức mới cho Segment, giữ nguyên ID. */
     @PutMapping("/{id}")
-    public SegmentService.Segment update(@PathVariable long id, @RequestBody SegmentService.Draft draft) {
+    public SegmentService.Segment update(
+            @PathVariable long id, @RequestBody SegmentService.Draft draft) {
         var saved = segments.save(id, draft);
         LocalOperationLog.completed("update", "segment", saved.id());
         return saved;
@@ -45,8 +49,10 @@ public class SegmentController {
 
     /** Truy vấn hồ sơ khớp với biểu thức truyền vào, dùng ID hồ sơ làm cursor phân trang. */
     @PostMapping("/preview")
-    public ProfileService.Page preview(@RequestBody SegmentFilter expression,
-            @RequestParam(required = false) String after, @RequestParam(defaultValue = "25") int limit) {
+    public ProfileService.Page preview(
+            @RequestBody SegmentFilter expression,
+            @RequestParam(required = false) String after,
+            @RequestParam(defaultValue = "25") int limit) {
         return segments.preview(expression, after, limit);
     }
 }

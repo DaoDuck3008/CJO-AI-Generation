@@ -1,6 +1,5 @@
 package com.example.cjoagent.layer.infrastructure.adapter.outbound.storage;
 
-import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStorage;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -9,9 +8,12 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+
+import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStorage;
 
 @Component
 @ConditionalOnProperty(name = "cjo.profiles.storage", havingValue = "local")
@@ -24,7 +26,8 @@ public class LocalOriginalCsvStorage implements OriginalCsvStorage {
 
     /** Lưu CSV gốc theo ID đợt. Nếu ghi dở, xóa tệp chưa hoàn tất trước khi báo lỗi. */
     @Override
-    public boolean create(UUID importId, InputStream content, long contentLength) throws IOException {
+    public boolean create(UUID importId, InputStream content, long contentLength)
+            throws IOException {
         var path = path(importId);
         Files.createDirectories(path.getParent());
         try {

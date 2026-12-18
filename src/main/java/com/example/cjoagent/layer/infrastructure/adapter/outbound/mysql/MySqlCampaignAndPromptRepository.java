@@ -3,17 +3,20 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import com.example.cjoagent.layer.domain.model.PageQuery;
-import com.example.cjoagent.layer.domain.model.PageResult;
-import com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql.jpa.entity.PromptVersionEntity;
+
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
 import com.example.cjoagent.layer.application.port.outbound.CampaignAndPromptRepositoryPort;
 import com.example.cjoagent.layer.domain.model.Campaign;
+import com.example.cjoagent.layer.domain.model.PageQuery;
+import com.example.cjoagent.layer.domain.model.PageResult;
 import com.example.cjoagent.layer.domain.model.PromptVersion;
+import com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql.jpa.entity.PromptVersionEntity;
 import com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql.jpa.repository.CampaignJpaRepository;
 import com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql.jpa.repository.PromptVersionJpaRepository;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
@@ -34,40 +37,61 @@ public class MySqlCampaignAndPromptRepository implements CampaignAndPromptReposi
     public PageResult<Campaign> listCampaigns(PageQuery page) {
         var where = " FROM campaigns WHERE LOCATE(?, name) > 0";
         long total = jdbc.queryForObject("SELECT COUNT(*)" + where, Long.class, page.text());
-        var items = jdbc.query("SELECT id, name" + where + " ORDER BY name " + page.direction().name()
-                        + ", id ASC LIMIT ? OFFSET ?", (row, index) ->
-                        new Campaign(UUID.fromString(row.getString("id")), row.getString("name")),
-                page.text(), page.pageSize(), page.offset());
+        var items =
+                jdbc.query(
+                        "SELECT id, name"
+                                + where
+                                + " ORDER BY name "
+                                + page.direction().name()
+                                + ", id ASC LIMIT ? OFFSET ?",
+                        (row, index) ->
+                                new Campaign(
+                                        UUID.fromString(row.getString("id")),
+                                        row.getString("name")),
+                        page.text(),
+                        page.pageSize(),
+                        page.offset());
         return new PageResult<>(items, page.page(), page.pageSize(), total);
     }
 
     /** Đọc Campaign theo ID dùng chung với catalog. */
     @Override
     public Optional<Campaign> findCampaign(UUID id) {
-        return jdbc.query("SELECT id, name FROM campaigns WHERE id = ?", (row, index) ->
-                        new Campaign(UUID.fromString(row.getString("id")), row.getString("name")), id.toString())
-                .stream().findFirst();
+        return jdbc
+                .query(
+                        "SELECT id, name FROM campaigns WHERE id = ?",
+                        (row, index) ->
+                                new Campaign(
+                                        UUID.fromString(row.getString("id")),
+                                        row.getString("name")),
+                        id.toString())
+                .stream()
+                .findFirst();
     }
 
     /** Tạo Campaign với cùng bảng mà PoC đang sử dụng. */
     @Override
     public Campaign insertCampaign(Campaign campaign) {
-        jdbc.update("INSERT INTO campaigns (id, name) VALUES (?, ?)", campaign.id().toString(), campaign.name());
+        jdbc.update(
+                "INSERT INTO campaigns (id, name) VALUES (?, ?)",
+                campaign.id().toString(),
+                campaign.name());
         return campaign;
     }
 
     /** Đổi tên Campaign hiện có. */
     @Override
     public Campaign renameCampaign(Campaign campaign) {
-        jdbc.update("UPDATE campaigns SET name = ? WHERE id = ?", campaign.name(), campaign.id().toString());
+        jdbc.update(
+                "UPDATE campaigns SET name = ? WHERE id = ?",
+                campaign.name(),
+                campaign.id().toString());
         return campaign;
     }
 
     @Override
     public List<PromptVersion> findPromptVersions() {
-        return prompts.findAllByOrderByIdDesc().stream()
-                .map(this::toPrompt)
-                .toList();
+        return prompts.findAllByOrderByIdDesc().stream().map(this::toPrompt).toList();
     }
 
     @Override
@@ -84,8 +108,11 @@ public class MySqlCampaignAndPromptRepository implements CampaignAndPromptReposi
     /** Kiểm tra có bản nháp tham chiếu tới prompt trước khi cho sửa hoặc xóa. */
     @Override
     public boolean promptVersionIsInUse(long id) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM activations WHERE prompt_version_id = ?)", Boolean.class, id));
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "SELECT EXISTS (SELECT 1 FROM activations WHERE prompt_version_id = ?)",
+                        Boolean.class,
+                        id));
     }
 
     @Override

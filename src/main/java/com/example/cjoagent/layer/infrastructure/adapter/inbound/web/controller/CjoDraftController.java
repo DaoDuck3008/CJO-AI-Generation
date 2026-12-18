@@ -3,14 +3,7 @@ package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
-import com.example.cjoagent.layer.application.port.inbound.CjoDraftUseCase;
-import com.example.cjoagent.layer.domain.model.CjoDraft;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
-import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +11,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.example.cjoagent.layer.application.port.inbound.CjoDraftUseCase;
+import com.example.cjoagent.layer.domain.model.CjoDraft;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v1/cjo-drafts")
@@ -30,11 +34,18 @@ public class CjoDraftController {
      * Khi đã vào hàng đợi, trả HTTP 202 và URL theo dõi qua header {@code Location}.
      */
     @PostMapping
-    public ResponseEntity<CjoDraftUseCase.Submission> submit(@Valid @RequestBody SubmitRequest request) {
-        var submission = drafts.submit(request.description(), request.campaignId(), request.promptVersionId(),
-                request.segmentIds());
+    public ResponseEntity<CjoDraftUseCase.Submission> submit(
+            @Valid @RequestBody SubmitRequest request) {
+        var submission =
+                drafts.submit(
+                        request.description(),
+                        request.campaignId(),
+                        request.promptVersionId(),
+                        request.segmentIds());
         var path = URI.create("/api/v1/cjo-drafts/" + submission.id());
-        if (!submission.queued()) throw new ApiExceptionHandler.QueueUnavailable(submission.id(), path);
+        if (!submission.queued()) {
+            throw new ApiExceptionHandler.QueueUnavailable(submission.id(), path);
+        }
         return ResponseEntity.accepted().location(path).body(submission);
     }
 
@@ -56,6 +67,6 @@ public class CjoDraftController {
             @NotBlank @Size(max = 4000) String description,
             UUID campaignId,
             @Positive Long promptVersionId,
-            @Size(max = CjoDraftUseCase.MAX_SEGMENT_IDS) List<@NotBlank @Pattern(regexp = "[1-9][0-9]{0,18}") String> segmentIds) {
-    }
+            @Size(max = CjoDraftUseCase.MAX_SEGMENT_IDS)
+                    List<@NotBlank @Pattern(regexp = "[1-9][0-9]{0,18}") String> segmentIds) {}
 }

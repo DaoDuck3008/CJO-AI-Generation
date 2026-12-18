@@ -1,20 +1,15 @@
 package com.example.cjoagent.layer.infrastructure.adapter.outbound.elasticsearch;
 
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
-import com.example.cjoagent.layer.domain.model.CdpField;
-import com.example.cjoagent.layer.domain.model.SegmentFilter;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -22,14 +17,24 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.domain.model.CdpField;
+import com.example.cjoagent.layer.domain.model.SegmentFilter;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 @Component
 public class ElasticProfileIndex implements ProfileIndex {
     private final RestClient client;
     private final ObjectMapper mapper;
     private final String index;
 
-    public ElasticProfileIndex(RestClient.Builder builder, ObjectMapper mapper,
-            @Value("${cjo.profiles.elastic-url}") String url, @Value("${cjo.profiles.index}") String index) {
+    public ElasticProfileIndex(
+            RestClient.Builder builder,
+            ObjectMapper mapper,
+            @Value("${cjo.profiles.elastic-url}") String url,
+            @Value("${cjo.profiles.index}") String index) {
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
         var factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(Duration.ofSeconds(10));
@@ -41,17 +46,33 @@ public class ElasticProfileIndex implements ProfileIndex {
     /** Đồng bộ kiểu ES theo ID thuộc tính, giữ mapping tường minh để tránh ES tự suy kiểu từ dữ liệu nhập. */
     @Override
     public void ensureMapping(List<CdpField> fields) {
-        var attributes = fields.stream().collect(Collectors.toMap(field -> Long.toString(field.id()),
-                field -> Map.of("type", field.type().elasticType())));
-        var mapping = Map.of("dynamic", "strict", "properties", Map.of(
-                "profile_id", Map.of("type", "keyword"),
-                "external_id", Map.of("type", "keyword"),
-                "operation", Map.of("type", "keyword"),
-                "attributes", Map.of("dynamic", "strict", "properties", attributes)));
+        var attributes =
+                fields.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        field -> Long.toString(field.id()),
+                                        field -> Map.of("type", field.type().elasticType())));
+        var mapping =
+                Map.of(
+                        "dynamic",
+                        "strict",
+                        "properties",
+                        Map.of(
+                                "profile_id", Map.of("type", "keyword"),
+                                "external_id", Map.of("type", "keyword"),
+                                "operation", Map.of("type", "keyword"),
+                                "attributes",
+                                        Map.of("dynamic", "strict", "properties", attributes)));
         try {
-            client.put().uri("/{index}/_mapping", index).body(mapping).retrieve().toBodilessEntity();
+            client.put()
+                    .uri("/{index}/_mapping", index)
+                    .body(mapping)
+                    .retrieve()
+                    .toBodilessEntity();
         } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() != 404) throw unavailable(ex);
+            if (ex.getStatusCode().value() != 404) {
+                throw unavailable(ex);
+            }
             createIndex(mapping);
         } catch (RestClientException ex) {
             throw unavailable(ex);
@@ -61,12 +82,22 @@ public class ElasticProfileIndex implements ProfileIndex {
     /** Tạo index nếu chưa có. Khi một tiến trình khác vừa tạo trước, cập nhật mapping trên index đó. */
     private void createIndex(Map<String, Object> mapping) {
         try {
-            client.put().uri("/{index}", index)
+            client.put()
+                    .uri("/{index}", index)
                     .body(Map.of("settings", Map.of("number_of_replicas", 0), "mappings", mapping))
-                    .retrieve().toBodilessEntity();
+                    .retrieve()
+                    .toBodilessEntity();
         } catch (RestClientResponseException ex) {
-            if (!ex.getResponseBodyAsString().contains("resource_already_exists_exception")) throw unavailable(ex);
-            call(() -> client.put().uri("/{index}/_mapping", index).body(mapping).retrieve().toBodilessEntity());
+            if (!ex.getResponseBodyAsString().contains("resource_already_exists_exception")) {
+                throw unavailable(ex);
+            }
+            call(
+                    () ->
+                            client.put()
+                                    .uri("/{index}/_mapping", index)
+                                    .body(mapping)
+                                    .retrieve()
+                                    .toBodilessEntity());
         } catch (RestClientException ex) {
             throw unavailable(ex);
         }
@@ -76,10 +107,15 @@ public class ElasticProfileIndex implements ProfileIndex {
     @Override
     public Optional<Document> find(String id) {
         try {
-            var result = client.get().uri("/{index}/_doc/{id}", index, id).retrieve().body(JsonNode.class);
+            var result =
+                    client.get()
+                            .uri("/{index}/_doc/{id}", index, id)
+                            .retrieve()
+                            .body(JsonNode.class);
             return Optional.of(document(result));
         } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 404 && !ex.getResponseBodyAsString().contains("index_not_found_exception")) {
+            if (ex.getStatusCode().value() == 404
+                    && !ex.getResponseBodyAsString().contains("index_not_found_exception")) {
                 return Optional.empty();
             }
             throw unavailable(ex);
@@ -94,17 +130,39 @@ public class ElasticProfileIndex implements ProfileIndex {
      */
     @Override
     public boolean write(Document document, Document previous) {
-        String condition = previous == null ? "op_type=create"
-                : "if_seq_no=" + previous.sequence() + "&if_primary_term=" + previous.primaryTerm();
-        var body = Map.of("profile_id", document.id(), "external_id", document.externalId(),
-                "operation", document.operation(), "attributes", document.attributes());
+        String condition =
+                previous == null
+                        ? "op_type=create"
+                        : "if_seq_no="
+                                + previous.sequence()
+                                + "&if_primary_term="
+                                + previous.primaryTerm();
+        var body =
+                Map.of(
+                        "profile_id",
+                        document.id(),
+                        "external_id",
+                        document.externalId(),
+                        "operation",
+                        document.operation(),
+                        "attributes",
+                        document.attributes());
         try {
-            var result = client.put().uri("/{index}/_doc/{id}?refresh=wait_for&" + condition, index, document.id())
-                    .body(body).retrieve().body(JsonNode.class);
+            var result =
+                    client.put()
+                            .uri(
+                                    "/{index}/_doc/{id}?refresh=wait_for&" + condition,
+                                    index,
+                                    document.id())
+                            .body(body)
+                            .retrieve()
+                            .body(JsonNode.class);
             requireComplete(result);
             return true;
         } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 409) return false;
+            if (ex.getStatusCode().value() == 409) {
+                return false;
+            }
             throw unavailable(ex);
         } catch (RestClientException ex) {
             throw unavailable(ex);
@@ -114,12 +172,26 @@ public class ElasticProfileIndex implements ProfileIndex {
     /** Refresh và xác minh dấu thao tác tra cứu được trước khi worker ghi thành công cho dòng CSV. */
     @Override
     public void verifyVisible(String id, String operation) {
-        var refresh = call(() -> client.post().uri("/{index}/_refresh", index).retrieve().body(JsonNode.class));
+        var refresh =
+                call(
+                        () ->
+                                client.post()
+                                        .uri("/{index}/_refresh", index)
+                                        .retrieve()
+                                        .body(JsonNode.class));
         requireComplete(refresh);
-        var query = Map.of("bool", Map.of("filter", List.of(
-                Map.of("term", Map.of("profile_id", id)), Map.of("term", Map.of("operation", operation)))));
+        var query =
+                Map.of(
+                        "bool",
+                        Map.of(
+                                "filter",
+                                List.of(
+                                        Map.of("term", Map.of("profile_id", id)),
+                                        Map.of("term", Map.of("operation", operation)))));
         var result = search(Map.of("size", 1, "query", query));
-        if (result.isEmpty()) throw new Unavailable("Chưa xác nhận được hồ sơ trong truy vấn Elasticsearch.");
+        if (result.isEmpty()) {
+            throw new Unavailable("Chưa xác nhận được hồ sơ trong truy vấn Elasticsearch.");
+        }
     }
 
     /** Phân trang theo ID tài liệu với search_after. */
@@ -130,19 +202,43 @@ public class ElasticProfileIndex implements ProfileIndex {
 
     /** Tìm theo mã và thông tin liên hệ, áp dụng bộ lọc rồi phân trang theo mã hồ sơ. */
     @Override
-    public List<Document> search(String text, ContactFilter contact, Sort sort, List<CdpField> fields,
-            String after, int size) {
-        var paths = fields.stream().filter(field -> field.type() == CdpField.Type.TEXT)
-                .collect(Collectors.toMap(CdpField::code, field -> "attributes." + field.id()));
+    public List<Document> search(
+            String text,
+            ContactFilter contact,
+            Sort sort,
+            List<CdpField> fields,
+            String after,
+            int size) {
+        var paths =
+                fields.stream()
+                        .filter(field -> field.type() == CdpField.Type.TEXT)
+                        .collect(
+                                Collectors.toMap(
+                                        CdpField::code, field -> "attributes." + field.id()));
         var filters = new ArrayList<Map<String, ?>>();
         if (!text.isEmpty()) {
-            var pattern = "*" + text.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?") + "*";
+            var pattern =
+                    "*" + text.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?") + "*";
             var searchable = new ArrayList<String>(List.of("external_id"));
             for (var code : List.of("full_name", "email", "phone")) {
-                if (paths.containsKey(code)) searchable.add(paths.get(code));
+                if (paths.containsKey(code)) {
+                    searchable.add(paths.get(code));
+                }
             }
-            var matches = searchable.stream().map(path -> Map.of("wildcard",
-                    Map.of(path, Map.of("value", pattern, "case_insensitive", true)))).toList();
+            var matches =
+                    searchable.stream()
+                            .map(
+                                    path ->
+                                            Map.of(
+                                                    "wildcard",
+                                                    Map.of(
+                                                            path,
+                                                            Map.of(
+                                                                    "value",
+                                                                    pattern,
+                                                                    "case_insensitive",
+                                                                    true))))
+                            .toList();
             filters.add(Map.of("bool", Map.of("should", matches, "minimum_should_match", 1)));
         }
         var email = exists(paths.get("email"));
@@ -150,24 +246,35 @@ public class ElasticProfileIndex implements ProfileIndex {
         switch (contact) {
             case HAS_EMAIL -> filters.add(email);
             case HAS_PHONE -> filters.add(phone);
-            case NO_CONTACT -> filters.add(Map.of("bool", Map.of("must_not", List.of(email, phone))));
-            case ALL -> { }
+            case NO_CONTACT ->
+                    filters.add(Map.of("bool", Map.of("must_not", List.of(email, phone))));
+            case ALL -> {}
         }
-        return searchPage(Map.of("bool", Map.of("filter", filters)), after, size,
+        return searchPage(
+                Map.of("bool", Map.of("filter", filters)),
+                after,
+                size,
                 Map.of("external_id", sort == Sort.EXTERNAL_ASC ? "asc" : "desc"));
     }
 
     private static Map<String, ?> exists(String path) {
-        return path == null ? Map.of("match_none", Map.of()) : Map.of("exists", Map.of("field", path));
+        return path == null
+                ? Map.of("match_none", Map.of())
+                : Map.of("exists", Map.of("field", path));
     }
 
     /** Ghép các mệnh đề Segment theo ALL hoặc ANY rồi truy vấn theo thứ tự ID. */
     @Override
-    public List<Document> match(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions,
-            String after, int size) {
+    public List<Document> match(
+            SegmentFilter.Mode mode,
+            List<SegmentFilter.EncodedCondition> conditions,
+            String after,
+            int size) {
         var clauses = conditions.stream().map(ElasticProfileIndex::clause).toList();
-        var query = mode == SegmentFilter.Mode.ALL ? Map.of("filter", clauses)
-                : Map.of("should", clauses, "minimum_should_match", 1);
+        var query =
+                mode == SegmentFilter.Mode.ALL
+                        ? Map.of("filter", clauses)
+                        : Map.of("should", clauses, "minimum_should_match", 1);
         return searchPage(Map.of("bool", query), after, size);
     }
 
@@ -179,11 +286,23 @@ public class ElasticProfileIndex implements ProfileIndex {
             case EMPTY -> Map.of("bool", Map.of("must_not", exists));
             case NOT_EMPTY -> exists;
             case EQ -> Map.of("term", Map.of(field, condition.values().getFirst()));
-            case NE -> Map.of("bool", Map.of("filter", exists,
-                    "must_not", Map.of("term", Map.of(field, condition.values().getFirst()))));
+            case NE ->
+                    Map.of(
+                            "bool",
+                            Map.of(
+                                    "filter",
+                                    exists,
+                                    "must_not",
+                                    Map.of("term", Map.of(field, condition.values().getFirst()))));
             case IN -> Map.of("terms", Map.of(field, condition.values()));
-            case GT, GTE, LT, LTE -> Map.of("range", Map.of(field,
-                    Map.of(condition.operator().name().toLowerCase(Locale.ROOT), condition.values().getFirst())));
+            case GT, GTE, LT, LTE ->
+                    Map.of(
+                            "range",
+                            Map.of(
+                                    field,
+                                    Map.of(
+                                            condition.operator().name().toLowerCase(Locale.ROOT),
+                                            condition.values().getFirst())));
         };
     }
 
@@ -191,18 +310,29 @@ public class ElasticProfileIndex implements ProfileIndex {
         return searchPage(query, after, size, Map.of("profile_id", "asc"));
     }
 
-    private List<Document> searchPage(Map<String, Object> query, String after, int size, Map<String, String> sort) {
+    private List<Document> searchPage(
+            Map<String, Object> query, String after, int size, Map<String, String> sort) {
         var body = new HashMap<String, Object>();
         body.put("query", query);
         body.put("size", size);
         body.put("sort", List.of(sort));
-        if (after != null) body.put("search_after", List.of(after));
+        if (after != null) {
+            body.put("search_after", List.of(after));
+        }
         return search(body);
     }
 
     private List<Document> search(Map<String, Object> query) {
-        var result = call(() -> client.post().uri("/{index}/_search?allow_partial_search_results=false", index)
-                .body(query).retrieve().body(JsonNode.class));
+        var result =
+                call(
+                        () ->
+                                client.post()
+                                        .uri(
+                                                "/{index}/_search?allow_partial_search_results=false",
+                                                index)
+                                        .body(query)
+                                        .retrieve()
+                                        .body(JsonNode.class));
         requireComplete(result);
         List<Document> documents = new ArrayList<>();
         result.path("hits").path("hits").forEach(hit -> documents.add(document(hit)));
@@ -211,16 +341,22 @@ public class ElasticProfileIndex implements ProfileIndex {
 
     /** Báo lỗi tạm thời khi ES timeout hoặc có shard lỗi để tránh sử dụng kết quả dở dang. */
     private void requireComplete(JsonNode result) {
-        if (result == null || result.path("timed_out").asBoolean() || result.path("_shards").path("failed").asInt() > 0) {
+        if (result == null
+                || result.path("timed_out").asBoolean()
+                || result.path("_shards").path("failed").asInt() > 0) {
             throw new Unavailable("Elasticsearch chưa trả về kết quả hoàn chỉnh.");
         }
     }
 
     private Document document(JsonNode result) {
         var source = result.path("_source");
-        return new Document(source.path("profile_id").asText(), source.path("external_id").asText(),
+        return new Document(
+                source.path("profile_id").asText(),
+                source.path("external_id").asText(),
                 mapper.convertValue(source.path("attributes"), new TypeReference<>() {}),
-                source.path("operation").asText(), result.path("_seq_no").asLong(), result.path("_primary_term").asLong());
+                source.path("operation").asText(),
+                result.path("_seq_no").asLong(),
+                result.path("_primary_term").asLong());
     }
 
     private <T> T call(java.util.function.Supplier<T> request) {

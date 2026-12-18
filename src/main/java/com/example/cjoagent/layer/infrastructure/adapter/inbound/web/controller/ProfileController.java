@@ -1,18 +1,10 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.ContactFilter;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Sort;
-
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
-import com.example.cjoagent.layer.application.service.ProfileImportService;
-import com.example.cjoagent.layer.application.service.ProfileService;
-import com.example.cjoagent.layer.domain.model.CdpField;
-import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -28,6 +20,16 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.ContactFilter;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Sort;
+import com.example.cjoagent.layer.application.service.ProfileImportService;
+import com.example.cjoagent.layer.application.service.ProfileService;
+import com.example.cjoagent.layer.domain.model.CdpField;
+import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
+
+import lombok.RequiredArgsConstructor;
+
 @RestController
 @RequestMapping("/api/v1/profiles")
 @RequiredArgsConstructor
@@ -41,22 +43,31 @@ public class ProfileController {
      * Cursor của danh sách mặc định là ID hồ sơ, còn cursor tìm kiếm là mã hồ sơ.
      */
     @GetMapping
-    public ProfileService.Page list(@RequestParam(required = false) String after,
+    public ProfileService.Page list(
+            @RequestParam(required = false) String after,
             @RequestParam(defaultValue = "25") int limit,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) ContactFilter contact,
             @RequestParam(required = false) Sort sort) {
-        if (limit < 1 || limit > 100) throw new Invalid("limit", "limit cần nằm trong khoảng 1–100.");
+        if (limit < 1 || limit > 100) {
+            throw new Invalid("limit", "limit cần nằm trong khoảng 1–100.");
+        }
         if (q == null && contact == null && sort == null) {
             return profiles.list(after == null ? null : profileId(after), limit);
         }
         var text = q == null ? "" : q.strip();
-        if (text.length() > 255) throw new Invalid("q", "Từ khóa tối đa 255 ký tự.");
+        if (text.length() > 255) {
+            throw new Invalid("q", "Từ khóa tối đa 255 ký tự.");
+        }
         if (after != null && (after.isBlank() || after.length() > 255)) {
             throw new Invalid("after", "Cursor không hợp lệ.");
         }
-        return profiles.search(text, contact == null ? ContactFilter.ALL : contact,
-                sort == null ? Sort.EXTERNAL_ASC : sort, after, limit);
+        return profiles.search(
+                text,
+                contact == null ? ContactFilter.ALL : contact,
+                sort == null ? Sort.EXTERNAL_ASC : sort,
+                after,
+                limit);
     }
 
     /** Đọc chi tiết theo ID hồ sơ dạng SHA-256 trong Elasticsearch. */
@@ -84,7 +95,9 @@ public class ProfileController {
     @PostMapping("/fields")
     @ResponseStatus(HttpStatus.CREATED)
     public CdpField addField(@RequestBody CreateField request) {
-        var field = profiles.addField(request.code(), request.label(), request.type(), request.required());
+        var field =
+                profiles.addField(
+                        request.code(), request.label(), request.type(), request.required());
         LocalOperationLog.completed("create", "cdp_field", field.id());
         return field;
     }
@@ -98,7 +111,8 @@ public class ProfileController {
     /** Nhận CSV và trả đợt ở trạng thái xem trước để người dùng kiểm tra lỗi trước khi xác nhận. */
     @PostMapping(path = "/imports", consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
-    public ProfileImports.Batch upload(@RequestPart("file") MultipartFile upload) throws IOException {
+    public ProfileImports.Batch upload(@RequestPart("file") MultipartFile upload)
+            throws IOException {
         try (var stream = upload.getInputStream()) {
             var batch = imports.upload(stream);
             LocalOperationLog.completed("preview", "profile_import", batch.id());
@@ -109,7 +123,8 @@ public class ProfileController {
     /** Trả CSV mẫu UTF-8 dưới dạng tệp đính kèm để thử luồng tải lên. */
     @GetMapping("/imports/example")
     public ResponseEntity<Resource> example() {
-        return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=profile-import-example.csv")
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=profile-import-example.csv")
                 .header("Content-Type", "text/csv; charset=UTF-8")
                 .body(new ClassPathResource("sample-data/profile-import-example.csv"));
     }
@@ -131,7 +146,8 @@ public class ProfileController {
 
     /** Trả trang dữ liệu xem trước hoặc kết quả nhập. Cursor là số dòng cuối của trang trước. */
     @GetMapping("/imports/{id}/rows")
-    public ProfileImportService.Rows rows(@PathVariable UUID id, @RequestParam(defaultValue = "0") int after) {
+    public ProfileImportService.Rows rows(
+            @PathVariable UUID id, @RequestParam(defaultValue = "0") int after) {
         return imports.rows(id, after);
     }
 
@@ -145,10 +161,13 @@ public class ProfileController {
     }
 
     private static String profileId(String value) {
-        if (!value.matches("[a-f0-9]{64}")) throw new Invalid("id", "ID hồ sơ không hợp lệ.");
+        if (!value.matches("[a-f0-9]{64}")) {
+            throw new Invalid("id", "ID hồ sơ không hợp lệ.");
+        }
         return value;
     }
 
     public record CreateProfile(String externalId, Map<String, String> attributes) {}
+
     public record CreateField(String code, String label, CdpField.Type type, boolean required) {}
 }

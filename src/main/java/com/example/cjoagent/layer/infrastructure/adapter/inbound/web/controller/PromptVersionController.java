@@ -2,14 +2,7 @@ package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller
 
 import java.net.URI;
 import java.util.List;
-import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase;
-import com.example.cjoagent.layer.domain.model.PromptVersion;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +12,16 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase;
+import com.example.cjoagent.layer.domain.model.PromptVersion;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v1/prompt-versions")
@@ -43,7 +46,8 @@ public class PromptVersionController {
     public ResponseEntity<PromptVersion> create(@Valid @RequestBody CreatePrompt request) {
         var prompt = prompts.create(request.version(), request.content());
         LocalOperationLog.completed("create", "prompt_version", prompt.id());
-        return ResponseEntity.created(URI.create("/api/v1/prompt-versions/" + prompt.id())).body(prompt);
+        return ResponseEntity.created(URI.create("/api/v1/prompt-versions/" + prompt.id()))
+                .body(prompt);
     }
 
     /** Cập nhật nội dung phiên bản prompt còn có thể chỉnh sửa. */

@@ -2,13 +2,15 @@ package com.example.cjoagent.layer.infrastructure.config;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
-import com.example.cjoagent.layer.infrastructure.adapter.outbound.deepseek.DeepSeekCjoGenerator;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+
+import com.example.cjoagent.layer.infrastructure.adapter.outbound.deepseek.DeepSeekCjoGenerator;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Configuration(proxyBeanMethods = false)
 public class DeepSeekConfiguration {
@@ -29,8 +31,11 @@ public class DeepSeekConfiguration {
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         var factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(Duration.ofSeconds(60));
-        var client = builder.baseUrl("https://api.deepseek.com").requestFactory(factory)
-                .defaultHeaders(headers -> headers.setBearerAuth(apiKey.strip())).build();
+        var client =
+                builder.baseUrl("https://api.deepseek.com")
+                        .requestFactory(factory)
+                        .defaultHeaders(headers -> headers.setBearerAuth(apiKey.strip()))
+                        .build();
         return new DeepSeekCjoGenerator(client, json, model, maxTokens);
     }
 }

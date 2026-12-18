@@ -1,17 +1,32 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
-import com.example.cjoagent.layer.domain.model.Journey;
-import com.example.cjoagent.layer.domain.model.PageQuery;
-import com.example.cjoagent.layer.domain.model.PageResult;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface JourneyRepositoryPort {
-    enum Sort { NAME, UPDATED_AT }
-    enum PublicationFilter { ALL, DRAFT, PUBLISHED }
-    enum AuditAction { DRAFT_CREATED, DRAFT_SAVED, DRAFT_OPENED }
+import com.example.cjoagent.layer.domain.model.Journey;
+import com.example.cjoagent.layer.domain.model.PageQuery;
+import com.example.cjoagent.layer.domain.model.PageResult;
 
-    PageResult<Journey> listByCampaign(UUID campaignId, PageQuery page, Sort sort, PublicationFilter filter);
+public interface JourneyRepositoryPort {
+    enum Sort {
+        NAME,
+        UPDATED_AT
+    }
+
+    enum PublicationFilter {
+        ALL,
+        DRAFT,
+        PUBLISHED
+    }
+
+    enum AuditAction {
+        DRAFT_CREATED,
+        DRAFT_SAVED,
+        DRAFT_OPENED
+    }
+
+    PageResult<Journey> listByCampaign(
+            UUID campaignId, PageQuery page, Sort sort, PublicationFilter filter);
 
     Optional<Journey> find(UUID id);
 

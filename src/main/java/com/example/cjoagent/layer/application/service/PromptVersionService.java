@@ -1,13 +1,16 @@
 package com.example.cjoagent.layer.application.service;
 
 import java.util.List;
-import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase;
-import com.example.cjoagent.layer.application.port.outbound.CampaignAndPromptRepositoryPort;
-import com.example.cjoagent.layer.domain.model.PromptVersion;
-import lombok.RequiredArgsConstructor;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase;
+import com.example.cjoagent.layer.application.port.outbound.CampaignAndPromptRepositoryPort;
+import com.example.cjoagent.layer.domain.model.PromptVersion;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -56,12 +59,14 @@ public class PromptVersionService implements PromptVersionUseCase {
     private void lockUnusedPrompt(long id) {
         repository.lockPromptVersion(id).orElseThrow(() -> notFound(id));
         if (repository.promptVersionIsInUse(id)) {
-            throw new PromptException(ErrorReason.CONFLICT,
+            throw new PromptException(
+                    ErrorReason.CONFLICT,
                     "Phiên bản prompt đã được draft sử dụng. Hãy tạo phiên bản mới.");
         }
     }
 
     private PromptException notFound(long id) {
-        return new PromptException(ErrorReason.NOT_FOUND, "Không tìm thấy phiên bản prompt " + id + ".");
+        return new PromptException(
+                ErrorReason.NOT_FOUND, "Không tìm thấy phiên bản prompt " + id + ".");
     }
 }

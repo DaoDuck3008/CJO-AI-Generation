@@ -1,17 +1,8 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
-import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.PublicationFilter;
-import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.Sort;
-import com.example.cjoagent.layer.application.service.CampaignService;
-import com.example.cjoagent.layer.application.service.JourneyDraftService;
-import com.example.cjoagent.layer.application.service.JourneyRequestException;
-import com.example.cjoagent.layer.domain.model.Campaign;
-import com.example.cjoagent.layer.domain.model.Journey;
-import com.example.cjoagent.layer.domain.model.PageResult;
-import com.example.cjoagent.layer.domain.model.PageQuery.Direction;
 import java.net.URI;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +13,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.PublicationFilter;
+import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.Sort;
+import com.example.cjoagent.layer.application.service.CampaignService;
+import com.example.cjoagent.layer.application.service.JourneyDraftService;
+import com.example.cjoagent.layer.application.service.JourneyRequestException;
+import com.example.cjoagent.layer.domain.model.Campaign;
+import com.example.cjoagent.layer.domain.model.Journey;
+import com.example.cjoagent.layer.domain.model.PageQuery.Direction;
+import com.example.cjoagent.layer.domain.model.PageResult;
+
+import lombok.RequiredArgsConstructor;
+
 @RestController
 @RequestMapping("/api/v1/campaigns")
 @RequiredArgsConstructor
@@ -31,15 +34,19 @@ public class CampaignController {
 
     /** Tìm Campaign theo tên, sắp xếp và phân trang trên server. */
     @GetMapping
-    public PageResult<Campaign> list(@RequestParam(defaultValue = "") String q,
+    public PageResult<Campaign> list(
+            @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize,
             @RequestParam(defaultValue = "name_asc") String sort) {
-        var direction = switch (sort) {
-            case "name_asc" -> Direction.ASC;
-            case "name_desc" -> Direction.DESC;
-            default -> throw JourneyRequestException.invalid("sort", "Chọn name_asc hoặc name_desc.");
-        };
+        var direction =
+                switch (sort) {
+                    case "name_asc" -> Direction.ASC;
+                    case "name_desc" -> Direction.DESC;
+                    default ->
+                            throw JourneyRequestException.invalid(
+                                    "sort", "Chọn name_asc hoặc name_desc.");
+                };
         return campaigns.list(PageParameters.parse(q, page, pageSize, direction));
     }
 
@@ -47,7 +54,8 @@ public class CampaignController {
     @PostMapping
     public ResponseEntity<Campaign> create(@RequestBody CampaignInput input) {
         var campaign = campaigns.create(input.name());
-        return ResponseEntity.created(URI.create("/api/v1/campaigns/" + campaign.id())).body(campaign);
+        return ResponseEntity.created(URI.create("/api/v1/campaigns/" + campaign.id()))
+                .body(campaign);
     }
 
     /** Đọc một Campaign theo ID. */
@@ -64,23 +72,29 @@ public class CampaignController {
 
     /** Liệt kê Journey trong một Campaign và lọc theo cấu hình đã phát hành. */
     @GetMapping("/{id}/journeys")
-    public PageResult<Journey> listJourneys(@PathVariable UUID id,
+    public PageResult<Journey> listJourneys(
+            @PathVariable UUID id,
             @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize,
             @RequestParam(defaultValue = "updated_desc") String sort,
             @RequestParam(required = false) Boolean published) {
-        var direction = switch (sort) {
-            case "name_asc" -> Direction.ASC;
-            case "name_desc", "updated_desc" -> Direction.DESC;
-            default -> throw JourneyRequestException.invalid("sort", "Chọn updated_desc, name_asc hoặc name_desc.");
-        };
+        var direction =
+                switch (sort) {
+                    case "name_asc" -> Direction.ASC;
+                    case "name_desc", "updated_desc" -> Direction.DESC;
+                    default ->
+                            throw JourneyRequestException.invalid(
+                                    "sort", "Chọn updated_desc, name_asc hoặc name_desc.");
+                };
         var sortColumn = "updated_desc".equals(sort) ? Sort.UPDATED_AT : Sort.NAME;
-        var filter = published == null ? PublicationFilter.ALL
-                : published ? PublicationFilter.PUBLISHED : PublicationFilter.DRAFT;
-        return journeys.listByCampaign(id, PageParameters.parse(q, page, pageSize, direction), sortColumn, filter);
+        var filter =
+                published == null
+                        ? PublicationFilter.ALL
+                        : published ? PublicationFilter.PUBLISHED : PublicationFilter.DRAFT;
+        return journeys.listByCampaign(
+                id, PageParameters.parse(q, page, pageSize, direction), sortColumn, filter);
     }
 
-    public record CampaignInput(String name) {
-    }
+    public record CampaignInput(String name) {}
 }

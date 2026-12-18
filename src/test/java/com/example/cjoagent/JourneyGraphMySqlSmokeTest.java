@@ -8,27 +8,29 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.cjoagent.layer.application.port.outbound.JourneyGraphRepositoryPort;
-import com.example.cjoagent.layer.domain.model.JourneyGraph;
-import com.example.cjoagent.layer.domain.model.JourneyNodeConfig;
-import com.example.cjoagent.layer.domain.model.JourneyNodeConfig.ConditionPath;
-import com.example.cjoagent.layer.domain.model.SegmentFilter;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.example.cjoagent.layer.application.port.outbound.JourneyGraphRepositoryPort;
+import com.example.cjoagent.layer.domain.model.JourneyGraph;
+import com.example.cjoagent.layer.domain.model.JourneyNodeConfig;
+import com.example.cjoagent.layer.domain.model.JourneyNodeConfig.ConditionPath;
+import com.example.cjoagent.layer.domain.model.SegmentFilter;
 
 @EnabledIfEnvironmentVariable(named = "CJO_DB_NAME", matches = "cjo_phase02_(phase04_graph|legacy)")
 @SpringBootTest(properties = "cjo.generation.deepseek.api-key=smoke-test")
@@ -42,52 +44,119 @@ class JourneyGraphMySqlSmokeTest {
     static void useLocalSmokeDatabase(DynamicPropertyRegistry registry) {
         var database = System.getenv("CJO_DB_NAME");
         int port = Integer.parseInt(System.getenv().getOrDefault("CJO_DB_PORT", "33441"));
-        registry.add("spring.datasource.url", () -> "jdbc:mysql://127.0.0.1:" + port + "/" + database);
+        registry.add(
+                "spring.datasource.url", () -> "jdbc:mysql://127.0.0.1:" + port + "/" + database);
     }
 
     @Test
     void roundTripsTheTwoGraphsAndRollsBackInvalidEdges() {
-        var campaign = jdbc.queryForObject("SELECT id FROM campaigns ORDER BY id LIMIT 1", String.class);
+        var campaign =
+                jdbc.queryForObject("SELECT id FROM campaigns ORDER BY id LIMIT 1", String.class);
         var journey = UUID.randomUUID();
-        jdbc.update("INSERT INTO journeys (id, campaign_id, name) VALUES (?, ?, ?)", journey.toString(),
-                campaign, "Journey thử");
-        assertThat(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM flyway_schema_history WHERE version = '7' AND success", Integer.class))
+        jdbc.update(
+                "INSERT INTO journeys (id, campaign_id, name) VALUES (?, ?, ?)",
+                journey.toString(),
+                campaign,
+                "Journey thử");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM flyway_schema_history WHERE version = '7' AND"
+                                        + " success",
+                                Integer.class))
                 .isEqualTo(1);
         assertThat(graphs.findGraph(journey, Kind.DRAFT)).isEmpty();
 
-        var starter = new Node(UUID.randomUUID(), SCHEDULED, "Bắt đầu", new Position(12.5, -8),
-                new JourneyNodeConfig.Scheduled(Instant.parse("2027-01-01T00:00:00.123456Z")));
+        var starter =
+                new Node(
+                        UUID.randomUUID(),
+                        SCHEDULED,
+                        "Bắt đầu",
+                        new Position(12.5, -8),
+                        new JourneyNodeConfig.Scheduled(
+                                Instant.parse("2027-01-01T00:00:00.123456Z")));
         var firstPath = new ConditionPath(UUID.randomUUID(), "Nhánh một", null);
         var secondPath = new ConditionPath(UUID.randomUUID(), "Nhánh hai", null);
-        var check = new Node(UUID.randomUUID(), CHECK_CONDITION, "Kiểm tra", new Position(70, 200),
-                new JourneyNodeConfig.CheckCondition(List.of(secondPath, firstPath)));
+        var check =
+                new Node(
+                        UUID.randomUUID(),
+                        CHECK_CONDITION,
+                        "Kiểm tra",
+                        new Position(70, 200),
+                        new JourneyNodeConfig.CheckCondition(List.of(secondPath, firstPath)));
         var edge = new Edge(starter.id(), NEXT, check.id(), false);
         var terminal = new Edge(check.id(), NOT_MATCHING, null, true);
-        var draft = new JourneyGraph(new Metadata(DEFAULT_TIME_ZONE, List.of(19L), Map.of()),
-                List.of(starter, check), List.of(edge, terminal));
+        var draft =
+                new JourneyGraph(
+                        new Metadata(DEFAULT_TIME_ZONE, List.of(19L), Map.of()),
+                        List.of(starter, check),
+                        List.of(edge, terminal));
         graphs.replaceGraph(journey, Kind.DRAFT, draft);
 
-        var profileCondition = new SegmentFilter(SegmentFilter.Mode.ALL,
-                List.of(new SegmentFilter.Condition(1, SegmentFilter.Operator.EQ, List.of("Hà Nội"))));
+        var profileCondition =
+                new SegmentFilter(
+                        SegmentFilter.Mode.ALL,
+                        List.of(
+                                new SegmentFilter.Condition(
+                                        1, SegmentFilter.Operator.EQ, List.of("Hà Nội"))));
         var publishedOnly = UUID.randomUUID();
-        var published = new JourneyGraph(new Metadata("UTC", List.of(19L), Map.of(19L, profileCondition)),
-                List.of(starter, new Node(publishedOnly, WAIT_DURATION, "Chờ", new Position(0, 0),
-                        new JourneyNodeConfig.WaitDuration(2, "DAYS"))),
-                List.of(new Edge(starter.id(), NEXT, publishedOnly, false)));
+        var published =
+                new JourneyGraph(
+                        new Metadata("UTC", List.of(19L), Map.of(19L, profileCondition)),
+                        List.of(
+                                starter,
+                                new Node(
+                                        publishedOnly,
+                                        WAIT_DURATION,
+                                        "Chờ",
+                                        new Position(0, 0),
+                                        new JourneyNodeConfig.WaitDuration(2, "DAYS"))),
+                        List.of(new Edge(starter.id(), NEXT, publishedOnly, false)));
         graphs.replaceGraph(journey, Kind.PUBLISHED, published);
 
         assertGraph(journey, Kind.DRAFT, draft);
         assertGraph(journey, Kind.PUBLISHED, published);
 
-        assertThatThrownBy(() -> graphs.replaceGraph(journey, Kind.DRAFT, new JourneyGraph(draft.metadata(),
-                draft.nodes(), List.of(new Edge(starter.id(), NEXT, publishedOnly, false)))))
+        assertThatThrownBy(
+                        () ->
+                                graphs.replaceGraph(
+                                        journey,
+                                        Kind.DRAFT,
+                                        new JourneyGraph(
+                                                draft.metadata(),
+                                                draft.nodes(),
+                                                List.of(
+                                                        new Edge(
+                                                                starter.id(),
+                                                                NEXT,
+                                                                publishedOnly,
+                                                                false)))))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> graphs.replaceGraph(journey, Kind.DRAFT, new JourneyGraph(draft.metadata(),
-                draft.nodes(), List.of(edge, edge)))).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> graphs.replaceGraph(journey, Kind.DRAFT, new JourneyGraph(draft.metadata(),
-                draft.nodes(), List.of(new Edge(starter.id(), NEXT, check.id(), true)))))
-                .isInstanceOfSatisfying(UncategorizedSQLException.class,
+        assertThatThrownBy(
+                        () ->
+                                graphs.replaceGraph(
+                                        journey,
+                                        Kind.DRAFT,
+                                        new JourneyGraph(
+                                                draft.metadata(),
+                                                draft.nodes(),
+                                                List.of(edge, edge))))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(
+                        () ->
+                                graphs.replaceGraph(
+                                        journey,
+                                        Kind.DRAFT,
+                                        new JourneyGraph(
+                                                draft.metadata(),
+                                                draft.nodes(),
+                                                List.of(
+                                                        new Edge(
+                                                                starter.id(),
+                                                                NEXT,
+                                                                check.id(),
+                                                                true)))))
+                .isInstanceOfSatisfying(
+                        UncategorizedSQLException.class,
                         ex -> assertThat(ex.getSQLException().getErrorCode()).isEqualTo(3819));
 
         assertGraph(journey, Kind.DRAFT, draft);
@@ -97,22 +166,29 @@ class JourneyGraphMySqlSmokeTest {
     @Test
     void validatesTheGraphThroughMvcAgainstPersistedSegmentAndTemplate() throws Exception {
         var segmentName = "Segment smoke " + UUID.randomUUID();
-        jdbc.update("INSERT INTO segments (name, expression) VALUES (?, ?)", segmentName,
+        jdbc.update(
+                "INSERT INTO segments (name, expression) VALUES (?, ?)",
+                segmentName,
                 """
                 {"mode":"ALL","conditions":[]}
                 """);
-        long segment = jdbc.queryForObject("SELECT id FROM segments WHERE name = ?", Long.class, segmentName);
-        var email = jdbc.queryForMap("""
-                SELECT c.id AS connector, t.id AS template, t.current_version AS version
-                FROM channel_connectors c JOIN message_templates t ON c.channel = t.channel
-                JOIN template_versions v ON t.id = v.template_id AND v.version = t.current_version
-                WHERE c.channel = 'EMAIL' AND c.demo = 1 AND v.connector_id = c.id
-                ORDER BY t.id LIMIT 1
-                """);
+        long segment =
+                jdbc.queryForObject(
+                        "SELECT id FROM segments WHERE name = ?", Long.class, segmentName);
+        var email =
+                jdbc.queryForMap(
+                        """
+                        SELECT c.id AS connector, t.id AS template, t.current_version AS version
+                        FROM channel_connectors c JOIN message_templates t ON c.channel = t.channel
+                        JOIN template_versions v ON t.id = v.template_id AND v.version = t.current_version
+                        WHERE c.channel = 'EMAIL' AND c.demo = 1 AND v.connector_id = c.id
+                        ORDER BY t.id LIMIT 1
+                        """);
         var starter = UUID.randomUUID();
         var send = UUID.randomUUID();
         var check = UUID.randomUUID();
-        var graph = """
+        var graph =
+                """
                 {
                   "mode": "PUBLISH",
                   "graph": {
@@ -133,11 +209,28 @@ class JourneyGraphMySqlSmokeTest {
                     ]
                   }
                 }
-                """.formatted(segment, starter, send, email.get("connector"), email.get("template"),
-                email.get("version"), check, starter, send, send, check, check, check);
+                """
+                        .formatted(
+                                segment,
+                                starter,
+                                send,
+                                email.get("connector"),
+                                email.get("template"),
+                                email.get("version"),
+                                check,
+                                starter,
+                                send,
+                                send,
+                                check,
+                                check,
+                                check);
 
-        mvc.perform(post("/api/v1/journey-graphs/validate").contentType(MediaType.APPLICATION_JSON).content(graph))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.valid").value(true))
+        mvc.perform(
+                        post("/api/v1/journey-graphs/validate")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(graph))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.issues").isEmpty())
                 .andExpect(jsonPath("$.interactionSources." + check).value(send.toString()));
     }

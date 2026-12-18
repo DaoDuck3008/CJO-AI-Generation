@@ -1,14 +1,17 @@
 package com.example.cjoagent.layer.application.service;
 
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.example.cjoagent.layer.application.port.outbound.CampaignAndPromptRepositoryPort;
 import com.example.cjoagent.layer.domain.model.Campaign;
 import com.example.cjoagent.layer.domain.model.PageQuery;
 import com.example.cjoagent.layer.domain.model.PageResult;
-import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -23,14 +26,19 @@ public class CampaignService {
 
     /** Tìm Campaign theo UUID. */
     public Campaign get(UUID id) {
-        return campaigns.findCampaign(id).orElseThrow(() ->
-                JourneyRequestException.missing("CAMPAIGN_NOT_FOUND", "Không tìm thấy Campaign."));
+        return campaigns
+                .findCampaign(id)
+                .orElseThrow(
+                        () ->
+                                JourneyRequestException.missing(
+                                        "CAMPAIGN_NOT_FOUND", "Không tìm thấy Campaign."));
     }
 
     /** Tạo Campaign với tên đã chuẩn hóa. */
     @Transactional
     public Campaign create(String name) {
-        return campaigns.insertCampaign(new Campaign(UUID.randomUUID(), normalizeName(name, "name", "Campaign")));
+        return campaigns.insertCampaign(
+                new Campaign(UUID.randomUUID(), normalizeName(name, "name", "Campaign")));
     }
 
     /** Cập nhật tên Campaign, giữ nguyên ID và các Journey đi kèm. */
@@ -44,7 +52,8 @@ public class CampaignService {
     static String normalizeName(String raw, String field, String label) {
         var name = raw == null ? "" : raw.strip();
         if (name.isEmpty() || name.codePointCount(0, name.length()) > 255) {
-            throw JourneyRequestException.invalid(field, "Tên " + label + " cần từ 1 đến 255 ký tự.");
+            throw JourneyRequestException.invalid(
+                    field, "Tên " + label + " cần từ 1 đến 255 ký tự.");
         }
         return name;
     }

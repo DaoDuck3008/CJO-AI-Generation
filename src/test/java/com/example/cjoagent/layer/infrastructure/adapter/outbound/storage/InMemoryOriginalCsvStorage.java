@@ -7,13 +7,15 @@ import java.io.InputStream;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
 import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStorage;
 
 final class InMemoryOriginalCsvStorage implements OriginalCsvStorage {
     private final Map<String, byte[]> objects = new ConcurrentHashMap<>();
 
     @Override
-    public boolean create(UUID importId, InputStream content, long contentLength) throws IOException {
+    public boolean create(UUID importId, InputStream content, long contentLength)
+            throws IOException {
         String key = OriginalCsvStorage.objectKey(importId);
         byte[] bytes = content.readAllBytes();
         if (bytes.length != contentLength) {

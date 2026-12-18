@@ -1,11 +1,14 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
-import com.example.cjoagent.layer.application.service.ChannelResources;
-import com.example.cjoagent.layer.application.service.ChannelResources.*;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+
+import com.example.cjoagent.layer.application.service.ChannelResources;
+import com.example.cjoagent.layer.application.service.ChannelResources.*;
+
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -36,7 +39,8 @@ public class ChannelResourceController {
     @PutMapping("/channel-connectors/{id}")
     public Connection updateConnection(@PathVariable Long id, @RequestBody ConnectionInput input) {
         var connection = resources.saveConnection(id, input);
-        LocalOperationLog.completed(id == null ? "create" : "update", "channel_connector", connection.id());
+        LocalOperationLog.completed(
+                id == null ? "create" : "update", "channel_connector", connection.id());
         return connection;
     }
 
@@ -48,7 +52,8 @@ public class ChannelResourceController {
 
     /** Đọc mẫu theo ID. Có thể truyền số phiên bản để xem nội dung lịch sử. */
     @GetMapping("/message-templates/{id}")
-    public Template template(@PathVariable long id, @RequestParam(required = false) Integer version) {
+    public Template template(
+            @PathVariable long id, @RequestParam(required = false) Integer version) {
         return resources.template(id, version);
     }
 
@@ -63,7 +68,8 @@ public class ChannelResourceController {
     @PutMapping("/message-templates/{id}")
     public Template updateTemplate(@PathVariable Long id, @RequestBody TemplateInput input) {
         var template = resources.saveTemplate(id, input);
-        LocalOperationLog.completed(id == null ? "create" : "update", "message_template", template.id());
+        LocalOperationLog.completed(
+                id == null ? "create" : "update", "message_template", template.id());
         return template;
     }
 
@@ -71,7 +77,8 @@ public class ChannelResourceController {
     @PostMapping("/message-templates/preview")
     public Preview preview(@RequestBody PreviewInput input) {
         if (input.template() == null) {
-            throw new com.example.cjoagent.layer.domain.model.ProfileValues.Invalid("template", "Cần có cấu hình mẫu.");
+            throw new com.example.cjoagent.layer.domain.model.ProfileValues.Invalid(
+                    "template", "Cần có cấu hình mẫu.");
         }
         return resources.preview(input.template(), input.profileId());
     }

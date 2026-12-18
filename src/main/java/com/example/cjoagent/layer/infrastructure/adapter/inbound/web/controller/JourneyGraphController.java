@@ -1,15 +1,17 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.example.cjoagent.layer.application.service.JourneyGraphValidator;
 import com.example.cjoagent.layer.application.service.JourneyTimeService;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation.Mode;
 import com.fasterxml.jackson.databind.JsonNode;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/journey-graphs")
@@ -23,7 +25,9 @@ public class JourneyGraphController {
     @PostMapping("/validate")
     public JourneyGraphValidation validateGraph(@RequestBody JsonNode body) {
         var request = reader.read(body, ValidationRequest.class, "");
-        if (request == null || request.mode() == null) throw reader.invalidJson("mode", null);
+        if (request == null || request.mode() == null) {
+            throw reader.invalidJson("mode", null);
+        }
         return validator.validate(reader.readGraph(request.graph()), request.mode());
     }
 
@@ -31,8 +35,12 @@ public class JourneyGraphController {
     @PostMapping("/resolve-time")
     public TimeResponse resolveTime(@RequestBody JsonNode body) {
         var request = reader.read(body, ResolveTimeRequest.class, "");
-        if (request == null) throw reader.invalidJson("", null);
-        var resolved = times.resolveLocalTime(request.timeZone(), request.localDateTime(), request.offset());
+        if (request == null) {
+            throw reader.invalidJson("", null);
+        }
+        var resolved =
+                times.resolveLocalTime(
+                        request.timeZone(), request.localDateTime(), request.offset());
         return new TimeResponse(resolved.instant().toString(), resolved.offset());
     }
 

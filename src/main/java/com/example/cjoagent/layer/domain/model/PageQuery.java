@@ -2,7 +2,8 @@ package com.example.cjoagent.layer.domain.model;
 
 public record PageQuery(String text, int page, int pageSize, Direction direction) {
     public enum Direction {
-        ASC, DESC
+        ASC,
+        DESC
     }
 
     public long offset() {
