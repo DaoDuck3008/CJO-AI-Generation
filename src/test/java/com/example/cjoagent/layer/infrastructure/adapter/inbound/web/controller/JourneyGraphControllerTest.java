@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.example.cjoagent.layer.application.service.JourneyGraphValidator;
+import com.example.cjoagent.layer.application.service.JourneyTimeService;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation.Issue;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation.Mode;
@@ -31,7 +32,9 @@ class JourneyGraphControllerTest {
     private static final UUID SOURCE_ID = UUID.fromString("87654321-1234-1234-1234-123456789abc");
     private final JourneyGraphValidator validator = mock(JourneyGraphValidator.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-                    new JourneyGraphController(validator, new ObjectMapper().findAndRegisterModules()))
+                    new JourneyGraphController(validator,
+                            new JourneyGraphRequestReader(new ObjectMapper().findAndRegisterModules()),
+                            new JourneyTimeService()))
             .setControllerAdvice(new ApiExceptionHandler()).addFilters(new RequestIdFilter()).build();
 
     @Test

@@ -6,6 +6,7 @@ import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase.
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.application.service.ProfileService;
+import com.example.cjoagent.layer.application.service.JourneyRequestException;
 import com.example.cjoagent.layer.application.service.SegmentService;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
 import java.net.URI;
@@ -27,7 +28,10 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @Slf4j
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
-    /** Chuyển lỗi nghiệp vụ đã biết thành HTTP status, mã lỗi và thông tin trường tương ứng. */
+    /**
+     * Chuyển lỗi nghiệp vụ đã biết thành HTTP status, mã lỗi và thông tin trường
+     * tương ứng.
+     */
     @ExceptionHandler({ DraftException.class, PromptException.class, Invalid.class, ProfileService.Conflict.class,
             ProfileImports.DuplicateField.class, ProfileImports.Missing.class, ProfileIndex.Unavailable.class,
             SegmentService.NotFound.class, QueueUnavailable.class, MultipartException.class })
@@ -89,7 +93,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, headers, status, request);
     }
 
-    /** Giữ hợp đồng của lỗi HTTP Spring đã nhận diện. Đưa lỗi ngoài dự kiến về phản hồi 500. */
+    /** Trả lỗi Campaign, Journey và lịch theo hợp đồng ProblemDetail chung. */
+    @ExceptionHandler(JourneyRequestException.class)
+    public ResponseEntity<Object> journey(JourneyRequestException ex, WebRequest request) {
+        var status = switch (ex.kind()) {
+            case BAD_REQUEST -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_ENTITY;
+        };
+        var problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        problem.setProperty("code", ex.code());
+        ex.details().forEach(problem::setProperty);
+        return handleExceptionInternal(ex, problem, HttpHeaders.EMPTY, status, request);
+    }
+
+    /**
+     * Giữ hợp đồng của lỗi HTTP Spring đã nhận diện. Đưa lỗi ngoài dự kiến về phản
+     * hồi 500.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> unexpected(Exception ex, WebRequest request) {
         if (ex instanceof ErrorResponse error) {
@@ -99,7 +121,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Chuẩn hóa lỗi Spring MVC thành ProblemDetail và đính kèm request ID để tra log.
+     * Chuẩn hóa lỗi Spring MVC thành ProblemDetail và đính kèm request ID để tra
+     * log.
      * Thông tin lỗi kỹ thuật nằm trong log, còn phản hồi 500 dùng nội dung chung.
      */
     @Override

@@ -2,6 +2,7 @@ import {
   ContactRound,
   FileUp,
   Layers3,
+  Megaphone,
   Send,
   SlidersHorizontal,
 } from "lucide-react";
@@ -19,6 +20,10 @@ export const adminGroups = [
       { href: "/profiles/imports", label: "Nhập CSV", icon: FileUp },
       { href: "/segments", label: "Segment", icon: Layers3 },
     ],
+  },
+  {
+    label: "Chiến dịch",
+    items: [{ href: "/campaigns", label: "Campaign", icon: Megaphone }],
   },
   {
     label: "Kênh gửi",

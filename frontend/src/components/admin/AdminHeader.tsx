@@ -9,21 +9,30 @@ import { currentAdminItem } from "./navigation";
 export function AdminHeader() {
   const pathname = usePathname();
   const section = currentAdminItem(pathname);
-  const isNested = section && pathname !== section.href;
+  const isJourneyRoute = pathname.startsWith("/journeys");
+  const effectiveSection = isJourneyRoute
+    ? { href: "/campaigns", label: "Campaign" }
+    : section;
+  const isNested = effectiveSection && pathname !== effectiveSection.href;
   const resource = pathname.split("/")[2];
   const channelPage =
     resource === "email" || resource === "zns" || resource === "connections"
       ? resourceLabels[resource]
       : undefined;
   const profilePage = pathname.endsWith("/new") ? "Tạo mới" : "Đợt nhập";
-  const page =
-    section?.href === "/channel-resources"
-      ? channelPage
-      : section?.href === "/segments"
-        ? pathname.endsWith("/new")
-          ? "Tạo mới"
-          : "Chỉnh sửa"
-        : profilePage;
+  const page = isJourneyRoute
+    ? pathname.endsWith("/new")
+      ? "Tạo Journey"
+      : "Chi tiết Journey"
+    : effectiveSection?.href === "/campaigns"
+      ? "Chi tiết Campaign"
+      : effectiveSection?.href === "/channel-resources"
+        ? channelPage
+        : effectiveSection?.href === "/segments"
+          ? pathname.endsWith("/new")
+            ? "Tạo mới"
+            : "Chỉnh sửa"
+          : profilePage;
 
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-line bg-surface px-4 lg:px-6">
@@ -38,11 +47,11 @@ export function AdminHeader() {
           className="hidden text-slate-400 sm:block"
         />
         <Link
-          href={section?.href ?? "/profiles"}
+          href={effectiveSection?.href ?? "/profiles"}
           className="font-medium text-foreground hover:text-primary"
           aria-current={isNested ? undefined : "page"}
         >
-          {section?.label ?? "Hồ sơ"}
+          {effectiveSection?.label ?? "Hồ sơ"}
         </Link>
         {isNested && page && (
           <>

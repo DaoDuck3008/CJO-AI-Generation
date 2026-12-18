@@ -7,7 +7,7 @@
 | [01. Refactor nền tảng CJO AI Agent](01-refactor-cjo-ai-agent.md) | Hoàn thành |
 | [02. Hạ tầng local và thiết kế dữ liệu](02-foundation-and-storage.md) | Hoàn thành |
 | [03. Hồ sơ, segment và tài nguyên gửi](03-data-and-channel-resources.md) | Hoàn thành |
-| [04. Journey editor và phát hành](04-journey-editor-and-publishing.md) · [Plan Bước 1](04-journey-editor-and-publishing/01-graph-contract-and-storage.md) | Sẵn sàng |
+| [04. Journey editor và phát hành](04-journey-editor-and-publishing.md) · [Plan từng bước](04-journey-editor-and-publishing.md#các-bước-triển-khai) | Đang thực hiện |
 | [05. Bộ thực thi và theo dõi](05-journey-runtime.md) | Đề xuất |
 | [06. Gửi Email/ZNS và nhận sự kiện thật](06-live-channels-and-events.md) | Đề xuất |
 | [07. Agent dùng công cụ](07-agent-tool-calling.md) | Đề xuất |
@@ -17,4 +17,4 @@ Khi thêm plan, lưu tại đây theo tên `NN-chu-de.md` và cập nhật bản
 
 Kế hoạch xuyên phase [Thiết kế lại frontend CJO theo tham chiếu CDP](frontend-redesign-cdp.md) đang ở trạng thái **Đang thực hiện**.
 
-Mỗi plan cần ghi mục tiêu, phạm vi, quyết định đang áp dụng, phụ thuộc còn mở, các bước, tiêu chí nghiệm thu và bằng chứng kiểm thử. Trong quá trình làm, cập nhật tiến độ ở cùng file để phiên AI khác biết phần nào có thể tiếp tục. Khi người dùng đổi một quyết định chung, cập nhật cả tài liệu phạm vi hoặc kiến trúc tương ứng.
+Mỗi plan cần ghi mục tiêu, phạm vi, quyết định đang áp dụng, phụ thuộc còn mở, các bước, tiêu chí nghiệm thu và bằng chứng kiểm thử. Sau mỗi bước, cập nhật cùng file phần kết quả triển khai, trang và chức năng, thao tác đã kiểm chứng, bằng chứng kiểm thử, phần chưa xác minh và phạm vi giao cho bước sau. Khi người dùng đổi một quyết định chung, cập nhật cả tài liệu phạm vi hoặc kiến trúc tương ứng.

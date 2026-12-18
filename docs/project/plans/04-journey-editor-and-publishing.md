@@ -1,6 +1,6 @@
 # 04. Journey Editor và phát hành
 
-**Trạng thái: Sẵn sàng.** Phase 03 đã bàn giao catalog MySQL, hồ sơ Elasticsearch, Segment và tài nguyên gửi có phiên bản. Phase 04 bàn giao editor để người vận hành dựng Journey bằng tay, lưu và mở lại bản nháp, xem trước rồi phát hành một cấu hình chạy hiện hành cho mỗi Journey. Scheduler, ghi danh và điều khiển lượt chạy thuộc Phase 05. Gửi thật thuộc Phase 06. Áp dụng bản nháp AI vào editor thuộc Phase 07.
+**Trạng thái — Đang thực hiện.** Bước 1 đã hoàn thành, Bước 2 đã triển khai và có bằng chứng kiểm tra API/route. Phase 03 đã bàn giao catalog MySQL, hồ sơ Elasticsearch, Segment và tài nguyên gửi có phiên bản. Phase 04 bàn giao editor để người vận hành dựng Journey bằng tay, lưu và mở lại bản nháp, xem trước rồi phát hành một cấu hình chạy hiện hành cho mỗi Journey. Scheduler, ghi danh và điều khiển lượt chạy thuộc Phase 05. Gửi thật thuộc Phase 06. Áp dụng bản nháp AI vào editor thuộc Phase 07.
 
 ## Quyết định đã chốt
 
@@ -32,12 +32,16 @@ Dùng [catalog Phase 03](03-data-and-channel-resources.md#kết-quả-bước-5)
 
 ### Bước 2 — Campaign, wizard và API bản nháp
 
+[Plan thực thi Bước 2](04-journey-editor-and-publishing/02-campaign-wizard-and-draft-api.md)
+
 - Thêm màn quản lý Campaign/Journey và wizard dùng mẫu giao diện đã chốt. Bước chọn Segment hỗ trợ nhiều mục. Bước lịch khởi tạo hoặc cập nhật Starter cùng cấu hình mà canvas sẽ đọc.
 - Cung cấp API danh sách, chi tiết Journey, tạo bản nháp, lưu theo `revision` và mở bản nháp từ cấu hình đã phát hành. Khi revision cũ, trả xung đột và giữ dữ liệu người dùng đang chỉnh để đối chiếu. Khi mở chỉnh sửa lần nữa, dùng lại bản nháp đang có.
 
 **Đầu ra.** Luồng **Tạo → Lưu bản nháp → Mở lại → Mở canvas**. Nghiệm thu bằng hai tab lưu cùng revision và giữ duy nhất một bản nháp.
 
 ### Bước 3 — Canvas và biểu mẫu tám loại node
+
+[Plan thực thi Bước 3](04-journey-editor-and-publishing/03-journey-canvas-and-node-forms.md)
 
 | Nhóm | Hành vi và cấu hình |
 | --- | --- |
@@ -55,6 +59,8 @@ Với luồng **Email nhắc lịch → Chờ → CHECK_INTERACTION**, bước n
 
 ### Bước 4 — Xem trước và phát hành cấu hình chạy
 
+[Plan thực thi Bước 4](04-journey-editor-and-publishing/04-preview-and-publish.md)
+
 - Xem trước danh sách hồ sơ hợp nhất không trùng, các mốc lịch và nội dung từ đúng phiên bản mẫu mà node đã chọn. Nếu preview Segment lỗi, báo lỗi có thể thử lại để người dùng biết lý do chưa phát hành.
 - Khi phát hành, kiểm tra lại graph, revision, kết nối–kênh–mẫu và tập hồ sơ khớp với chính biểu thức chuẩn bị lưu snapshot. Thực hiện truy vấn ES ngoài giao dịch ghi. Trong giao dịch ngắn, khóa Journey và xác minh lại revision bản nháp, dấu phát hành hiện tại, biểu thức Segment và điều kiện thay cấu hình. Ghi đè cấu hình chạy bằng graph, lịch, bản sao biểu thức Segment, tham chiếu mẫu và ID bước gửi nguồn của mỗi `CHECK_INTERACTION`. Đóng bản nháp đã phát hành và ghi nhật ký cùng giao dịch. Giữ dấu chỉnh sửa duy nhất qua các lần mở bản nháp để đề xuất AI cũ không áp dụng được nhầm. Khi dữ liệu thay đổi giữa hai bước hoặc còn lượt đang chạy, báo xung đột và giữ bản nháp. Phase 05 nối điều kiện này vào hàng đợi và ghi danh thực tế.
 - Thêm API và màn chỉ đọc cho cấu hình đang phát hành. Tách rõ **Lưu bản nháp** và **Phát hành**. Hiện nhãn giả lập khi cấu hình dùng kết nối demo. Khi phát hành bị chặn, hiển thị trạng thái ghi danh và lý do. Các điều khiển runtime thuộc Phase 05.
@@ -62,6 +68,8 @@ Với luồng **Email nhắc lịch → Chờ → CHECK_INTERACTION**, bước n
 **Đầu ra.** Xem trước, phát hành và đọc cấu hình hiện hành. Nghiệm thu bằng việc sửa bản nháp, Segment và mẫu sau lần phát hành đầu. Cấu hình chạy giữ biểu thức và phiên bản mẫu đã chọn tới lần phát hành tiếp theo. Lần phát hành bị chặn giữ nguyên cấu hình chạy. Lần phát hành thành công thay cấu hình trong một giao dịch.
 
 ### Bước 5 — Nghiệm thu và bàn giao
+
+[Plan thực thi Bước 5](04-journey-editor-and-publishing/05-acceptance-and-runtime-handoff.md)
 
 - Thử hai Journey dựng tay cho **bảo dưỡng** và **tư vấn**. Dùng graph nhỏ bổ sung để bao phủ các loại node còn lại. Kiểm tra Segment trùng hồ sơ, lịch trùng mốc, cuối tháng, nhánh kết thúc, tham chiếu sai kênh, xung đột revision, Segment rỗng và lỗi ES.
 - Thử `CHECK_CONDITION` có nhiều nhánh cùng khớp, đổi thứ tự, không có nhánh khớp, vượt giới hạn và cạnh tham chiếu nhánh đã xóa. Kiểm tra cấu hình và thứ tự còn nguyên khi mở lại bản nháp hoặc đọc cấu hình đang phát hành. Bàn giao ca chọn nhánh đầu tiên khớp và nhánh mặc định cho kiểm thử runtime.
