@@ -35,7 +35,7 @@ description: Implement, refactor, or review Spring Boot backend in cjo-ai-agent 
 ## Kiểm chứng và bàn giao
 
 - Chạy `mvn verify` và các smoke phù hợp với thay đổi. Ghi rõ ca opt-in đã chạy hoặc bị bỏ qua. Dùng adapter mẫu và DB thử riêng; gửi thật cần người nhận thử được cấu hình và người dùng cho phép.
-- Khi người dùng yêu cầu dọn ca test tạm, hoàn tất kiểm chứng rồi dọn đúng phần bổ sung đó. Giữ test sẵn có và phần cập nhật cần để chúng tiếp tục chạy. Kiểm tra lại build sau khi dọn.
+- Theo quyết định của người dùng, `src/test` chỉ giữ `.gitkeep` trong Git. Tạo ca kiểm thử tạm khi cần, chạy và ghi bằng chứng vào plan, rồi xóa các file test tạm sau khi xác minh. Kiểm tra lại build sau khi dọn. Khi không có test trong checkout, ghi rõ số ca thực sự chạy.
 - Sau mỗi bước, cập nhật plan với tệp/chức năng đã triển khai, API hoặc trang liên quan, kiểm chứng thực tế, giới hạn còn lại và phần bàn giao. Phân biệt kiểm tra HTTP với thao tác trình duyệt. Dọn tài nguyên thử do lượt làm việc tạo.
 
 ## Tham chiếu format

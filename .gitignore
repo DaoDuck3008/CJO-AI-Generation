@@ -9,3 +9,5 @@
 !/prompts/v5.md
 /docs/project/_local/
 /images
+/src/test/*
+!/src/test/.gitkeep
