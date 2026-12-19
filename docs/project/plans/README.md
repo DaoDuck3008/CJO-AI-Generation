@@ -10,7 +10,7 @@ Quy tắc và kết quả [chuẩn hóa backend](backend-code-style.md) đã đ�
 | [02. Hạ tầng local và thiết kế dữ liệu](02-foundation-and-storage.md) | Hoàn thành |
 | [03. Hồ sơ, segment và tài nguyên gửi](03-data-and-channel-resources.md) | Hoàn thành |
 | [04. Journey editor và phát hành](04-journey-editor-and-publishing.md) · [Plan từng bước](04-journey-editor-and-publishing.md#các-bước-triển-khai) | Đang thực hiện |
-| [05. Bộ thực thi và theo dõi](05-journey-runtime.md) | Đề xuất |
+| [05. Bộ thực thi và theo dõi](05-journey-runtime.md) · [Plan từng bước](05-journey-runtime.md#các-bước-triển-khai) | Đề xuất |
 | [06. Gửi Email/ZNS và nhận sự kiện thật](06-live-channels-and-events.md) | Đề xuất |
 | [07. Agent dùng công cụ](07-agent-tool-calling.md) | Đề xuất |
 | [08. Triển khai và nghiệm thu](08-deploy-and-acceptance.md) | Đề xuất |

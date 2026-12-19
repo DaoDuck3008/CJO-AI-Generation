@@ -46,6 +46,8 @@ Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến 
 - Ghi lần gửi và mã nhà cung cấp để đối soát. Dùng cùng khóa chống gửi trùng cho các lần thử nếu provider hỗ trợ. Với phản hồi không rõ, đối soát trước khi gửi lại. Xử lý webhook lặp dựa trên định danh sự kiện và ghi trạng thái có bằng chứng.
 - Kiểm thử với ít nhất hai instance: một kỳ chỉ tạo một lượt, có thể tiếp quản lượt quét khi instance giữ khóa dừng, worker khác khôi phục được tác vụ, và phản hồi không rõ không dẫn đến gửi lại mù.
 
+- Trong Phase 05, scheduler mở kỳ và chốt danh sách từ ES. Worker quét tác vụ đến hạn trong MySQL theo nhịp riêng. Hạn chờ lưu trong cơ sở dữ liệu để tiếp tục sau restart. Chính sách retry và giới hạn gửi giả lập nằm trong [mô hình thực thi Phase 05](plans/05-journey-runtime/00-execution-model.md).
+
 ## Tích hợp
 
 - **DeepSeek.** Dùng API Chat Completions và Spring RestClient hiện có. Backend khai báo `tools`, nhận `tool_calls`, kiểm tra quyền và tham số, gọi service Java đã đăng ký, nối message `tool` với `tool_call_id` tương ứng và gửi tiếp lịch sử trong request mới. Giới hạn số lượt và thời gian. Tách bản đề xuất của AI khỏi bản nháp được người dùng áp dụng và cấu hình đang phát hành.

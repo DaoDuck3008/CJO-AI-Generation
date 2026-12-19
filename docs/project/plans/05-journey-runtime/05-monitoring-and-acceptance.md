@@ -1,0 +1,55 @@
+# Phase 05 · Bước 5 — Theo dõi và nghiệm thu
+
+**Trạng thái — Đề xuất.** [Phase 05](../05-journey-runtime.md) · [Thiết kế frontend](../frontend-redesign-cdp.md)
+
+## Mục tiêu và điểm nối với repo
+
+Cho người vận hành đọc kỳ, node và lịch sử từng khách từ JourneyDetail và màn published. Dữ liệu thử dùng seed và adapter giả lập.
+
+## Backend, frontend và thứ tự triển khai
+
+1. Từ Journey Detail và màn published, mở lịch sử các kỳ theo mốc, dấu publish và trạng thái. Từ kỳ vào canvas chỉ đọc và danh sách khách. Panel node hiển thị đang chờ/đã qua/lỗi. Panel khách hiện tiến độ, giờ đến hạn, lý do rẽ nhánh, các lần gửi và sự kiện. Nút runtime dùng hành động khả dụng từ API và modal xác nhận hiện có.
+2. Định nghĩa số liệu trước khi vẽ. Đếm riêng hồ sơ khớp, ghi danh, bỏ qua, kết thúc, lỗi và còn hoạt động. Đếm lần gửi theo operation/attempt phù hợp từng trường hiển thị. API lọc/sắp xếp trước phân trang và có thứ tự ổn định. Dùng `ProblemDetail`, trạng thái tải/rỗng/lỗi và mã tra cứu. Hiện rõ kết quả mô phỏng.
+3. Đo độ sâu queue, tuổi task quá hạn có thể chạy, số lease hết hạn, lỗi ES và gửi chưa rõ. Dùng ID tương quan trong log, giữ người nhận và nội dung gửi thô ngoài log. Kiểm tra health để biết MySQL/Redis/ES nào chưa sẵn sàng.
+
+## Ma trận nghiệm thu
+
+4. Nghiệm thu qua UI hai kịch bản. **Bảo dưỡng** chạy một lần, Email → chờ thời lượng → xác nhận nghiệp vụ → ZNS dự phòng. **Tư vấn** chạy định kỳ, Email → chờ đến mốc → kiểm tra click → ZNS dự phòng. Thêm graph CHECK_CONDITION để đủ tám node. Trong hai kịch bản, tạo tương tác trước khi bỏ qua chờ cho một khách và để khách kia theo nhánh còn lại.
+5. Chạy hai tiến trình dùng chung MySQL, Redis và ES thử. Dừng một tiến trình khi giữ khóa quét và khi giữ quyền task. Đối chiếu tính duy nhất, phục hồi, số liệu, tình huống chưa rõ và tất cả cuộc đua ở Bước 4. Chạy Maven verify bằng JDK 21, kiểm tra format/typecheck/build frontend và thao tác desktop/tablet bằng bàn phím. Theo quy ước repo, chạy ca backend tạm rồi dọn file, ghi số ca đã chạy và kiểm tra lại build.
+
+## Bằng chứng cần lưu
+
+Ghi môi trường, URL, ID Journey/publication/run, số liệu DB/API, ảnh hoặc thao tác UI, lỗi có chủ đích và kết quả hồi phục. Trước khi đóng phase, xác nhận các ca chưa nghiệm thu UI từ Phase 04 nếu chúng ảnh hưởng luồng published. Bàn giao hợp đồng adapter, trạng thái đối soát và sự kiện cho Phase 06.
+
+## API đọc và tệp backend
+
+Tiền tố `/api/v1/journeys/{id}`. Danh sách nhận bộ lọc trước phân trang, sắp theo mốc và có ID làm tiêu chí phụ.
+
+| Route | Dữ liệu |
+| --- | --- |
+| `GET /runs` | Danh sách kỳ, dấu publish, mốc, trạng thái, lý do và tổng hồ sơ khớp/ghi danh/bỏ qua. Lọc theo trạng thái và khoảng ngày. |
+| `GET /runs/{runId}` | Tổng hợp trạng thái khách và số liệu theo node, gồm số đang chờ, đi qua, lỗi và trạng thái gửi. Giữ riêng operation và attempt. |
+| `GET /runs/{runId}/graph` | Graph chỉ đọc từ snapshot được ghim vào kỳ, dùng được sau khi phát hành lại. |
+| `GET /runs/{runId}/enrollments` | Danh sách khách với trạng thái, bước hiện hành, hạn chờ và lý do kết thúc. Lọc theo node/trạng thái và tìm theo ID hồ sơ. |
+| `GET /runs/{runId}/enrollments/{enrollmentId}` | Timeline bước, quyết định nhánh, sự kiện, yêu cầu gửi/lần thử và quyền bỏ qua chờ. |
+
+**Thêm** `JourneyRunQueryService.java`, `JourneyRunQueryPort.java`, `MySqlJourneyRunQueryRepository.java` và `JourneyRunController.java` theo lớp hiện có. Dùng read model riêng cho summary, node metrics và timeline. Thêm health và metrics runtime qua Actuator, kiểm tra dependency trước khi thêm và giữ endpoint quản trị local. Truy vấn từ bảng các bước trước, đo truy vấn với dữ liệu mẫu trước khi thêm chỉ mục mới.
+
+## Màn hình và tệp frontend
+
+| Màn hình | File dự kiến và thao tác |
+| --- | --- |
+| Lịch sử kỳ | **Thêm** `src/app/(admin)/journeys/[id]/runs/page.tsx` và `JourneyRunList.tsx`. Lọc kỳ, xem mốc dự kiến, trạng thái, lý do, số khách và mở chi tiết. |
+| Chi tiết kỳ | **Thêm** `src/app/(admin)/journeys/[id]/runs/[runId]/page.tsx` và `JourneyRunDetail.tsx`. Canvas chỉ đọc dùng lại `JourneyCanvas.tsx`, node có số liệu và drawer. Bảng khách lọc theo node/trạng thái. |
+| Chi tiết khách | **Thêm** `JourneyEnrollmentDrawer.tsx`. Timeline từng bước, nút bỏ qua chờ và form tạo sự kiện trong chế độ giả lập. Tải lại dữ liệu sau thao tác, xử lý trạng thái cũ với 409. |
+| Điểm vào | **Sửa** `JourneyDetail.tsx`, `JourneyPublication.tsx` để mở lịch sử kỳ. **Mở rộng** `src/lib/api/journeyRuntime.ts` cho API đọc và event thử. |
+
+Các component đặt dưới `frontend/src/components/journeys/`. Kiểm tra route sau reload, focus drawer, đọc bằng bàn phím, desktop và tablet. Hiển thị loading, rỗng, lỗi và thử lại theo mẫu hiện có.
+
+## Bàn giao
+
+Phase 06 nhận hợp đồng adapter gửi, đối soát và sự kiện. Ghi môi trường, ca đã chạy và ca chưa xác minh.
+
+## Kết quả triển khai
+
+Chưa triển khai. Sau bước này, ghi tệp hoặc trang đã bàn giao, thao tác đã kiểm chứng, bằng chứng và phạm vi chưa xác minh.
