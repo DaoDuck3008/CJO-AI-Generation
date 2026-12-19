@@ -6,7 +6,7 @@
 2. Chuẩn bị hồ sơ mẫu, phạm vi truy cập quản trị, segment, template và người nhận được phép. Dùng các template ZNS đã duyệt đúng mục đích. Bật cấu hình gửi thật chỉ ở đợt nghiệm thu được phép. Giữ bộ kiểm thử tự động chạy được với adapter giả.
 3. Chạy kịch bản **bảo dưỡng**. Tạo đề xuất AI, áp dụng trên canvas và phát hành. Một người thử xác nhận từ email, một người chưa xác nhận. Kiểm tra hai nhánh và quan sát ZNS thật ở nhánh phù hợp.
 4. Chạy kịch bản **tư vấn**. Gửi email xem lịch, thực hiện click ở một hồ sơ và bỏ qua chờ khi cần để kiểm tra nhanh. Hồ sơ chưa click đi nhánh ZNS. Xác minh agent đọc kết quả và UI thể hiện đầy đủ từng bước.
-5. Tổng hợp bằng chứng đã kiểm thử theo ma trận dưới đây. Ghi phiên bản chạy, môi trường, ID lượt, kết quả kỳ vọng/trực tiếp, giới hạn và cách chạy lại. Che thông tin liên hệ và secret trong bằng chứng chia sẻ.
+5. Tổng hợp bằng chứng đã kiểm thử theo ma trận dưới đây. Ghi dấu phát hành, môi trường, ID lượt, kết quả kỳ vọng/trực tiếp, giới hạn và cách chạy lại. Che thông tin liên hệ và secret trong bằng chứng chia sẻ.
 
 ## Khảo sát host HTTPS từ Phase 02
 
@@ -22,7 +22,7 @@
 | --- | --- |
 | Dữ liệu và UI | CSV tải lên, báo lỗi, segment đúng, nhật ký thao tác, canvas chỉnh tay và áp dụng diff AI |
 | Hành trình và lịch | Đủ 8 node, 2 kiểu starter và 2 kiểu chờ, hai kiểu kiểm tra, chốt segment đầu kỳ, chạy bù và quy tắc vào lại |
-| Phiên bản và điều khiển | V1/V2 giữ đúng graph, pause/resume, stop, bỏ qua chờ từng khách, restart và hai instance |
+| Phát hành và điều khiển | Chặn thay graph khi còn lượt hoạt động. Ngừng ghi danh và chạy hết hoặc dừng hẳn trước khi thay graph. Kiểm tra pause/resume, bỏ qua chờ từng khách, restart và hai instance. |
 | Gửi và phản hồi | Email/ZNS tới người thử, trạng thái đối chiếu được, click và xác nhận tách biệt, webhook lặp và retry có giới hạn |
 | Vận hành | Theo dõi lượt/node/khách, nhìn thấy lỗi và lý do đi nhánh, hướng dẫn chạy local/host, sao lưu và thử khôi phục |
 

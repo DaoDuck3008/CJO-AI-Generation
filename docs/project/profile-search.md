@@ -38,9 +38,38 @@ Ví dụ, dòng 4 đổi số điện thoại rồi tiến trình dừng ngay sa
 - Biểu thức Segment bản đầu có một danh sách điều kiện với một chế độ khớp chung là **Tất cả** hoặc **Bất kỳ**.
 - Khai báo mapping theo ID field với `dynamic: strict`, hoàn tất mapping field mới trước khi chấp nhận ghi. Khi đổi kiểu field đã có dữ liệu hoặc đang được tham chiếu, tạo field mới và giữ mapping cũ cho tới khi đối tượng sử dụng được thay thế. [Elastic về dynamic mapping](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dynamic)
 
+## Hợp đồng API Bước 3
+
+Các đường dẫn tính từ `/api/v1/segments`. Biểu thức gồm `mode` (`ALL` hoặc `ANY`) và từ 1 đến 30 `conditions`. Mỗi điều kiện có `fieldId`, `operator` và mảng chuỗi `values`. Toán tử `EMPTY` và `NOT_EMPTY` dùng mảng rỗng, `IN` nhận từ 1 đến 100 giá trị và các toán tử còn lại nhận một giá trị.
+
+| API | Hợp đồng |
+| --- | --- |
+| `GET /`, `GET /{id}` | Đọc danh sách và biểu thức hiện hành. |
+| `POST /`, `PUT /{id}` | Nhận `{ name, expression }`, kiểm tra theo CDPField và trả Segment đã lưu. |
+| `POST /preview` | Nhận trực tiếp biểu thức, cùng query param `after` và `limit` (1–100, mặc định 25). Trả `items` và `nextCursor` từ truy vấn ES. |
+
+Lỗi ở điều kiện dùng `field` dạng `conditions.0` cho điều kiện đầu tiên. Preview dùng dữ liệu có thể truy vấn tại thời điểm mỗi trang được tải. Khi ES tạm lỗi hoặc trả kết quả không hoàn chỉnh, API trả 503 để giao diện cho thử lại.
+
+## Hợp đồng API Bước 2
+
+Các đường dẫn dưới đây tính từ `/api/v1/profiles`. Lỗi dùng Problem Details, kèm `field` khi có thể gắn lỗi với ô nhập.
+
+| API | Hợp đồng |
+| --- | --- |
+| `GET /`, `GET /{id}` | Danh sách trả `items` và `nextCursor`, nhận `after` và `limit` từ 1 đến 100. Có thể tìm bằng `q` theo mã, họ tên, email hoặc điện thoại và lọc bằng `contact`. Chi tiết đọc từ ES theo ID SHA-256 của external_id. |
+| `GET /fields`, `POST /fields` | Liệt kê hoặc thêm CDPField bằng `code`, `label`, `type`, `required`. Thêm field bắt buộc khi kho hồ sơ trống. Kiểu được giữ ổn định theo ID. |
+| `POST /` | Tạo từng hồ sơ bằng `externalId` và `attributes` ánh xạ mã field sang chuỗi. Mã đã tồn tại trả lỗi tại `external_id`. |
+| `POST /imports`, `GET /imports/example` | Nhận multipart `file`, tối đa 5 MiB, 10.000 dòng dữ liệu, UTF-8. Trả đợt `PREVIEW` và cột nhận diện hoặc bị bỏ qua. Dòng đánh số theo record CSV, tiêu đề là dòng 1. |
+| `GET /imports`, `GET /imports/{id}`, `GET /imports/{id}/rows?after=0` | Danh sách 30 đợt gần nhất, trạng thái và kết quả từng dòng. Kết quả phân trang theo số dòng. Bản xem trước đọc và giải mã giá trị từ tệp gốc. |
+| `POST /imports/{id}/confirm`, `POST /imports/seed` | Xác nhận hoặc yêu cầu nạp fixture `profiles-v1`. Worker ghi tuần tự theo thời điểm xác nhận. API trả đợt để giao diện theo dõi. Gọi lại cùng phiên bản seed dùng lại đợt đã tạo. |
+
+Danh sách có `q`, `contact` hoặc `sort` dùng cursor theo mã hồ sơ. Giữ nguyên bộ lọc và thứ tự khi dùng `nextCursor`. `contact` nhận `ALL`, `HAS_EMAIL`, `HAS_PHONE` hoặc `NO_CONTACT`. `sort` nhận `EXTERNAL_ASC` hoặc `EXTERNAL_DESC`. Yêu cầu danh sách theo hợp đồng cũ tiếp tục dùng cursor theo ID SHA-256.
+
+Giá trị số nguyên và số thập phân được trả về dưới dạng chuỗi để giữ độ chính xác trên trình duyệt. Khi ES hoặc kho nguồn tạm lỗi, đợt đứng đầu đợi 5 giây trước khi thử tiếp. Tạo thủ công và thêm CDPField tạm chờ nếu còn đợt đã xác nhận. Worker dùng thứ tự đó để một thao tác đến sau không thay dấu ghi của dòng chưa đối soát.
+
 ## Scheduler chốt danh sách segment
 
-- Khi kỳ đến hạn, dùng bản sao điều kiện segment từ phiên bản hành trình để truy vấn hồ sơ hiện hành trong ES và lấy snapshot tìm kiếm tại lúc mở PIT. Duyệt hết trang bằng `search_after` theo `profile_id` ổn định, dùng PIT ID mới nhất được trả về. Lưu tạm theo kỳ và lần đánh giá, chỉ chốt ghi danh sau khi nhận đủ kết quả. [Elastic về PIT và phân trang](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
+- Khi kỳ đến hạn, dùng bản sao điều kiện Segment của cấu hình hành trình đang phát hành để truy vấn hồ sơ hiện hành trong ES và lấy snapshot tìm kiếm tại lúc mở PIT. Duyệt hết trang bằng `search_after` theo `profile_id` ổn định, dùng PIT ID mới nhất được trả về. Lưu tạm theo kỳ và lần đánh giá, chỉ chốt ghi danh sau khi nhận đủ kết quả và xác minh Journey vẫn mở ghi danh với cùng dấu phát hành. [Elastic về PIT và phân trang](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
 - Timeout, index hồ sơ chưa sẵn sàng, shard lỗi và PIT hết hạn là lỗi tạm thời của kỳ chưa ghi danh. Bỏ kết quả dở, chờ thử lại từ một truy vấn mới và áp dụng [cửa sổ chạy bù](scope.md#các-node-và-quy-tắc-thực-thi). Kết quả rỗng chỉ hợp lệ khi đã hoàn tất truy vấn thành công. Redis tiếp tục điều phối lượt quét và MySQL bảo vệ duy nhất theo hành trình và kỳ.
 - `CHECK_CONDITION` và lần chuẩn bị gửi đọc hồ sơ hiện hành từ ES theo ID. Lỗi truy cập ES đi theo retry lỗi tạm thời của node, giữ nguyên tiến độ và không quyết định nhánh hay chuẩn bị lượt gửi trong lần lỗi. Hồ sơ thực sự vắng được ghi là lỗi dữ liệu. Retry cùng lượt gửi dùng người nhận và nội dung đã chuẩn bị từ lần đầu. Xem [phạm vi thực thi](scope.md#các-node-và-quy-tắc-thực-thi).
 

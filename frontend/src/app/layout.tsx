@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Sidebar } from "@/shared/ui/sidebar";
+import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
+import { QueryProvider } from "@/components/providers/QueryProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,17 +10,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi">
+    // Extensions can change attributes on html before hydration.
+    <html lang="vi" suppressHydrationWarning>
       <body>
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-30 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">
-          Đến nội dung
-        </a>
-        <div className="flex min-h-dvh">
-          <Sidebar />
-          <main id="main" className="min-w-0 flex-1 px-4 py-10 sm:px-8 lg:px-12">
-            <div className="mx-auto max-w-6xl">{children}</div>
-          </main>
-        </div>
+        <QueryProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </QueryProvider>
       </body>
     </html>
   );

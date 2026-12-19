@@ -6,7 +6,7 @@ Phương án hiện tại gồm **Next.js + Spring Boot API/worker + MySQL + Ela
 
 | Thành phần | Trách nhiệm |
 | --- | --- |
-| MySQL | Lưu định nghĩa `cdp_fields`, metadata và kết quả từng dòng của đợt nạp, định nghĩa segment, template, connector, campaign, phiên bản, graph, danh sách ghi danh, tiến độ, tác vụ đến hạn, sự kiện, lần gửi và nhật ký. |
+| MySQL | Lưu định nghĩa `cdp_fields`, metadata và kết quả từng dòng của đợt nạp, định nghĩa segment, template và phiên bản mẫu, connector, campaign, graph, danh sách ghi danh, tiến độ, tác vụ đến hạn, sự kiện, lần gửi và nhật ký. |
 | Elasticsearch | Kho chính của hồ sơ, đồng thời phục vụ tra cứu và lọc segment. Mapping theo kiểu của `cdp_fields`. |
 | Redis | Điều phối lượt quét lịch bằng khóa có thời hạn giữa các instance. |
 | R2 Standard | Bucket riêng tư giữ CSV gốc mặc định 30 ngày, cấu hình theo môi trường. Hồ sơ trong Elasticsearch và metadata đợt nạp trong MySQL vẫn được giữ khi CSV hết hạn. |
@@ -21,7 +21,7 @@ CSV, seed và biểu mẫu tạo từng hồ sơ dùng chung đường ghi trự
 - Mỗi hồ sơ có một tài liệu ES. ID tài liệu được xác định từ `external_id` sau khi bỏ khoảng trắng hai đầu, giữ phân biệt hoa thường và số 0 đầu. Nhập lại cùng mã thì cập nhật cùng hồ sơ, kể cả khi email hoặc số điện thoại thay đổi.
 - Sau bước xem trước và xác nhận CSV, nhập các dòng hợp lệ và báo lỗi theo dòng. Nếu một `external_id` xuất hiện nhiều lần trong tệp, báo lỗi tất cả các dòng dùng mã đó. Xác nhận lại cùng đợt bỏ qua các dòng đã ghi thành công.
 - Với hồ sơ hiện có, cột vắng trong CSV giữ nguyên thuộc tính. Ô trống trong cột có mặt xóa giá trị tùy chọn. Ô trống của field bắt buộc hoặc giá trị sai kiểu làm dòng đó lỗi.
-- Mỗi field có một giá trị với kiểu text, số nguyên, số thập phân, boolean, ngày hoặc ngày giờ. Segment và `CHECK_CONDITION` chỉ khớp field thiếu khi dùng toán tử kiểm tra rỗng. Khi cần đổi kiểu field đã có dữ liệu hoặc đang được tham chiếu, tạo field mới và chuyển dữ liệu hoặc tham chiếu tường minh. Segment và phiên bản hành trình hiện có tiếp tục dùng field cũ cho tới khi được thay thế.
+- Mỗi field có một giá trị với kiểu text, số nguyên, số thập phân, boolean, ngày hoặc ngày giờ. Segment và `CHECK_CONDITION` chỉ khớp field thiếu khi dùng toán tử kiểm tra rỗng. Khi cần đổi kiểu field đã có dữ liệu hoặc đang được tham chiếu, tạo field mới và chuyển dữ liệu hoặc tham chiếu tường minh. Segment và cấu hình hành trình đang phát hành tiếp tục dùng field cũ cho tới khi được thay thế.
 - CSV dùng dấu chấm cho phần thập phân, `true`/`false` cho boolean và `YYYY-MM-DD` cho ngày. Ngày giờ phải có múi giờ hoặc độ lệch UTC và được chuẩn hóa về UTC khi lưu. Giá trị sai định dạng được báo theo dòng.
 - `CHECK_CONDITION` và lần chuẩn bị đầu tiên của `EMAIL`/`ZNS` đọc thuộc tính hiện hành từ ES khi chạy node. Các lần thử lại của cùng một lượt gửi dùng người nhận và nội dung đã chuẩn bị để đối soát. Lỗi ES tạm thời được thử lại theo quy tắc của node.
 - Nếu thiếu người nhận hoặc biến bắt buộc, node gửi ghi lỗi dữ liệu và kết thúc lượt của khách đó.
@@ -29,7 +29,7 @@ CSV, seed và biểu mẫu tạo từng hồ sơ dùng chung đường ghi trự
 ### Ghi và đọc Elasticsearch
 
 - Ghi hồ sơ cùng dấu thao tác của dòng nạp trong ES. Sau khi xác nhận hồ sơ tìm kiếm được, ghi kết quả thành công ở MySQL. Worker tiếp quản dùng dấu đó để hoàn tất dòng còn dở. Chi tiết cách ghi, ánh xạ kiểu và điều kiện thấy dữ liệu nằm trong [hợp đồng hồ sơ](profile-search.md).
-- `segments` giữ biểu thức lọc hiện hành. Khi phát hành hành trình, lưu một bản sao biểu thức vào `journey_versions`. Đầu kỳ, dùng biểu thức của phiên bản chạy để truy vấn hồ sơ hiện hành trong ES và chốt ghi danh từ kết quả hoàn chỉnh. Nếu ES tạm lỗi hoặc kết quả bị gián đoạn, kỳ chưa ghi danh dùng quy tắc chạy bù trong [phạm vi](scope.md).
+- `segments` giữ biểu thức lọc hiện hành. Khi phát hành hành trình, lưu một bản sao biểu thức cùng cấu hình đang phát hành. Đầu kỳ, dùng biểu thức đó để truy vấn hồ sơ hiện hành trong ES và chốt ghi danh từ kết quả hoàn chỉnh. Nếu ES tạm lỗi hoặc kết quả bị gián đoạn, kỳ chưa ghi danh dùng quy tắc chạy bù trong [phạm vi](scope.md).
 
 ## Migration MySQL
 
@@ -39,6 +39,8 @@ Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến 
 
 ## Nhiều instance và gửi thật
 
+- Phát hành thay cấu hình chạy trong cùng transaction kiểm tra trạng thái Journey và các lượt đang hoạt động. Dùng cùng khóa Journey khi chốt ghi danh và thay cấu hình. Kiểm tra dấu phát hành hiện hành sau truy vấn ES để từ chối kết quả từ cấu hình vừa bị thay.
+
 - Redis điều phối quét lịch. Dùng ràng buộc duy nhất trong MySQL theo hành trình và mốc lịch để lần quét lặp hoặc việc tiếp quản không tạo thêm lượt cho cùng kỳ.
 - Worker nhận tác vụ trong transaction ngắn ở MySQL, ghi quyền xử lý có thời hạn và mã nhận việc. Có thể xem xét `FOR UPDATE SKIP LOCKED` khi thiết kế bảng hàng đợi. Gọi nhà cung cấp ngoài transaction nhận việc. Chỉ chấp nhận cập nhật của worker còn giữ đúng quyền. Khi quyền hết hạn, worker khác có thể tiếp quản tác vụ.
 - Ghi lần gửi và mã nhà cung cấp để đối soát. Dùng cùng khóa chống gửi trùng cho các lần thử nếu provider hỗ trợ. Với phản hồi không rõ, đối soát trước khi gửi lại. Xử lý webhook lặp dựa trên định danh sự kiện và ghi trạng thái có bằng chứng.
@@ -46,7 +48,7 @@ Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến 
 
 ## Tích hợp
 
-- **DeepSeek.** Dùng API Chat Completions và Spring RestClient hiện có. Backend khai báo `tools`, nhận `tool_calls`, kiểm tra quyền và tham số, gọi service Java đã đăng ký, nối message `tool` với `tool_call_id` tương ứng và gửi tiếp lịch sử trong request mới. Giới hạn số lượt và thời gian. Tách bản đề xuất của AI khỏi bản nháp được người dùng áp dụng và phiên bản đã phát hành.
+- **DeepSeek.** Dùng API Chat Completions và Spring RestClient hiện có. Backend khai báo `tools`, nhận `tool_calls`, kiểm tra quyền và tham số, gọi service Java đã đăng ký, nối message `tool` với `tool_call_id` tương ứng và gửi tiếp lịch sử trong request mới. Giới hạn số lượt và thời gian. Tách bản đề xuất của AI khỏi bản nháp được người dùng áp dụng và cấu hình đang phát hành.
 - **Email.** Dùng API gửi và webhook. Ưu tiên Resend Free nếu dùng được tên miền đã xác thực, giữ Brevo Free làm phương án dự phòng. Ứng dụng giữ sự kiện click từ link theo dõi của mình.
 - **ZNS.** Chọn tích hợp trực tiếp Zalo. Cần quyền OA và ứng dụng, credential, template đã duyệt và người nhận thử đủ điều kiện. Kiểm tra hợp đồng API và cách nhận hoặc truy vấn trạng thái trước khi triển khai.
 
@@ -58,7 +60,7 @@ Các đường dẫn sau tương đối từ thư mục cha chứa các repo CDP
 - Profile và metadata: `CustomerElasticsearchRepository.java` trong segmentation, `SegmentProfileElasticsearchRepository.java`, `CdpFieldEntity.java` và `EmailTemplateEntity.java` trong marketing orchestration.
 - Trong checkout CDP đã đối chiếu, `ActivationNodeExecutionService` chuyển hồ sơ từ lượt quét segment trong ES vào `ActivationNodeJourneyService`. CJO chốt ghi danh từ lượt quét ES, sau đó tra lại hồ sơ hiện hành khi đánh giá điều kiện hoặc chuẩn bị gửi.
 - Tích hợp kênh: `ConnectorHandlerFactory.java` và các handler tương ứng trong marketing orchestration. Đối chiếu adapter hiện có với hợp đồng của provider đã chọn.
-- Backend hiện có: `CjoDraftService.confirm()`, `DeepSeekCjoGenerator`, [migration nền PoC](../../src/main/resources/db/migration/V1__create_poc_schema.sql) và [danh mục tài nguyên mẫu](../../src/main/resources/sample-data/journey-catalog.json).
+- Backend hiện có: `CjoDraftService.confirm()`, `DeepSeekCjoGenerator`, [migration nền PoC](../../src/main/resources/db/migration/V1__create_poc_schema.sql) và [catalog đọc tài nguyên MySQL](plans/03-data-and-channel-resources.md#kết-quả-bước-5).
 
 ## Còn mở
 

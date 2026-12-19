@@ -1,0 +1,241 @@
+package com.example.cjoagent.layer.application.service;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+
+import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImports.Work;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Document;
+import com.example.cjoagent.layer.domain.model.CdpField;
+import com.example.cjoagent.layer.domain.model.ProfileValues;
+import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
+import com.example.cjoagent.layer.domain.model.SegmentFilter;
+
+@Service
+public class ProfileService {
+    private final ProfileImports repository;
+    private final ProfileIndex index;
+
+    public ProfileService(ProfileImports repository, ProfileIndex index) {
+        this.repository = repository;
+        this.index = index;
+    }
+
+    /** Đọc các CDPField đang hoạt động để tạo hồ sơ và kiểm tra dữ liệu nhập. */
+    public List<CdpField> fields() {
+        return repository.fields(true);
+    }
+
+    /**
+     * Kiểm tra mã, tên và kiểu trước khi thêm định nghĩa thuộc tính.
+     * Dùng cùng khóa với worker nhập CSV. Chỉ thêm trường bắt buộc khi chỉ mục hồ sơ còn trống.
+     */
+    public CdpField addField(String rawCode, String label, CdpField.Type type, boolean required) {
+        String code = rawCode == null ? "" : rawCode.strip();
+        if (!code.matches("[a-z][a-z0-9_]{0,63}") || code.equals("external_id")) {
+            throw new Invalid(
+                    "code",
+                    "Mã field cần chữ thường, số hoặc dấu gạch dưới và không được dùng"
+                            + " external_id.");
+        }
+        if (label == null || label.isBlank() || label.strip().length() > 120) {
+            throw new Invalid("label", "Tên field cần từ 1 đến 120 ký tự.");
+        }
+        if (type == null) {
+            throw new Invalid("type", "Cần chọn kiểu field.");
+        }
+        return repository
+                .locked(
+                        work -> {
+                            if (work.oldestConfirmed().isPresent()) {
+                                throw busy();
+                            }
+                            if (required) {
+                                index.ensureMapping(repository.fields(false));
+                                if (!index.list(null, 1).isEmpty()) {
+                                    throw new Conflict(
+                                            "Chỉ thêm field bắt buộc khi kho hồ sơ đang trống.");
+                                }
+                            }
+                            return repository.addField(code, label.strip(), type, required);
+                        })
+                .orElseThrow(ProfileService::busy);
+    }
+
+    /**
+     * Tạo hồ sơ thủ công bằng ID suy ra từ {@code external_id}.
+     * Giữ khóa khi kiểm tra trùng và ghi ES để thao tác tạo không xen vào đợt nhập đã xác nhận.
+     */
+    public Profile create(String rawId, Map<String, String> rawValues) {
+        var externalId = ProfileValues.externalId(rawId);
+        var profileId = ProfileValues.id(externalId);
+        if (rawValues == null) {
+            throw new Invalid("attributes", "Cần gửi thuộc tính hồ sơ.");
+        }
+        return repository
+                .locked(
+                        work -> {
+                            if (work.oldestConfirmed().isPresent()) {
+                                throw busy();
+                            }
+                            var fields = fields();
+                            for (String code : rawValues.keySet()) {
+                                if (fields.stream().noneMatch(field -> field.code().equals(code))) {
+                                    throw new Invalid(code, "Thuộc tính không có trong CDPField.");
+                                }
+                            }
+                            var patch = ProfileValues.patch(rawValues, fields);
+                            index.ensureMapping(repository.fields(false));
+                            if (index.find(profileId).isPresent()) {
+                                throw duplicate();
+                            }
+                            var operation = "manual:" + UUID.randomUUID();
+                            return profile(
+                                    write(
+                                            work,
+                                            profileId,
+                                            externalId,
+                                            operation,
+                                            patch,
+                                            fields,
+                                            null),
+                                    fields);
+                        })
+                .orElseThrow(ProfileService::busy);
+    }
+
+    /** Đọc một trang theo ID tài liệu ES cho hợp đồng danh sách dùng cursor cũ. */
+    public Page list(String after, int limit) {
+        var fields = repository.fields(false);
+        index.ensureMapping(fields);
+        return page(index.list(after, limit + 1), fields, limit);
+    }
+
+    /** Tìm trên toàn bộ chỉ mục theo từ khóa và thông tin liên hệ, phân trang theo mã hồ sơ đã sắp xếp. */
+    public Page search(
+            String text,
+            ProfileIndex.ContactFilter contact,
+            ProfileIndex.Sort sort,
+            String after,
+            int limit) {
+        var fields = repository.fields(false);
+        index.ensureMapping(fields);
+        var documents = index.search(text, contact, sort, fields, after, limit + 1);
+        var items =
+                documents.stream().limit(limit).map(document -> profile(document, fields)).toList();
+        return new Page(items, documents.size() > limit ? items.getLast().externalId() : null);
+    }
+
+    /** Chạy các điều kiện Segment đã được chuyển sang kiểu dữ liệu của ES. */
+    public Page match(
+            SegmentFilter.Mode mode,
+            List<SegmentFilter.EncodedCondition> conditions,
+            String after,
+            int limit) {
+        var fields = repository.fields(false);
+        index.ensureMapping(fields);
+        return page(index.match(mode, conditions, after, limit + 1), fields, limit);
+    }
+
+    /** Dùng phần tử đọc dư để biết có trang sau. Cursor là ID của hồ sơ cuối được trả. */
+    private Page page(List<Document> documents, List<CdpField> fields, int limit) {
+        var items =
+                documents.stream().limit(limit).map(document -> profile(document, fields)).toList();
+        return new Page(items, documents.size() > limit ? items.getLast().id() : null);
+    }
+
+    /** Đọc hồ sơ theo ID tài liệu và chuyển thuộc tính về tên mã, kiểu dữ liệu của API. */
+    public Profile get(String id) {
+        index.ensureMapping(repository.fields(false));
+        return index.find(id)
+                .map(document -> profile(document, repository.fields(false)))
+                .orElseThrow(ProfileImports.Missing::new);
+    }
+
+    /** Ghi bản cập nhật từ dòng CSV với dấu thao tác riêng cho lần đối soát sau. */
+    void importRow(
+            Work work,
+            String id,
+            String externalId,
+            String operation,
+            Map<String, Object> patch,
+            List<CdpField> fields,
+            Document previous) {
+        write(work, id, externalId, operation, patch, fields, previous);
+    }
+
+    /**
+     * Gộp dữ liệu mới với hồ sơ hiện có. Thuộc tính vắng trong bản cập nhật giữ giá trị cũ, còn null xóa thuộc tính.
+     * Kiểm tra trường bắt buộc sau khi gộp và xác nhận còn giữ khóa trước khi ghi có điều kiện vào ES.
+     */
+    private Document write(
+            Work work,
+            String id,
+            String externalId,
+            String operation,
+            Map<String, Object> patch,
+            List<CdpField> fields,
+            Document previous) {
+        if (previous != null && !previous.externalId().equals(externalId)) {
+            throw new Invalid("external_id", "Mã hồ sơ không khớp định danh Elasticsearch.");
+        }
+        Map<String, Object> merged = new LinkedHashMap<>();
+        if (previous != null) {
+            merged.putAll(previous.attributes());
+        }
+        patch.forEach(
+                (field, value) -> {
+                    if (value == null) {
+                        merged.remove(field);
+                    } else {
+                        merged.put(field, value);
+                    }
+                });
+        ProfileValues.requireFields(merged, fields);
+        var document = new Document(id, externalId, merged, operation, 0, 0);
+        if (!work.ownsLock()) {
+            throw new ProfileIndex.Unavailable("Đã mất quyền xử lý hồ sơ.");
+        }
+        if (!index.write(document, previous)) {
+            if (operation.startsWith("manual:")) {
+                throw duplicate();
+            }
+            throw new ProfileIndex.Unavailable("Cần đối soát phiên bản hồ sơ trước khi ghi tiếp.");
+        }
+        return document;
+    }
+
+    private static Profile profile(Document document, List<CdpField> fields) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (var field : fields) {
+            var value = document.attributes().get(Long.toString(field.id()));
+            if (value != null) {
+                values.put(field.code(), ProfileValues.decode(field.type(), value));
+            }
+        }
+        return new Profile(document.id(), document.externalId(), values);
+    }
+
+    static Conflict busy() {
+        return new Conflict("Đang xử lý đợt nạp hồ sơ. Hãy thử lại sau khi đợt hoàn tất.");
+    }
+
+    private static Invalid duplicate() {
+        return new Invalid("external_id", "Mã hồ sơ đã tồn tại.");
+    }
+
+    public record Profile(String id, String externalId, Map<String, Object> attributes) {}
+
+    public record Page(List<Profile> items, String nextCursor) {}
+
+    public static class Conflict extends RuntimeException {
+        public Conflict(String message) {
+            super(message);
+        }
+    }
+}

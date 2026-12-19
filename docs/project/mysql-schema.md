@@ -11,7 +11,7 @@ Mỗi môi trường có một workspace. Các tên dưới đây là tên logic
 | `activations` | Đề xuất AI và trạng thái bản nháp của PoC | Tham chiếu campaign và prompt. Payload, lỗi và usage được lưu cùng bản nháp. |
 | `activation_nodes` | Node đã xác nhận từ bản nháp PoC | Tham chiếu activation. Khóa ngoại tổng hợp bảo đảm node cha thuộc cùng activation. |
 
-Khi bổ sung editor ở Phase 04, dùng thao tác áp dụng và phát hành của CJO để đưa bản nháp vào mô hình hành trình. Trạng thái `CONFIRMED` của PoC biểu thị đã lưu node và vẫn cần bước phát hành để tạo phiên bản có thể chạy.
+Khi bổ sung editor ở Phase 04, dùng thao tác áp dụng và phát hành của CJO để đưa bản nháp vào mô hình hành trình. Trạng thái `CONFIRMED` của PoC biểu thị đã lưu node và vẫn cần bước phát hành để tạo cấu hình chạy.
 
 ## Phase 03 · Hồ sơ, segment và tài nguyên gửi
 
@@ -22,25 +22,26 @@ Khi bổ sung editor ở Phase 04, dùng thao tác áp dụng và phát hành c�
 | `profile_import_rows` | Số dòng, ID hồ sơ ES, trạng thái, mã thao tác suy ra từ đợt và số dòng, lỗi và thời điểm thử lại | Duy nhất theo `(import_id, row_number)`. Chỉ mục `(import_id, status, row_number)`. Chỉ lưu kết quả thành công sau khi ES xác nhận phiên bản đã ghi có thể truy vấn. Dấu thao tác trong ES cho phép tiếp tục khi MySQL chưa ghi kết quả. |
 | `segments` | Định danh, tên và biểu thức lọc hiện hành theo ID field | ID ổn định. Lưu biểu thức đã chuẩn hóa để xem trước và phát hành hành trình. |
 | `channel_connectors`, `message_templates`, `template_versions` | Kết nối theo kênh, tham chiếu secret, phiên bản nội dung hoặc mã mẫu ZNS, ánh xạ tham số | Mã connector và template duy nhất trong kênh tương ứng. Phiên bản template duy nhất trong cùng template. Giữ tham chiếu phiên bản đang dùng. Đọc secret từ cấu hình môi trường khi gửi. |
-| `audit_log` | Nhật ký thay đổi nghiệp vụ | Ghi hành động, đối tượng, thời điểm và ID đối chiếu. Chỉ mục theo đối tượng và thời gian. |
 
 Thuộc tính hồ sơ nằm trong Elasticsearch. MySQL tham chiếu hồ sơ bằng `profile_id` theo [hợp đồng hồ sơ](profile-search.md). Đây là định danh logic qua hai kho dữ liệu. Các khóa ngoại vật lý áp dụng giữa các bảng MySQL.
+
+Migration V4 của Bước 2 tạo `cdp_fields`, `profile_imports` và `profile_import_rows`. Cột `line_no` lưu số dòng logic. `schema_key` giữ dấu kiểm tra định nghĩa field có liên quan tại lúc xem trước. Dữ liệu CSV dùng để ghi lại được đọc từ object gốc theo checksum, còn thuộc tính sau khi xử lý nằm trong Elasticsearch.
 
 ## Phase 04 · Editor và phát hành
 
 | Bảng | Dữ liệu chính | Bất biến và chỉ mục |
 | --- | --- | --- |
-| `journeys` | ID, campaign, tên, trạng thái vận hành, phiên bản đang phát hành | Chỉ mục theo campaign và trạng thái. Con trỏ phát hành phải thuộc cùng journey. |
-| `journey_versions` | Số phiên bản, trạng thái bản nháp/phát hành, lịch, định nghĩa đầu vào, bản sao biểu thức segment, người và thời điểm phát hành | Duy nhất theo `(journey_id, version_no)`. Cập nhật bản nháp có kiểm tra phiên bản chỉnh sửa. Khi phát hành, khóa journey, xác minh graph, lưu biểu thức bộ lọc đã kiểm tra, đổi con trỏ và ghi audit trong cùng transaction. Phiên bản phát hành bất biến. |
-| `journey_nodes`, `journey_edges` | Node có khóa ổn định trong từng phiên bản, cấu hình, thứ tự nhánh và tham chiếu tài nguyên | Khóa node duy nhất trong cùng phiên bản. Hai đầu cạnh thuộc cùng graph, một kết quả nhánh chỉ trỏ tới một nơi theo hợp đồng node. Ràng buộc kênh, kiểu node, starter và tham chiếu được validator kiểm tra trước khi phát hành. |
+| `journeys` | ID, campaign, tên, trạng thái vận hành, cấu hình lịch và đầu vào của bản nháp và cấu hình đang phát hành, `draft_revision`, dấu và thời điểm phát hành | Chỉ mục theo campaign và trạng thái. So khớp revision khi lưu hoặc áp dụng đề xuất. Khóa Journey khi chốt ghi danh và phát hành. Dấu phát hành chỉ dùng để nhận ra tiến trình dùng cấu hình đã bị thay. |
+| `journey_nodes`, `journey_edges` | Node có khóa ổn định trong graph bản nháp hoặc graph đang phát hành, cấu hình, thứ tự nhánh và tham chiếu tài nguyên | Khóa node duy nhất theo Journey và loại graph. Hai đầu cạnh thuộc cùng graph, một kết quả nhánh chỉ trỏ tới một nơi theo hợp đồng node. Ràng buộc kênh, kiểu node, starter và tham chiếu được validator kiểm tra trước khi phát hành. |
+| `audit_log` | Nhật ký thay đổi Journey, revision bản nháp hoặc dấu phát hành, request ID và thời điểm | V8 tạo bảng và chỉ mục theo Journey cùng thời điểm. Ghi audit trong transaction sửa bản nháp hoặc phát hành. |
 
-Khi phát hành, sao chép điều kiện segment hiện hành vào `journey_versions` cùng phiên bản graph. Mỗi lượt chạy trỏ tới đúng phiên bản hành trình và dùng bản sao điều kiện đó để truy vấn hồ sơ hiện hành trong Elasticsearch. Để hành trình dùng điều kiện segment đã sửa, cần phát hành phiên bản mới.
+Khi phát hành, ghi đè graph chạy và sao chép điều kiện Segment cùng lịch trong một giao dịch. Khi còn lượt hoạt động, giữ cấu hình đang phát hành. Giữ ID và tên hoặc loại node cần hiển thị trong nhật ký runtime để đọc các lượt đã kết thúc sau khi graph bị thay hoặc node bị xóa.
 
 ## Phase 05 · Scheduler, thực thi và theo dõi
 
 | Bảng | Dữ liệu chính | Bất biến và chỉ mục |
 | --- | --- | --- |
-| `journey_schedule_cursors`, `journey_runs` | Mốc lịch kế tiếp, thời gian kỳ theo UTC, phiên bản chạy, trạng thái đánh giá và lý do bỏ qua | Duy nhất theo `(journey_id, scheduled_at)` xuyên phiên bản. Chỉ mục đến hạn cho scheduler. Mỗi run có phiên bản cố định và ghi trạng thái khi ES tạm lỗi, chốt danh sách hoặc quá hạn. |
+| `journey_schedule_cursors`, `journey_runs` | Mốc lịch kế tiếp, thời gian kỳ theo UTC, dấu phát hành tại lúc đánh giá, trạng thái đánh giá và lý do bỏ qua | Duy nhất theo `(journey_id, scheduled_at)`. Chỉ mục đến hạn cho scheduler. Khi chốt ghi danh, kiểm tra dấu phát hành và trạng thái ghi danh trong cùng giao dịch. Ghi trạng thái khi ES tạm lỗi, chốt danh sách, đóng kỳ hoặc quá hạn. |
 | `run_segment_matches` | ID hồ sơ đọc từ một lần đánh giá segment và kết quả ghi danh | Duy nhất theo `(run_id, evaluation_no, profile_id)`. Chỉ danh sách đã đọc đủ mới được công bố. Có thể ghi rõ khách bị bỏ qua do còn lượt hoạt động. |
 | `enrollments`, `active_enrollments` | Lịch sử lượt của khách và dòng giữ quyền hoạt động hiện tại | Duy nhất `(run_id, profile_id)`. Bảng quyền hoạt động có PK `(journey_id, profile_id)` và trỏ tới lượt tương ứng trong cùng journey. Tạo lượt và chiếm quyền trong một transaction. Khi kết thúc, ghi lý do và giải phóng đúng quyền trong cùng transaction. |
 | `node_tasks`, `node_transitions` | Tác vụ đến hạn, lease, mã nhận việc và lịch sử chuyển bước | Duy nhất theo `(enrollment_id, step_no)`. Chỉ mục `(status, due_at, id)` cho tác vụ đến hạn và `(status, lease_until)` cho tiếp quản. Hoàn tất bước, ghi lý do, tạo bước kế và cập nhật lượt trong transaction có kiểm tra mã nhận việc. |
@@ -50,5 +51,5 @@ Khi phát hành, sao chép điều kiện segment hiện hành vào `journey_ver
 ## Ràng buộc triển khai theo phase
 
 - Dùng khóa ngoại cho quan hệ mà MySQL quản lý, cùng transaction cho bất biến qua nhiều bảng và ràng buộc duy nhất cho thao tác có thể lặp khi nhiều instance chạy. Mọi ca xử lý lặp cần có kết quả quan sát được.
-- Lưu giờ scheduled, due, occurred và audit theo UTC. Thông tin múi giờ của quy tắc lập lịch được giữ với cấu hình phiên bản. Dùng cột riêng cho ID, khóa, trạng thái và mốc quét. JSON phù hợp với thuộc tính linh hoạt, cấu hình node và dữ liệu đối soát.
+- Lưu giờ scheduled, due, occurred và audit theo UTC. Thông tin múi giờ của quy tắc lập lịch được giữ với cấu hình lịch. Dùng cột riêng cho ID, khóa, trạng thái và mốc quét. JSON phù hợp với thuộc tính linh hoạt, cấu hình node và dữ liệu đối soát.
 - Phase 02 áp dụng V1 đến V3 cho bốn bảng PoC và lịch sử Flyway. Phase 03 bắt đầu từ version kế tiếp cho định nghĩa field, metadata nạp, segment và tài nguyên. Phase 04 thêm editor và phát hành. Phase 05 thêm runtime. Chi tiết kiểu cột, FK và chỉ mục vật lý được xác nhận khi viết migration của từng nhóm.

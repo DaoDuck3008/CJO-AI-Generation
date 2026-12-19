@@ -1,6 +1,7 @@
 package com.example.cjoagent.layer.application.port.inbound;
 
 import java.util.List;
+
 import com.example.cjoagent.layer.domain.model.PromptVersion;
 
 public interface PromptVersionUseCase {
@@ -14,7 +15,10 @@ public interface PromptVersionUseCase {
 
     void delete(long id);
 
-    enum ErrorReason { NOT_FOUND, CONFLICT }
+    enum ErrorReason {
+        NOT_FOUND,
+        CONFLICT
+    }
 
     class PromptException extends RuntimeException {
         private final ErrorReason reason;

@@ -4,6 +4,14 @@ Backend hiện dùng Java 21, Spring Boot, MySQL và DeepSeek để tạo, kiể
 
 ## Chạy local
 
+Cấu hình riêng của máy đặt trong `application-local.yml` ở gốc repo, đã được Git bỏ qua. Chỉnh MySQL, Elasticsearch, kho CSV/R2 và DeepSeek trong file này, rồi chạy từ gốc repo với profile `local`:
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+Trong IDE, đặt working directory là gốc repo và active profile là `local`. File ở gốc repo được Spring Boot đọc khi chạy và được giữ ngoài bản jar. Compose đọc cấu hình từ `.env`, vì vậy giá trị MySQL trong hai cấu hình cần khớp nhau.
+
 Cần JDK 21, Maven, Docker Compose, PowerShell 7 và API key DeepSeek. Từ thư mục repo:
 
 ```powershell
@@ -21,7 +29,7 @@ mvn spring-boot:run
 
 MySQL mặc định dùng database `cjo_ai_agent` và user `cjo_agent`. Đặt cùng `CJO_DB_NAME`, `CJO_DB_USERNAME` và `CJO_DB_PASSWORD` cho Compose và Spring, hoặc ghi đè JDBC bằng `CJO_DB_URL` khi Spring kết nối tới một instance khác. Compose gắn volume và kiểm tra health cho cả ba dịch vụ. Elasticsearch và Redis trong cấu hình này chỉ bind cổng host trên loopback và dành cho local. Có thể đổi JVM heap của ES qua `CJO_ES_JAVA_OPTS`.
 
-Flyway tạo schema và nạp seed campaign, prompt của PoC khi backend khởi động. Danh mục tài nguyên vẫn đọc [file mẫu](src/main/resources/sample-data/journey-catalog.json). Luồng bản nháp hiện chỉ cần MySQL, có thể chạy riêng bằng `docker compose up -d --wait mysql`. Seed hồ sơ khách và nhập CSV trực tiếp vào Elasticsearch bắt đầu ở [Phase 03](docs/project/plans/03-data-and-channel-resources.md).
+Flyway tạo schema và nạp seed campaign, prompt, kết nối và mẫu gửi khi backend khởi động. Danh mục tạo bản nháp đọc Segment, CDPField, kết nối và phiên bản mẫu hiện hành từ MySQL. Luồng catalog và bản nháp có thể chạy với riêng MySQL. Nạp hồ sơ mẫu, nhập CSV và xem hồ sơ khớp Segment cần Elasticsearch.
 
 ### Mở giao diện CJO
 
@@ -33,6 +41,22 @@ npm.cmd --prefix frontend run dev
 ```
 
 Mở `http://127.0.0.1:3000`. Frontend chuyển tiếp `/api` tới Spring Boot ở `http://127.0.0.1:8085` theo mặc định. Nếu đổi địa chỉ hoặc cổng backend, đặt `CJO_API_ORIGIN` trước khi chạy dev hoặc build, ví dụ `$env:CJO_API_ORIGIN = 'http://127.0.0.1:8086'`. Để thử bản build, chạy `npm.cmd --prefix frontend run build` rồi `npm.cmd --prefix frontend run start`.
+
+### Kiểm tra cảnh báo hydration khi phát triển UI
+
+Nếu Next.js báo HTML phía server khác trình duyệt, xem phần diff trong thông báo. Trường hợp thẻ `html` xuất hiện class `mdl-js` là dấu hiệu có script ngoài ứng dụng sửa DOM. Source CJO hiện không tạo class này. Mở cùng trang bằng cửa sổ Guest hoặc hồ sơ trình duyệt tắt extension để đối chiếu, sau đó tắt từng extension được phép chạy trên localhost để xác định nguồn.
+
+Root layout chấp nhận khác biệt thuộc tính trên thẻ `html` bằng `suppressHydrationWarning`. Cảnh báo ở component bên trong vẫn cần kiểm tra dữ liệu render lần đầu, thời gian, số ngẫu nhiên và cấu trúc HTML. Sau khi sửa, tải lại bằng `Ctrl+Shift+R` và xem Console trong DevTools. Tham khảo [hướng dẫn hydration của Next.js](https://nextjs.org/docs/messages/react-hydration-error).
+
+### Nhập hồ sơ
+
+R2 dùng cặp **Access Key ID** và **Secret Access Key** được cấp cho S3 API. Điền lần lượt vào `cjo.profiles.r2.access-key` và `cjo.profiles.r2.secret-key` trong file local. Nếu log báo `Credential access key has length ..., should be 32`, kiểm tra lại Access Key ID. Sau khi sửa credential, khởi động lại backend.
+
+Để kiểm tra ghi, đọc và chống ghi đè một CSV mẫu trên bucket thật bằng cấu hình `application-local.yml`, đặt `$env:CJO_R2_SMOKE='true'` rồi chạy `mvn "-Dtest=R2OriginalCsvStorageSmokeTest" test`. Ca thử thành công để lại một object mẫu dưới `imports/<id>/original.csv` và in khóa object ra terminal.
+
+Chạy MySQL và Elasticsearch (`docker compose up -d --wait mysql elasticsearch`), khởi động Spring Boot rồi mở trang **Hồ sơ**. Tại đây có thể tạo từng hồ sơ, thêm CDPField hoặc mở **Nhập CSV** để tải tệp, xem trước và xác nhận. Dùng **Nạp hồ sơ mẫu** trong trang nhập để nạp fixture `profiles-v1`.
+
+Mặc định backend giữ CSV gốc trong `_local/profile-csv/` để chạy demo trên máy local. Có thể đổi thư mục bằng `CJO_CSV_LOCAL_DIR`. Để dùng R2, đặt `CJO_CSV_STORAGE=r2`, `CJO_R2_ENDPOINT`, `CJO_R2_BUCKET`, `CJO_R2_ACCESS_KEY_ID` và `CJO_R2_SECRET_ACCESS_KEY` trong môi trường chạy Spring Boot. Cấu hình quy tắc hết hạn 30 ngày theo tiền tố `imports/` trên bucket riêng tư trước khi dùng. Giữ nguyên lựa chọn kho trong lúc còn đợt cần tiếp tục. Xem [hợp đồng nhập hồ sơ](docs/project/profile-search.md#hợp-đồng-api-bước-2).
 
 ### Dùng lại database cũ
 
@@ -60,7 +84,7 @@ Khi nối nhập CSV ở Phase 03, dùng bucket R2 Standard riêng tư và riên
 
 ## Tạo một bản nháp
 
-Trong một terminal khác, nạp prompt [v5](prompts/v5.md) nếu chưa có. Sau đó lấy segment từ API và gửi yêu cầu. Cổng trong ví dụ dùng giá trị mặc định.
+Tạo Segment **Khách bảo dưỡng** trên UI với điều kiện `scenario = maintenance`. Có thể nạp `profiles-v1` để xem trước hồ sơ khớp. Trong một terminal khác, nạp prompt [v5](prompts/v5.md) nếu chưa có, rồi dùng ID của Segment vừa tạo. Cổng trong ví dụ dùng giá trị mặc định.
 
 ```powershell
 $base = 'http://127.0.0.1:8085/api/v1'
@@ -77,9 +101,13 @@ if ($null -eq $prompt) {
 }
 
 $catalog = Invoke-RestMethod -Uri "$base/journey-catalog"
+$segmentId = $catalog.resources.segments.PSObject.Properties.Value |
+    Where-Object { $_.description -eq 'Khách bảo dưỡng' } |
+    Select-Object -ExpandProperty id -First 1
+if ($null -eq $segmentId) { throw 'Chưa có Segment Khách bảo dưỡng trong catalog.' }
 $body = @{
-    description = 'Lúc 8 giờ sáng ngày 15/01/2027 giờ Việt Nam, gửi mẫu giới thiệu CNTT cho nhóm thí sinh quan tâm ngành CNTT.'
-    segmentIds = @($catalog.resources.segments.cntt_quan_tam.id)
+    description = 'Lúc 8 giờ sáng ngày 15/01/2027 giờ Việt Nam, gửi Email bằng mẫu demo-maintenance cho nhóm Khách bảo dưỡng.'
+    segmentIds = @($segmentId)
     promptVersionId = $prompt.id
 } | ConvertTo-Json
 $job = Invoke-RestMethod -Method Post -Uri "$base/cjo-drafts" `
@@ -89,6 +117,8 @@ Invoke-RestMethod -Uri $draftUri | ConvertTo-Json -Depth 20
 ```
 
 Gọi lại `GET $draftUri` khi còn `PENDING` hoặc `RUNNING`. Khi thấy `READY_FOR_REVIEW`, kiểm tra preview rồi gọi `Invoke-RestMethod -Method Post -Uri "$draftUri/confirm"`. Thành công sẽ trả `CONFIRMED`. Với `NEEDS_INPUT` hoặc `UNSUPPORTED`, đọc `preview.issue`. Với `FAILED`, xem `error` và log.
+
+Bản nháp mới lưu `connectorId`, `templateId` và `templateVersion` trong `configuration.email` hoặc `configuration.zns`. Các khóa cũ trong bản nháp PoC vẫn đọc được. Kiểm tra cấu hình gửi thật và gửi thử thuộc Phase 06.
 
 Luồng backend được mô tả trong [sơ đồ xử lý bản nháp](docs/project/diagrams/journey-draft-flow.mmd). Dừng Spring bằng `Ctrl+C` và dùng `docker compose down` với cùng tên project đã dùng lúc khởi động. Lệnh này giữ các volume dữ liệu.
 
