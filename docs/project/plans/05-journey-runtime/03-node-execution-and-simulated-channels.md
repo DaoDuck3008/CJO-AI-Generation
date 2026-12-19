@@ -43,6 +43,28 @@ Bao phủ tám dòng trên. Đổi hồ sơ trong ES sau khi ghi danh để ki�
 - **Thêm** `infrastructure/adapter/outbound/mysql/MySqlJourneySendRepository.java`, `MySqlJourneyEventRepository.java` và `infrastructure/adapter/outbound/channel/SimulatedJourneyChannelSender.java`. **Sửa** `JourneyWorkerService.java` để dispatch node và `ChannelResources.java` để dùng chung logic điền mẫu.
 - Giữ riêng trạng thái operation `PREPARED`, `IN_FLIGHT`, `ACCEPTED`, `UNKNOWN`, `FAILED` và trạng thái giao tin. `UNKNOWN` cần đối soát trước khi retry. CHECK_INTERACTION chỉ dùng sự kiện đã ghi thuộc đúng yêu cầu gửi nguồn trong lượt khách và lưu ID sự kiện làm bằng chứng.
 
+### Ý nghĩa từng bảng và trường
+
+| Bảng | Trường | Mục đích |
+| --- | --- | --- |
+| `send_operations` | `id`, `task_id` | Đại diện một yêu cầu gửi logic của một node. Mọi lần thử của cùng node dùng chung operation. |
+| | `connector_id`, `template_id`, `template_version` | Ghim kết nối và mẫu đã dùng để chuẩn bị nội dung. |
+| | `recipient`, `prepared_payload`, `prepared_at` | Người nhận và nội dung đã chuẩn bị lần đầu, cùng thời điểm chốt. Retry đọc lại đúng dữ liệu này từ MySQL. |
+| | `idempotency_key`, `state` | Khóa ổn định cho operation và trạng thái xử lý tổng thể. |
+| `send_attempts` | `id`, `operation_id`, `attempt_no` | Định danh riêng từng lần gọi adapter và thứ tự thử trong operation. |
+| | `connector_id`, `provider_request_id` | Ghép phản hồi hoặc callback với lần gửi, kể cả callback đến sau khi Journey dừng. |
+| | `state`, `started_at`, `finished_at`, `result_code` | Bằng chứng đã bắt đầu gọi, đã có phản hồi hay còn chưa rõ. Mã kết quả giải thích retry hoặc kết thúc trong timeline. |
+| `journey_events` | `id`, `enrollment_id`, `operation_id` | ID sự kiện và phạm vi lượt khách/yêu cầu gửi nguồn. |
+| | `source`, `source_event_id` | Định danh nguồn và mã sự kiện để nhận lặp một lần. |
+| | `event_type`, `occurred_at`, `received_at` | Loại click, xác nhận hoặc giao tin, thời điểm xảy ra và lúc hệ thống tiếp nhận. |
+| `connector_send_slots` | `connector_id`, `next_allowed_at` | Một dòng cho mỗi connector để hai worker dùng chung mốc cấp lượt tiếp theo. |
+
+### Ví dụ gửi, retry và rẽ nhánh
+
+1. Worker đọc hồ sơ hiện hành và thấy Email của A là địa chỉ X. Nó render mẫu đã ghim và lưu thành một operation. Lần gửi đầu gặp lỗi tạm thời đã xác định. Lần thử sau vẫn dùng địa chỉ X và payload đã chuẩn bị, kể cả khi hồ sơ đã đổi Email.
+2. Nếu adapter nhận yêu cầu nhưng worker mất phản hồi, attempt chuyển sang chờ đối soát. Khi kết quả được xác nhận đã nhận, ghi nhận và đi tiếp. Khi xác nhận chưa nhận, operation mới được xét thử lại trong giới hạn. Trạng thái giao tin đi vào dòng sự kiện riêng.
+3. Sau WAIT, CHECK_INTERACTION tìm sự kiện đúng loại của đúng operation nguồn. Với mẫu tư vấn, sự kiện click của chính Email ở kỳ này mới dùng để đi **Đúng**. Sự kiện giao tin và click từ kỳ trước giữ trong lịch sử của chúng. Sự kiện đến sau quyết định được lưu timeline, quyết định đã ghi vẫn giữ nguyên.
+
 ## API thử và frontend
 
 **Thêm** `JourneyTestEventController.java` với `POST /api/v1/journeys/{id}/runs/{runId}/test-events`. Chỉ bật trong cấu hình giả lập. Body có `enrollmentId`, `operationId`, `eventType`, `sourceEventId`. Server kiểm tra quan hệ Journey → kỳ → lượt → yêu cầu gửi, trả lại cùng event ID khi gửi lặp cùng dữ liệu, trả 409 nếu dùng lại ID nguồn với dữ liệu khác. Bước 3 thử qua HTTP. Form tạo tương tác thử nối vào panel khách ở Bước 5.

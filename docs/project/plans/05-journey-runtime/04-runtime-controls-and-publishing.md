@@ -35,6 +35,21 @@ Tạo barrier cho các cuộc đua chốt PIT/publish, stop/commit worker và b�
 - **Thêm** `domain/model/JourneyRuntimeState.java`, `application/service/JourneyRuntimeControlService.java` và `infrastructure/adapter/inbound/web/controller/JourneyRuntimeController.java`.
 - **Sửa** `Journey.java`, `JourneyRepositoryPort.java`, `MySqlJourneyRepository.java`, `JourneyPublicationService.java`, `JourneySchedulerService.java`, `JourneyEnrollmentService.java`, `JourneyWorkerService.java` và `JourneySendService.java`. Thực hiện kiểm tra cổng ngay trong vùng khóa của thao tác tương ứng.
 
+### Trường bổ sung và tác dụng của thao tác
+
+| Trường trên `journeys` | Người ghi và người đọc |
+| --- | --- |
+| `enrollment_state` | Publish và điều khiển ghi danh cập nhật. Scheduler đọc trước khi chọn kỳ và kiểm tra lại dưới khóa Journey trước khi chốt PIT. |
+| `execution_state` | Pause, resume và stop cập nhật. Worker kiểm tra khi bắt đầu tác dụng của node. Task đến hạn khi pause giữ lại mốc đã lưu. |
+| `runtime_revision` | Tăng khi có thao tác vận hành làm thay đổi trạng thái Journey. UI gửi giá trị đang thấy để backend phát hiện hai thao tác cạnh tranh. |
+
+Dữ liệu Phase 04 được khởi tạo phù hợp với điều kiện publish lần đầu. Journey đã phát hành được mở ghi danh khi runtime được kích hoạt cho cấu hình đó. Journey còn nháp chưa có kỳ để mở. Điều kiện và thao tác đọc lại dùng dấu publish để loại request cũ.
+
+- **Ngừng ghi danh lúc ES đang trả trang.** Controller khóa Journey và đóng cổng, scheduler quay lại thấy trạng thái đã đóng nên không công bố danh sách. Enrollment đã commit trước đó vẫn chạy.
+- **Pause một lượt đang WAIT.** Hạn vẫn là 09:12. Nếu resume lúc 09:20, tác vụ chờ đủ điều kiện chạy ở lượt quét tiếp theo. Nếu Journey đã ngừng ghi danh trước pause thì resume giữ cổng ghi danh đóng.
+- **Dừng rồi nhận callback muộn.** Stop kết thúc enrollment và thu hồi quyền tiến bước. Kết quả callback cập nhật đúng attempt thông qua mã nhà cung cấp. Lịch sử gửi vẫn đọc được, không tạo bước kế.
+- **Bỏ qua chờ.** Server xác minh task ID hiện hành của đúng khách, đưa hạn của chính task đó về hiện tại, ghi audit và để worker chạy quy tắc WAIT/CHECK như thường lệ.
+
 ## Hợp đồng API
 
 Tiền tố `/api/v1/journeys/{id}`.

@@ -1,6 +1,6 @@
 # Phase 05 · Bước 2 — Worker và tiến độ
 
-**Trạng thái — Đề xuất.** [Phase 05](../05-journey-runtime.md) · [Schema logic](../../mysql-schema.md)
+**Trạng thái — Đã triển khai, đã kiểm tra smoke.** [Phase 05](../05-journey-runtime.md) · [Schema logic](../../mysql-schema.md)
 
 ## Mục tiêu và điểm nối với repo
 
@@ -28,6 +28,33 @@ Hai worker tranh cùng task chỉ có một quyền ghi tiến độ. Dừng cư
 
 Task dùng `PENDING`, `CLAIMED`, `DONE`, `CANCELLED`. Retry hoặc chờ quay về `PENDING` với hạn đã lưu. Hợp đồng claim trả task cùng token và thời điểm hết quyền. Commit hoàn tất chịu điều kiện token và bước hiện hành. WAIT ghi hạn khi vào node. Khi được nhận lại sau hạn, WAIT hoàn tất và tạo bước kế. Claim bị thu hồi khiến cập nhật tiến độ cũ trả về không còn quyền.
 
+### Ý nghĩa từng bảng và trường
+
+**`node_tasks` là hàng đợi bền vững của các bước.** Worker lấy những dòng có hạn đã tới và Journey cho phép chạy. Khi app khởi động lại, hàng đợi vẫn lưu hạn và quyền nhận việc.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `id`, `enrollment_id`, `step_no` | ID tác vụ, lượt khách và thứ tự bước. Unique theo lượt và thứ tự ngăn tạo hai tác vụ kế sau cùng một bước. |
+| `node_id` | Node trong graph đã phát hành mà tác vụ sẽ thực hiện. |
+| `state` | `PENDING` chờ nhận, `CLAIMED` đang có worker, `DONE` đã hoàn tất, `CANCELLED` đã hủy. |
+| `due_at` | Giờ sớm nhất được nhận. Starter và bước thường có hạn ngay, WAIT và retry có hạn tương lai. |
+| `claim_token`, `lease_until` | Mã của lần nhận và giờ hết quyền. Worker cũ ghi trễ sẽ thất bại nếu token đã đổi hoặc quyền hết hạn. |
+| `failure_count` | Số lỗi đủ điều kiện tính vào retry của node. Khoảng chờ và trì hoãn do hạn mức không tăng số này. |
+
+**`node_transitions` giải thích vì sao Journey tiến sang bước mới hoặc kết thúc.** Mỗi task hoàn tất có tối đa một transition. Timeline chỉ đọc kết quả đã commit.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `id`, `task_id`, `from_node_id` | ID lịch sử, tác vụ đã thực hiện và node nguồn. |
+| `branch_key`, `to_node_id` | Cổng được chọn và node đích. Node đích trống khi nhánh kết thúc. |
+| `outcome`, `reason_code` | Kết quả và mã lý do, chẳng hạn điều kiện khớp, hết hạn chờ hoặc kết thúc do lỗi. |
+| `evidence`, `decided_at` | Bằng chứng như ID sự kiện tương tác và thời điểm worker ra quyết định. Tránh ghi payload hoặc liên hệ thô. |
+
+### Hai giao dịch worker phải giữ riêng
+
+1. **Nhận việc.** Worker chọn task đến hạn, ghi token và hạn quyền rồi commit. Ví dụ A vào WAIT lúc 09:02. Lần xử lý đầu lưu hạn 09:12 và trả task về `PENDING`. Worker tiếp tục làm việc của B.
+2. **Ghi kết quả.** Từ 09:12, worker nhận lại task của A. Trong một giao dịch, xác minh token, ghi WAIT hoàn tất, thêm transition và tạo task CHECK đến hạn ngay. Nếu mất tiến trình trước commit, worker sau nhận lại WAIT. Nếu mất sau commit, worker sau lấy CHECK đã tồn tại.
+
 ## Tệp backend dự kiến
 
 - **Thêm** `domain/model/NodeTask.java`, `NodeTransition.java`; `application/service/JourneyWorkerService.java`; `application/port/outbound/NodeTaskRepositoryPort.java`; `infrastructure/adapter/outbound/mysql/MySqlNodeTaskRepository.java`; `infrastructure/adapter/inbound/schedule/JourneyWorkerJob.java`.
@@ -44,4 +71,8 @@ Bước 3 nhận hợp đồng nhận việc, dời hạn, hoàn tất bước v
 
 ## Kết quả triển khai
 
-Chưa triển khai. Sau bước này, ghi tệp hoặc trang đã bàn giao, thao tác đã kiểm chứng, bằng chứng và phạm vi chưa xác minh.
+Đã thêm `V10__journey_node_tasks.sql`, model `NodeTask`, `JourneyWorkerService` và job nền chung `JourneyRuntimeJobs`. Worker quét mặc định mỗi giây, lấy STARTER đến hạn bằng `FOR UPDATE SKIP LOCKED`, ghi lease 30 giây và dùng token để chặn kết quả đến trễ. Ghi transition, tiến độ và bước kế trong cùng giao dịch. Starter kết thúc graph sẽ giải phóng quyền hoạt động. Các task loại khác giữ trạng thái chờ cho Bước 3.
+
+**Bằng chứng.** Hai smoke test tạm qua với JDK 21, MySQL/Redis thử và index ES riêng. Đã xác nhận hai Starter không nhận trùng, worker tiếp quản task hết hạn, token cũ bị từ chối và mỗi Starter kết thúc có đúng một transition. Đã dọn source test tạm theo quy ước repo. `mvn -o clean verify` qua sau khi dọn test.
+
+**Chạy hai tiến trình.** Hai Spring Boot instance trên cổng 48085 và 48086 dùng chung MySQL 43306, Redis 46379 và index ES thử. Fixture scheduler tạo đúng một kỳ ở trạng thái FINALIZED. Task Starter có lease đã hết được xử lý tới DONE và có đúng một transition GRAPH_END. Ca này dùng task đã hết lease được dựng sẵn. Ca dừng tiến trình đang giữ lease và lỗi ES giữa các trang vẫn nằm trong ma trận nghiệm thu. Đã tắt hai tiến trình và dọn stack cùng index thử.

@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.cjoagent.layer.application.port.outbound.JourneyGraphRepositoryPort;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.JourneyRuntimeRepositoryPort;
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.Journey;
@@ -35,6 +36,8 @@ public class JourneyPublicationService {
     private final ProfileService profiles;
     private final ProfileIndex index;
     private final ChannelResources channels;
+    private final JourneyRuntimeRepositoryPort runtime;
+    private final JourneySchedulePreviewService schedules;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
 
@@ -180,6 +183,14 @@ public class JourneyPublicationService {
                                                 return node;
                                             })
                                     .toList();
+                    if (Boolean.TRUE.equals(
+                            jdbc.queryForObject(
+                                    "SELECT EXISTS(SELECT 1 FROM active_enrollments WHERE"
+                                            + " journey_id=?)",
+                                    Boolean.class,
+                                    id.toString()))) {
+                        throw conflict("Journey còn khách đang chạy.");
+                    }
                     var publicationId = UUID.randomUUID();
                     graphs.replaceGraph(
                             id,
@@ -216,7 +227,41 @@ public class JourneyPublicationService {
                             revision,
                             publicationId.toString(),
                             requestId);
-                    return published(id);
+                    var published = published(id);
+                    var starter =
+                            published.graph().nodes().stream()
+                                    .filter(
+                                            node ->
+                                                    node.configuration()
+                                                                    instanceof
+                                                                    JourneyNodeConfig.Scheduled
+                                                            || node.configuration()
+                                                                    instanceof
+                                                                    JourneyNodeConfig.Recurring)
+                                    .findFirst()
+                                    .orElseThrow();
+                    var firstDue =
+                            schedules
+                                    .nextOccurrences(
+                                            starter.configuration(),
+                                            published.graph().metadata().timeZone(),
+                                            published.publishedAt(),
+                                            1)
+                                    .stream()
+                                    .map(
+                                            item ->
+                                                    Instant.parse(item.utcIso())
+                                                            .plusNanos(500)
+                                                            .truncatedTo(
+                                                                    java.time.temporal.ChronoUnit
+                                                                            .MICROS))
+                                    .findFirst()
+                                    .orElse(null);
+                    runtime.initialize(
+                            new JourneyRuntimeRepositoryPort.Publication(
+                                    id, publicationId, published.publishedAt(), published.graph()),
+                            firstDue);
+                    return published;
                 });
     }
 

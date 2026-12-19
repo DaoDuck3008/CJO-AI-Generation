@@ -46,6 +46,23 @@ Tiền tố `/api/v1/journeys/{id}`. Danh sách nhận bộ lọc trước phân
 
 Các component đặt dưới `frontend/src/components/journeys/`. Kiểm tra route sau reload, focus drawer, đọc bằng bàn phím, desktop và tablet. Hiển thị loading, rỗng, lỗi và thử lại theo mẫu hiện có.
 
+### Nguồn dữ liệu và cách đọc màn hình
+
+| Phần hiển thị | Dữ liệu và ý nghĩa |
+| --- | --- |
+| Dòng kỳ | `journey_runs` cung cấp mốc dự kiến và trạng thái. `run_segment_matches` của lần đánh giá đã chốt cung cấp số khớp, ghi danh và bỏ qua. Kỳ đang đọc PIT hiển thị đang đánh giá, số trang tạm chưa được công bố. |
+| Thẻ khách | `enrollments` cho biết lượt đang hoạt động, hoàn tất, lỗi hay bị dừng. `node_tasks` cung cấp node hiện tại và hạn chạy. |
+| Số liệu trên canvas | `node_tasks` và `node_transitions` cho biết khách còn chờ, đã qua node hoặc lỗi. Ghim canvas vào `journey_publications` để nhãn và cạnh luôn đúng với kỳ đang xem. |
+| Timeline gửi | `send_operations` đếm yêu cầu nghiệp vụ, `send_attempts` cho biết số lần gọi adapter và phản hồi từng lần. Dùng sự kiện giao tin để thể hiện kết quả giao riêng. |
+| Timeline tương tác | `journey_events` hiển thị click/xác nhận. Transition của CHECK trỏ tới sự kiện đã được dùng khi ra quyết định, giúp hiểu vì sao một event đến trễ vẫn thấy trong timeline nhưng nhánh đã đi từ trước. |
+
+### Luồng thao tác nghiệm thu
+
+1. Mở Journey đã phát hành → **Lịch sử kỳ** → kỳ 09:00. Đối chiếu tỷ lệ ghi danh và lý do bỏ qua với bảng khách.
+2. Chọn node WAIT trên canvas để lọc khách đang chờ. Mở drawer của A, tạo click giả lập cho đúng Email rồi bấm **Bỏ qua thời gian chờ**. Refresh timeline và kiểm tra A đi nhánh Đúng.
+3. Mở B trong cùng kỳ. Cho B hết hạn khi chưa có click, kiểm tra nhánh Sai và yêu cầu ZNS giả lập. Đối chiếu lần gửi, giao tin và tương tác ở các mục riêng.
+4. Đóng ghi danh, hoàn thành các lượt và phát hành lại với graph sửa đổi. Mở lại URL kỳ 09:00 để kiểm tra canvas, danh sách khách và timeline vẫn phản ánh lần phát hành cũ.
+
 ## Bàn giao
 
 Phase 06 nhận hợp đồng adapter gửi, đối soát và sự kiện. Ghi môi trường, ca đã chạy và ca chưa xác minh.

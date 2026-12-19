@@ -1,6 +1,6 @@
 # Phase 05 · Bước 1 — Lịch và chốt ghi danh
 
-**Trạng thái — Đề xuất.** [Phase 05](../05-journey-runtime.md) · [Schema logic](../../mysql-schema.md) · [Hợp đồng hồ sơ](../../profile-search.md)
+**Trạng thái — Đã triển khai, đã kiểm tra smoke.** [Phase 05](../05-journey-runtime.md) · [Schema logic](../../mysql-schema.md) · [Hợp đồng hồ sơ](../../profile-search.md)
 
 ## Mục tiêu và điểm nối với repo
 
@@ -33,6 +33,60 @@ Hai Segment trùng hồ sơ tạo một lượt khách. Hai scheduler tạo mộ
 
 `node_tasks` dùng bản migration ở Bước 2. Bước 1 có thể kiểm tra lịch và kết quả PIT trước khi nối ghi danh. Khi bật scheduler, commit ghi danh và task Starter phải dùng chung giao dịch.
 
+### Ý nghĩa từng bảng và trường
+
+**`journey_publications` giữ cấu hình bất biến của một lần phát hành.** Graph PUBLISHED hiện hành có thể được ghi đè ở lần phát hành tiếp theo. Worker và canvas lịch sử đọc snapshot theo dấu của kỳ.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `publication_id` | Dấu phát hành do publish sinh, dùng chung với `journeys.publication_id`. |
+| `journey_id` | Journey sở hữu cấu hình và dùng để kiểm tra quyền truy cập theo đường dẫn API. |
+| `published_at` | Thời điểm phát hành, dùng để tính mốc đầu tiên của lịch và hiển thị lịch sử. |
+| `graph_snapshot` | Graph có node, cạnh, lịch và múi giờ, biểu thức Segment đã sao chép, phiên bản mẫu và node nguồn tương tác. |
+
+**`journey_schedule_cursors` giữ vị trí scheduler đã đi tới.** Scheduler tra bảng này để tìm Journey có lịch đến hạn. Với lịch một lần đã xét xong, `next_due_at` có thể để trống.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `journey_id` | Mỗi Journey có một cursor của cấu hình hiện hành. |
+| `publication_id` | Dấu phát hành mà cursor được tính từ đó. Publish thay cursor trong cùng giao dịch với thay cấu hình. |
+| `next_due_at` | Mốc dự kiến kế tiếp chưa được scheduler xét. Dùng theo chỉ mục đến hạn. |
+
+**`journey_runs` ghi lịch sử mỗi kỳ.** Một kỳ 09:00 có cùng ID kể cả khi ES lỗi và phải chạy lại lúc 09:07.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `id`, `journey_id`, `publication_id` | ID kỳ, Journey sở hữu và cấu hình mà kỳ sẽ chạy. |
+| `scheduled_at` | Mốc dự kiến gốc, dùng cùng Journey ID để chống tạo trùng và tính cửa sổ chạy bù 3 giờ. |
+| `state` | Đang đánh giá, chờ thử lại, đã chốt, bị bỏ qua hoặc đã đóng. |
+| `evaluation_no` | Tăng khi bắt đầu một truy vấn PIT mới. Scheduler dùng số này để từ chối kết quả đến muộn của lần đánh giá cũ. |
+| `retry_at` | Thời điểm sớm nhất được thử lại khi ES tạm lỗi. Để trống khi kỳ đã chốt hoặc đã đóng. |
+| `closed_reason` | Mã nguyên nhân như quá cửa sổ, bị kỳ mới thay thế hoặc ngừng ghi danh. Dùng cho màn lịch sử. |
+| `finalized_at` | Lúc kết quả đầy đủ được công bố và ghi danh được commit. Có giá trị cả khi truy vấn thành công với tập rỗng. |
+
+**`run_segment_matches` giữ kết quả tìm khách theo từng lần đánh giá.** Scheduler ghi từng trang vào đây. API chỉ tính số liệu từ lần đánh giá đã được công bố.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `run_id`, `evaluation_no` | Kỳ và lần mở PIT đã sinh ra dòng kết quả. |
+| `profile_id` | ID hồ sơ ổn định từ ES. Khóa ghép bảo đảm một hồ sơ xuất hiện một lần trong lần đánh giá. |
+| `outcome` | Chờ chốt, đã ghi danh hoặc bỏ qua vì còn lượt hoạt động. Khi đọc PIT dở, các dòng chờ chốt không tạo tác vụ. |
+
+**`enrollments` giữ lịch sử của từng khách trong kỳ.** Một hồ sơ có thể có nhiều lượt qua các kỳ khác nhau.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `id`, `run_id`, `profile_id` | ID lượt khách, kỳ chứa lượt và hồ sơ trong ES. |
+| `state`, `current_step_no` | Trạng thái toàn lượt và số thứ tự bước hiện tại. Worker đối chiếu số bước khi commit tiến độ. |
+| `started_at`, `ended_at` | Thời điểm ghi danh và thời điểm kết thúc. `ended_at` trống khi lượt còn hoạt động. |
+| `end_reason` | Lý do như kết thúc graph, dữ liệu thiếu, hết retry hoặc người vận hành dừng hẳn. |
+
+**`active_enrollments` giữ quyền chạy hiện tại.** PK `(journey_id, profile_id)` đảm bảo hai kỳ của cùng Journey không thể đồng thời ghi danh khách A. `enrollment_id` trỏ đến lượt sở hữu quyền. Khi khách kết thúc, worker xóa quyền của đúng lượt và giữ các dòng lịch sử trong `enrollments`.
+
+### Ví dụ từ kỳ tới ghi danh
+
+Kỳ 09:00 đọc PIT lần 1 thấy A ở trang đầu rồi lỗi ở trang hai. Kỳ chuyển sang `RETRY_PENDING`, chưa tạo lượt cho A. Lần 2 đọc đủ A và B. Khi chốt, A chưa có quyền đang hoạt động nên nhận enrollment và Starter. B còn lượt từ kỳ trước nên kết quả của B được ghi là bỏ qua. Số liệu kỳ là 2 hồ sơ khớp, 1 ghi danh, 1 bỏ qua.
+
 ## Tệp backend dự kiến
 
 Java tính từ `src/main/java/com/example/cjoagent/layer/`.
@@ -52,4 +106,10 @@ Bước 2 nhận task Starter, dấu phát hành và quyền hoạt động đã
 
 ## Kết quả triển khai
 
-Chưa triển khai. Sau bước này, ghi tệp hoặc trang đã bàn giao, thao tác đã kiểm chứng, bằng chứng và phạm vi chưa xác minh.
+Đã thêm `V9__journey_enrollment.sql`, `JourneySchedulerService`, `JourneyRun`, `JourneyRuntimeRepositoryPort` và `MySqlJourneyRuntimeRepository`. `JourneyPublicationService` ghi snapshot và cursor cùng giao dịch publish. Scheduler dùng lịch hiện có, khóa Redis, dấu phát hành và `evaluation_no` để lập kỳ và kiểm soát kết quả cũ. Adapter ES duyệt PIT bằng `search_after`, ghi từng trang theo lần đánh giá, rồi MySQL dùng cùng giao dịch để công bố đối tượng, tạo lượt khách và task Starter.
+
+Điểm vào chạy thử là `CJO_RUNTIME_ENABLED=true`. Nhịp quét mặc định 5 giây, cửa sổ chạy bù 3 giờ, Redis local cổng 36379. Tắt theo mặc định trong lúc runtime mới hỗ trợ Starter.
+
+**Bằng chứng.** Flyway áp dụng V9–V10 trên MySQL 8.4 thử ở cổng 43306. Smoke test dùng PIT thật với trang một hồ sơ, chạy tranh chấp hai giao dịch tạo kỳ, tiếp quản đánh giá và từ chối công bố dữ liệu của lần cũ. Kiểm tra khóa quét dùng Redis thử ở cổng 46379. Chưa mô phỏng lỗi transport ES ngay giữa các trang và chưa kiểm đủ ma trận DST/tháng ngắn. Ca hai tiến trình dùng chung MySQL và Redis tạo đúng một kỳ, được ghi nhận ở Bước 2.
+
+**Sự cố môi trường.** Ở lần smoke đầu, profile local ghi đè cổng datasource, khiến Flyway áp V9–V10 lên DB local 33306. Fixture của lần chạy đã được dọn theo UUID và xác nhận không còn. Migration đã áp dụng vẫn được giữ. Lần chạy lại ép `SPRING_DATASOURCE_URL` tới DB thử.

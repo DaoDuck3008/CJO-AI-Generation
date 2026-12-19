@@ -38,6 +38,10 @@ public interface ProfileIndex {
 
     SearchResult matchAny(List<Filter> filters, String after, int size);
 
+    /** Duyệt ID đối tượng từ một PIT, phát từng trang cho bên ghi danh. */
+    void scanAudience(
+            List<Filter> filters, int size, java.util.function.Consumer<List<String>> page);
+
     record Document(
             String id,
             String externalId,

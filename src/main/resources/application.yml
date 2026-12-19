@@ -11,6 +11,18 @@ spring:
       max-request-size: 6MB
   application:
     name: cjo-ai-agent
+  data:
+    redis:
+      host: ${CJO_REDIS_HOST:127.0.0.1}
+      port: ${CJO_REDIS_PORT:36379}
+      repositories:
+        enabled: false
+      connect-timeout: 2s
+      timeout: 2s
+  task:
+    scheduling:
+      pool:
+        size: 3
   datasource:
     url: ${CJO_DB_URL:jdbc:mysql://127.0.0.1:${CJO_DB_PORT:33306}/${CJO_DB_NAME:cjo_ai_agent}}
     username: ${CJO_DB_USERNAME:cjo_agent}
@@ -29,6 +41,12 @@ spring:
     open-in-view: false
 
 cjo:
+  runtime:
+    enabled: ${CJO_RUNTIME_ENABLED:false}
+    scheduler-delay: ${CJO_SCHEDULER_DELAY:5s}
+    worker-delay: ${CJO_WORKER_DELAY:1s}
+    task-lease: ${CJO_TASK_LEASE:PT30S}
+    catch-up-window: ${CJO_CATCH_UP_WINDOW:PT3H}
   profiles:
     elastic-url: ${CJO_ES_URL:http://127.0.0.1:${CJO_ES_PORT:39200}}
     index: ${CJO_PROFILE_INDEX:cjo-profiles-v1}

@@ -327,6 +327,18 @@ public class ElasticProfileIndex implements ProfileIndex {
         if (filters.isEmpty()) {
             return new SearchResult(List.of(), 0);
         }
+        var body = new HashMap<String, Object>();
+        body.put("query", audienceQuery(filters));
+        body.put("size", size);
+        body.put("track_total_hits", true);
+        body.put("sort", List.of(Map.of("profile_id", "asc")));
+        if (after != null) {
+            body.put("search_after", List.of(after));
+        }
+        return searchResult(body);
+    }
+
+    private Map<String, Object> audienceQuery(List<Filter> filters) {
         var query =
                 filters.stream()
                         .map(
@@ -346,15 +358,84 @@ public class ElasticProfileIndex implements ProfileIndex {
                                                             1));
                                 })
                         .toList();
-        var body = new HashMap<String, Object>();
-        body.put("query", Map.of("bool", Map.of("should", query, "minimum_should_match", 1)));
-        body.put("size", size);
-        body.put("track_total_hits", true);
-        body.put("sort", List.of(Map.of("profile_id", "asc")));
-        if (after != null) {
-            body.put("search_after", List.of(after));
+        return Map.of("bool", Map.of("should", query, "minimum_should_match", 1));
+    }
+
+    @Override
+    public void scanAudience(
+            List<Filter> filters, int size, java.util.function.Consumer<List<String>> page) {
+        if (filters.isEmpty()) {
+            return;
         }
-        return searchResult(body);
+        var opened =
+                call(
+                        () ->
+                                client.post()
+                                        .uri(
+                                                "/{index}/_pit?keep_alive=1m&allow_partial_search_results=false",
+                                                index)
+                                        .retrieve()
+                                        .body(JsonNode.class));
+        requireComplete(opened);
+        var pit = opened.path("id").asText();
+        if (pit.isBlank()) {
+            throw new Unavailable("Elasticsearch không trả mã PIT.");
+        }
+        try {
+            JsonNode after = null;
+            while (true) {
+                var body = new HashMap<String, Object>();
+                body.put("pit", Map.of("id", pit, "keep_alive", "1m"));
+                body.put("query", audienceQuery(filters));
+                body.put("size", size);
+                body.put("sort", List.of(Map.of("profile_id", "asc")));
+                body.put("_source", List.of("profile_id"));
+                if (after != null) {
+                    body.put("search_after", after);
+                }
+                var result =
+                        call(
+                                () ->
+                                        client.post()
+                                                .uri("/_search?allow_partial_search_results=false")
+                                                .body(body)
+                                                .retrieve()
+                                                .body(JsonNode.class));
+                requireComplete(result);
+                pit = result.path("pit_id").asText(pit);
+                var hits = result.path("hits").path("hits");
+                if (!hits.isArray()) {
+                    throw new Unavailable("Elasticsearch không trả trang PIT hợp lệ.");
+                }
+                if (hits.isEmpty()) {
+                    return;
+                }
+                List<String> ids = new ArrayList<>();
+                for (var hit : hits) {
+                    var id = hit.path("_source").path("profile_id").asText();
+                    if (id.isBlank()) {
+                        throw new Unavailable("Kết quả PIT thiếu ID hồ sơ.");
+                    }
+                    ids.add(id);
+                }
+                var next = hits.get(hits.size() - 1).path("sort");
+                if (!next.isArray() || next.isEmpty() || next.equals(after)) {
+                    throw new Unavailable("Elasticsearch không trả con trỏ PIT hợp lệ.");
+                }
+                page.accept(ids);
+                after = next;
+            }
+        } finally {
+            try {
+                client.method(org.springframework.http.HttpMethod.DELETE)
+                        .uri("/_pit")
+                        .body(Map.of("id", pit))
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (org.springframework.web.client.RestClientException ignored) {
+                // PIT tự hết hạn nếu Elasticsearch chưa thể đóng.
+            }
+        }
     }
 
     private List<Document> search(Map<String, Object> query) {
