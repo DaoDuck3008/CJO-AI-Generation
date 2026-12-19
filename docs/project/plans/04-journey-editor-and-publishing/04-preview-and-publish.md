@@ -1,10 +1,10 @@
 # Phase 04 · Bước 4 — Xem trước và phát hành cấu hình chạy
 
-**Trạng thái — Đề xuất, triển khai sau Bước 3.** [Plan Phase 04](../04-journey-editor-and-publishing.md) · [Schema MySQL](../../mysql-schema.md) · [Canvas](03-journey-canvas-and-node-forms.md)
+**Trạng thái — Đã triển khai và kiểm tra API chính.** [Plan Phase 04](../04-journey-editor-and-publishing.md) · [Schema MySQL](../../mysql-schema.md) · [Canvas](03-journey-canvas-and-node-forms.md)
 
 ## Mục tiêu
 
-Người vận hành xem trước đối tượng, lịch, Email/ZNS và lỗi graph theo đúng bản nháp đã lưu. **Phát hành** kiểm tra lại và thay đúng một cấu hình chạy. Màn chỉ đọc mở được cấu hình hiện hành. Ghi danh, ngừng ghi danh, giải phóng lượt cũ và gửi thật lần lượt thuộc Phase 05 và Phase 06.
+Người vận hành xem các kỳ sắp tới trong cấu hình Starter và kiểm tra lỗi sơ đồ từ footer canvas. API xem trước đối tượng và nội dung gửi dùng revision đã lưu. **Phát hành** kiểm tra lại và thay đúng một cấu hình chạy. Màn chỉ đọc mở được cấu hình hiện hành. Ghi danh, ngừng ghi danh, giải phóng lượt cũ và gửi thật lần lượt thuộc Phase 05 và Phase 06.
 
 ## Backend
 
@@ -35,7 +35,7 @@ Các file chính tính từ `src/main/java/com/example/cjoagent/layer/`:
 
 ## Frontend
 
-- Thêm `src/components/journeys/editor/JourneyPreviewDrawer.tsx` gồm **Đối tượng**, **Lịch**, **Nội dung gửi**. Preview dựa trên revision đã lưu. Khi có thay đổi chưa lưu, cho **Lưu và xem trước**. Đối tượng có danh sách và phân trang, reset cursor khi revision/biểu thức thay đổi. Lịch gọi dịch vụ Bước 3. Nội dung cho chọn node gửi và hồ sơ mẫu. Dùng các primitive hiển thị Email/ZNS từ `TemplatePreview.tsx`; giữ iframe cách ly, lỗi biến tại vị trí thích hợp và nhãn **Giả lập**.
+- Đặt **Kiểm tra sơ đồ**, **Lưu nháp** và **Phát hành** ở footer canvas. Người vận hành mở lịch trong drawer Starter. Các API xem trước đối tượng và nội dung gửi tiếp tục phục vụ qua HTTP.
 - Thêm `PublishJourneyDialog.tsx` để xác nhận hành động. Sau khi lưu bản nháp và kiểm tra graph, cho người dùng bấm **Phát hành**. Khóa nút khi request đang chạy. Nếu mất phản hồi, tải lại trạng thái Journey và dấu phát hành trước khi cho thử lại. 422 đưa focus về lỗi node hoặc panel đối tượng. 409 hiển thị lý do và giữ dữ liệu đang chỉnh. 503 có nút kiểm tra lại. Thành công tải lại trạng thái Journey và mở cấu hình đã phát hành.
 - Thêm `src/app/(admin)/journeys/[id]/published/page.tsx` và `JourneyPublishedView.tsx`. Dùng lại canvas ở chế độ chỉ đọc, ẩn cổng thao tác, hiển thị dấu/thời điểm phát hành và tài nguyên đã chọn. Hành động **Chỉnh sửa** mở bản nháp qua API Bước 2. Mở được link chi tiết sau khi reload.
 
@@ -43,4 +43,10 @@ Các file chính tính từ `src/main/java/com/example/cjoagent/layer/`:
 
 - Nạp hai Segment chồng lấn, xác nhận tổng số và các trang không lặp ID. Thử ES lỗi, trả shard lỗi, kết quả rỗng và retry sau khi phục hồi. Các ca lỗi giữ graph chạy và bản nháp.
 - Ghim một bản template, chỉnh template hiện hành rồi kiểm tra preview và phát hành vẫn dùng bản đã ghim. Thử hai tab, thay đổi Segment trong lúc ES đang kiểm tra, lỗi ghi audit và kiểm tra nguồn tương tác được lưu đúng. Dùng DB thử và adapter ES lỗi có kiểm soát để kiểm chứng transaction.
-- Phát hành lần đầu, mở lại bản chỉ đọc, tạo bản nháp mới, thay cấu hình khi đủ điều kiện. Kiểm tra mỗi Journey chỉ có một graph PUBLISHED và API đọc trả đúng dấu mới. Chạy `mvn verify`, smoke MySQL/ES và frontend format, typecheck, build. Kiểm tra ba tab preview và màn chỉ đọc trên desktop/tablet.
+- Phát hành lần đầu, mở lại bản chỉ đọc, tạo bản nháp mới, thay cấu hình khi đủ điều kiện. Kiểm tra mỗi Journey chỉ có một graph PUBLISHED và API đọc trả đúng dấu mới. Chạy `mvn verify`, smoke MySQL/ES và frontend format, typecheck, build. Kiểm tra thao tác phát hành từ footer của canvas bản nháp và màn chỉ đọc trên desktop/tablet.
+
+## Kết quả triển khai
+
+Trang Journey hiển thị nút phát hành từ footer sau khi lưu bản nháp. Drawer Starter có xem các kỳ sắp tới. Cấu hình đã phát hành có route riêng và canvas chỉ đọc. API gộp Segment bằng truy vấn OR, trả tổng chính xác và cursor kèm dấu đối tượng. Preview đọc đúng ID và phiên bản mẫu. Phát hành ghi graph, snapshot, bước gửi nguồn và audit trong một transaction rồi đóng bản nháp.
+
+Smoke HTTP trên MySQL và Elasticsearch riêng đã kiểm tra phân trang, Segment chồng lấn, preview Email/ZNS, revision cũ, cấu hình đọc lại, mở lại bản nháp và thay cấu hình. Đối tượng rỗng và Elasticsearch dừng trả lỗi và giữ bản nháp. Cần kiểm chứng lỗi audit trong transaction, thay đổi Segment cùng lúc phát hành và luồng phát hành bằng trình duyệt. Quy tắc đóng ghi danh và thu hồi quyền chạy cần được nối ở Phase 05 khi có scheduler.

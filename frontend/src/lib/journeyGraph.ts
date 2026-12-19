@@ -28,7 +28,7 @@ export type GroupedGraphIssues = {
 export function getOutputPorts(node: JourneyNode): OutputPort[] {
   switch (node.type) {
     case "CHECK_CONDITION": {
-      const conditionPorts: OutputPort[] = node.configuration.paths.map(
+      const conditionPorts: OutputPort[] = (node.configuration.paths ?? []).map(
         (path) => ({
           branchKey: path.id,
           label: path.label,
@@ -39,7 +39,7 @@ export function getOutputPorts(node: JourneyNode): OutputPort[] {
         ...conditionPorts,
         {
           branchKey: "NOT_MATCHING",
-          label: "Không khớp",
+          label: "Mặc định",
           kind: "NOT_MATCHING",
         },
       ];

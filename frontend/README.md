@@ -2,6 +2,8 @@
 
 Next.js App Router và TypeScript. Từ gốc repo, chạy `npm.cmd --prefix frontend run dev` rồi mở `http://127.0.0.1:3000`. Frontend chuyển tiếp `/api` sang Spring Boot theo `CJO_API_ORIGIN`, mặc định `http://127.0.0.1:8085`.
 
+**Tự cập nhật khi lưu code.** Giữ `npm.cmd --prefix frontend run dev` chạy trong lúc sửa frontend. Next.js dùng Fast Refresh để trình duyệt nhận thay đổi khi lưu file. Lệnh `npm.cmd --prefix frontend run start` phục vụ bản production đã build và chỉ nhận code mới sau khi build lại. Nếu đang chạy `start` trên cổng 3000, dừng bằng `Ctrl+C` rồi chạy `dev`.
+
 ## Cấu trúc
 
 ```text

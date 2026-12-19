@@ -322,7 +322,46 @@ public class ElasticProfileIndex implements ProfileIndex {
         return search(body);
     }
 
+    @Override
+    public SearchResult matchAny(List<Filter> filters, String after, int size) {
+        if (filters.isEmpty()) {
+            return new SearchResult(List.of(), 0);
+        }
+        var query =
+                filters.stream()
+                        .map(
+                                filter -> {
+                                    var clauses =
+                                            filter.conditions().stream()
+                                                    .map(ElasticProfileIndex::clause)
+                                                    .toList();
+                                    return Map.of(
+                                            "bool",
+                                            filter.mode() == SegmentFilter.Mode.ALL
+                                                    ? Map.of("filter", clauses)
+                                                    : Map.of(
+                                                            "should",
+                                                            clauses,
+                                                            "minimum_should_match",
+                                                            1));
+                                })
+                        .toList();
+        var body = new HashMap<String, Object>();
+        body.put("query", Map.of("bool", Map.of("should", query, "minimum_should_match", 1)));
+        body.put("size", size);
+        body.put("track_total_hits", true);
+        body.put("sort", List.of(Map.of("profile_id", "asc")));
+        if (after != null) {
+            body.put("search_after", List.of(after));
+        }
+        return searchResult(body);
+    }
+
     private List<Document> search(Map<String, Object> query) {
+        return searchResult(query).documents();
+    }
+
+    private SearchResult searchResult(Map<String, Object> query) {
         var result =
                 call(
                         () ->
@@ -336,7 +375,8 @@ public class ElasticProfileIndex implements ProfileIndex {
         requireComplete(result);
         List<Document> documents = new ArrayList<>();
         result.path("hits").path("hits").forEach(hit -> documents.add(document(hit)));
-        return documents;
+        return new SearchResult(
+                documents, result.path("hits").path("total").path("value").asLong());
     }
 
     /** Báo lỗi tạm thời khi ES timeout hoặc có shard lỗi để tránh sử dụng kết quả dở dang. */

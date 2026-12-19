@@ -1,6 +1,6 @@
 # Phase 04 · Bước 3 — Canvas và biểu mẫu tám loại node
 
-**Trạng thái — Đề xuất, triển khai sau Bước 2.** [Bản nháp và API](02-campaign-wizard-and-draft-api.md) · [Hợp đồng graph](01-graph-contract-and-storage.md) · [Quy cách giao diện](../frontend-redesign-cdp.md#quy-cách-thị-giác)
+**Trạng thái — Đã triển khai luồng chính, còn nghiệm thu UI.** [Bản nháp và API](02-campaign-wizard-and-draft-api.md) · [Hợp đồng graph](01-graph-contract-and-storage.md) · [Quy cách giao diện](../frontend-redesign-cdp.md#quy-cách-thị-giác)
 
 ## Mục tiêu
 
@@ -23,7 +23,7 @@ Dựng được Journey từ bản nháp bằng kéo thả hoặc nút thêm bư
 | --- | --- |
 | Starter | Dùng `JourneyScheduleFields` từ wizard. Sửa loại lịch, giờ, danh sách lịch và múi giờ trên cùng Starter ID. Xem 5 kỳ kế qua API lịch bên dưới. Nhận diện lịch hết hạn và các mốc trùng đã gộp. |
 | Wait | `WaitNodeFields.tsx` dùng số nguyên dương + đơn vị hoặc thời điểm tuyệt đối. Dùng bộ đổi giờ của Bước 2. Ghi rõ phút/giờ theo thời lượng, ngày/tuần/tháng theo lịch Journey; mốc tuyệt đối đã qua đi tiếp khi runtime xử lý. |
-| `CHECK_CONDITION` | `ConditionNodeFields.tsx` thêm/xóa/đổi tên/đổi thứ tự tối đa 10 nhánh. Dùng UUID lúc thêm, reorder chỉ đổi thứ tự mảng. Lấy CDPField và kiểu toán tử từ logic có sẵn ở `SegmentEditor.tsx` / `segments.ts`; tách cụm form điều kiện dùng chung nếu hiện còn nằm trong editor Segment. Có Tất cả/Bất kỳ ở từng nhánh. Cổng **Không khớp** cố định cuối. Xác nhận khi xóa nhánh đã có cạnh. |
+| `CHECK_CONDITION` | `ConditionNodeFields.tsx` thêm/xóa/đổi tên/đổi thứ tự tối đa 10 nhánh. Dùng UUID lúc thêm, reorder chỉ đổi thứ tự mảng. Lấy CDPField và kiểu toán tử từ logic có sẵn ở `SegmentEditor.tsx` / `segments.ts`; tách cụm form điều kiện dùng chung nếu hiện còn nằm trong editor Segment. Có Tất cả/Bất kỳ ở từng nhánh. Nhánh **Mặc định** cố định cuối và giữ khóa `NOT_MATCHING`. Xác nhận khi xóa nhánh đã có cạnh. |
 | `CHECK_INTERACTION` | `InteractionNodeFields.tsx` đọc tên bước nguồn qua `interactionSources[node.id]`. Kiểm tra lại khi đổi cạnh, loại bước gửi hoặc loại sự kiện. Với nguồn Email, cho chọn click, xác nhận nghiệp vụ và kết quả gửi. Với ZNS, cho chọn kết quả gửi; chọn tiếp thành công/thất bại. Khi nguồn mơ hồ, hiện issue cạnh/node từ backend. |
 | Email / ZNS | `SendNodeFields.tsx` dùng `channelApi.connections()`, `templates(channel)` và thêm tham số tùy chọn `version` vào `channelApi.template(id, version?)`. Chọn Nhà cung cấp → Kết nối → Mẫu. Đổi cấp trên xóa lựa chọn phụ thuộc đã hết hợp lệ. Hiện phiên bản đã chọn và bảng mapping từ đúng bản đó. Chỉ đổi sang bản mới khi người dùng chọn rõ. Hiện nhãn **Giả lập**, trạng thái thiếu cấu hình và đường dẫn tới trang tài nguyên tương ứng. |
 
@@ -41,3 +41,21 @@ Dựng được Journey từ bản nháp bằng kéo thả hoặc nút thêm bư
 2. Lưu và mở lại đủ tám node. Đổi lịch từ wizard sang canvas và đọc lại cùng dữ liệu. Kiểm tra lịch tháng cuối tháng, lịch trùng, timezone khác máy, chuyển DST, giới hạn số kỳ và không còn kỳ sau hạn.
 3. Chọn một template rồi cập nhật template ở màn tài nguyên. Canvas mở lại đúng bản cũ, xem được mapping và cho chủ động chọn bản mới. Thử lỗi kênh sai, mất kết nối API, hai tab lưu cùng revision và response validate cũ sau khi đã sửa graph.
 4. Chạy `mvn verify`, frontend format, typecheck, build. Thử pan/zoom, focus, kéo thả, thêm/nối bằng bàn phím và drawer desktop/tablet. Bàn giao dữ liệu lịch preview, canvas và API kiểm tra cho Bước 4.
+
+## Tiến độ triển khai
+
+Đã thêm API xem kỳ lịch và nối với biểu mẫu Starter ở trang chi tiết Journey. Kết quả có giờ UTC và offset, gộp mốc trùng, giữ ngày neo khi lặp theo tháng và tôn trọng ngày kết thúc. Biểu mẫu xem trước từ cấu hình đang nhập.
+
+Đã chạy Spotless, Maven verify với JDK 21 và frontend typecheck. Maven xác minh biên dịch và đóng gói vì checkout hiện chỉ giữ thư mục test. Các ca DST và tháng thiếu ngày neo cần kiểm chứng trực tiếp. Canvas React Flow 12 đã được gắn vào trang chi tiết Journey. Người dùng có thể thêm và kéo bước, chỉnh tên và cấu hình cơ bản, chọn đích cho từng cổng hoặc đánh dấu kết thúc, kiểm tra sơ đồ và lưu theo revision. Biểu mẫu hỗ trợ thiết lập điều kiện, thứ tự nhánh, sự kiện, thời lượng chờ và mẫu theo kết nối. Frontend đã qua typecheck và format check.
+
+Còn cần nối bằng cách kéo giữa các cổng, bổ sung hiển thị nguồn tương tác và mapping theo phiên bản mẫu đã ghim, rồi kiểm chứng thao tác và bố cục trên trình duyệt. Preview đối tượng, nội dung gửi và phát hành thuộc Bước 4.
+
+### Cập nhật canvas
+
+Đã nối cổng theo branch key bằng kéo dây hoặc chọn đích. Canvas hiển thị bước gửi nguồn từ kết quả validator. Trình chỉnh bước gửi tải mapping theo đúng phiên bản mẫu đã chọn. Cấu hình đã phát hành dùng lại canvas chỉ đọc. Ca lịch tháng neo ngày 31 và đổi offset qua DST đã qua kiểm tra HTTP. Chưa kiểm tra thao tác kéo, bàn phím hoặc bố cục tablet trên trình duyệt.
+
+Canvas bản nháp chiếm vùng làm việc bên dưới breadcrumb chứa tên Journey. Thanh trên hiển thị trạng thái và thao tác nhanh. Footer chứa thao tác kiểm tra sơ đồ, lưu nháp và phát hành. Drawer bên phải dùng cho cả danh sách loại node và cấu hình node, bao gồm lịch Starter. Dấu cộng tại đầu ra chưa nối tạo node mới và nối đúng nhánh đã chọn.
+
+Bấm trái vào node để xem cấu hình. Bấm phải để mở thao tác chỉnh sửa hoặc xóa. Starter giữ thao tác chỉnh sửa và khóa xóa. Canvas ẩn nhãn của cạnh NEXT, giữ nhãn các nhánh điều kiện. Vị trí được cập nhật trong graph bản nháp khi thả node và được lưu cùng bản nháp.
+
+CHECK_CONDITION hiển thị tên nhánh trên đường dẫn thay vì liệt kê trong card. Nhánh chưa nối có nút thêm bước ở đầu cuối. Điểm hiển thị này chỉ thuộc canvas. Nhánh kết thúc có nhãn **Kết thúc**. Drawer dùng icon cho các thao tác thêm, xóa và đổi thứ tự. Modal dùng chung xác nhận xóa bước, xóa nhánh đã nối, bỏ thay đổi local và phát hành.

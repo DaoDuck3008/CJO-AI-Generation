@@ -1,13 +1,20 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { journeysApi } from "@/lib/api/journeys";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { resourceLabels } from "@/lib/api/channelResources";
 import { currentAdminItem } from "./navigation";
 
-export function AdminHeader() {
+export function AdminHeader({ journeyId }: { journeyId?: string }) {
   const pathname = usePathname();
+  const journey = useQuery({
+    queryKey: ["journey", journeyId],
+    queryFn: () => journeysApi.get(journeyId!),
+    enabled: Boolean(journeyId),
+  });
   const section = currentAdminItem(pathname);
   const isJourneyRoute = pathname.startsWith("/journeys");
   const effectiveSection = isJourneyRoute
@@ -23,7 +30,7 @@ export function AdminHeader() {
   const page = isJourneyRoute
     ? pathname.endsWith("/new")
       ? "Tạo Journey"
-      : "Chi tiết Journey"
+      : (journey.data?.name ?? "Chi tiết Journey")
     : effectiveSection?.href === "/campaigns"
       ? "Chi tiết Campaign"
       : effectiveSection?.href === "/channel-resources"

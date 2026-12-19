@@ -81,8 +81,10 @@ export const channelApi = {
       : request<Connection>(`/api/v1/channel-connectors/${id}`, draft, "PUT"),
   templates: (channel: Channel) =>
     request<Template[]>(`/api/v1/message-templates?channel=${channel}`),
-  template: (id: number) =>
-    request<Template>(`/api/v1/message-templates/${id}`),
+  template: (id: number, version?: number) =>
+    request<Template>(
+      `/api/v1/message-templates/${id}${version == null ? "" : `?version=${version}`}`,
+    ),
   saveTemplate: (draft: TemplateInput, id?: number) =>
     id === undefined
       ? request<Template>("/api/v1/message-templates", draft)

@@ -32,6 +32,12 @@ public interface ProfileIndex {
             String after,
             int size);
 
+    record Filter(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions) {}
+
+    record SearchResult(List<Document> documents, long total) {}
+
+    SearchResult matchAny(List<Filter> filters, String after, int size);
+
     record Document(
             String id,
             String externalId,

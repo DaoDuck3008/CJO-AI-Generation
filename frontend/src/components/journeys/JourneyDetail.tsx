@@ -1,9 +1,13 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { JourneyPublication } from "@/components/journeys/JourneyPublication";
+import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import { JourneyCanvas } from "@/components/journeys/JourneyCanvas";
 import { AdminPage } from "@/components/admin/AdminPage";
 import {
   defaultScheduleValue,
@@ -20,11 +24,12 @@ import {
   readJourneyProblem,
   type JourneyDraft,
 } from "@/lib/api/journeys";
-import { segmentsApi } from "@/lib/api/segments";
+import { apiRequest } from "@/lib/api/client";
 import { formatInstantInTimeZone } from "@/lib/journeyTime";
 
 export function JourneyDetail({ journeyId }: { journeyId: string }) {
   const client = useQueryClient();
+  const confirm = useConfirm();
 
   const journey = useQuery({
     queryKey: ["journey", journeyId],
@@ -35,11 +40,6 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     queryKey: ["journey-draft", journeyId],
     queryFn: () => journeysApi.getDraft(journeyId),
     enabled: Boolean(journey.data?.hasDraft),
-  });
-
-  const segments = useQuery({
-    queryKey: ["segments"],
-    queryFn: segmentsApi.list,
   });
 
   const [localGraph, setLocalGraph] = useState<JourneyGraph | null>(null);
@@ -107,6 +107,14 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
       void client.invalidateQueries({ queryKey: ["journey", journeyId] });
       setLocalGraph(saved.graph);
       setLocalRevision(saved.revision);
+      setSchedule(
+        starterNodeToScheduleValue(
+          saved.graph.nodes.find(
+            (node) => node.type === "SCHEDULED" || node.type === "RECURRING",
+          ),
+          saved.graph.timeZone,
+        ),
+      );
       setConflictState(null);
       toast.success(
         saved.issues.length > 0
@@ -147,17 +155,48 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     },
   });
 
-  const selectedSegments = useMemo(() => {
-    const ids = new Set(localGraph?.segmentIds ?? []);
-    return (segments.data ?? []).filter((s) => ids.has(s.id));
-  }, [segments.data, localGraph?.segmentIds]);
+  const schedulePreview = useMutation({
+    mutationFn: async () => {
+      const resolved = await resolveScheduleConfiguration(schedule);
+      if (!resolved.ok) {
+        throw new Error(
+          resolved.errors.map((issue) => issue.message).join(" "),
+        );
+      }
+      return apiRequest<{ utcIso: string; offset: string }[]>(
+        "/api/v1/journey-graphs/schedule-preview",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            timeZone: schedule.timeZone,
+            starter: resolved.configuration,
+          }),
+        },
+      );
+    },
+  });
 
-  async function handleSaveStarterChanges() {
-    if (!localGraph) return;
+  const starter = localGraph?.nodes.find(
+    (node) => node.type === "SCHEDULED" || node.type === "RECURRING",
+  );
+  const scheduleChanged =
+    localGraph !== null &&
+    JSON.stringify(schedule) !==
+      JSON.stringify(starterNodeToScheduleValue(starter, localGraph.timeZone));
+
+  async function handleSave(applyOnly = false) {
+    if (!localGraph || saveDraft.isPending) return;
+    if (!scheduleChanged) {
+      saveDraft.mutate({ revision: localRevision, graph: localGraph });
+      return;
+    }
     setScheduleErrors({});
     setOffsetOptions({});
     const resolved = await resolveScheduleConfiguration(schedule);
     if (!resolved.ok) {
+      if (!applyOnly)
+        toast.error("Kiểm tra lại cấu hình lịch trong bước STARTER.");
       const nextErrors: Record<string, string> = {};
       const nextOffsets: Record<string, string[]> = {};
       for (const err of resolved.errors) {
@@ -204,16 +243,23 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
       nodes: nextNodes,
     };
     setLocalGraph(nextGraph);
-    saveDraft.mutate({ revision: localRevision, graph: nextGraph });
+    setSchedule(starterNodeToScheduleValue(updatedStarter, nextGraph.timeZone));
+    if (!applyOnly)
+      saveDraft.mutate({ revision: localRevision, graph: nextGraph });
   }
 
-  function handleConfirmDiscardLocal() {
+  async function handleConfirmDiscardLocal() {
     if (!conflictState?.latestDraft) return;
-    const confirmed = window.confirm(
-      "Xác nhận bỏ các thay đổi đang chỉnh ở trình duyệt và nạp bản nháp mới nhất từ server?",
-    );
-    if (!confirmed) return;
     const latest = conflictState.latestDraft;
+    if (
+      !(await confirm({
+        status: "alert",
+        title: "Bỏ thay đổi trên trình duyệt?",
+        message: `Các thay đổi chưa lưu sẽ bị bỏ và bản nháp v${latest.revision} từ máy chủ sẽ được mở.`,
+        confirmLabel: "Dùng bản mới",
+      }))
+    )
+      return;
     client.setQueryData(["journey-draft", journeyId], latest);
     setLocalGraph(latest.graph);
     setLocalRevision(latest.revision);
@@ -254,200 +300,238 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     );
   }
 
-  return (
-    <AdminPage
-      title={journey.data.name}
-      actions={
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/campaigns/${journey.data.campaignId}`}
-            className={secondary}
-          >
-            Về Campaign
-          </Link>
-          {!journey.data.hasDraft && (
-            <button
-              type="button"
-              className={primary}
-              disabled={openDraft.isPending}
-              onClick={() => openDraft.mutate()}
-            >
-              {openDraft.isPending ? "Đang mở bản nháp…" : "Mở bản nháp"}
-            </button>
-          )}
-        </div>
-      }
-    >
-      <div className={`${panel} flex flex-wrap items-center gap-3 p-4 text-sm`}>
-        <span
-          className={`rounded-pill px-2.5 py-0.5 text-xs font-medium ${
-            journey.data.hasPublished
-              ? "bg-success-soft text-success"
-              : "bg-neutral-soft text-neutral"
-          }`}
-        >
-          {journey.data.hasPublished ? "Đã phát hành" : "Chưa phát hành"}
+  const status = (
+    <div className={"mr-auto flex flex-wrap items-center gap-2 text-sm"}>
+      <span
+        className={` rounded-lg px-2.5 py-0.5 text-xs font-medium ${
+          journey.data.hasPublished
+            ? "bg-success-soft text-success"
+            : "bg-neutral-soft text-neutral"
+        }`}
+      >
+        {journey.data.hasPublished ? "Đã phát hành" : "Chưa phát hành"}
+      </span>
+      {journey.data.hasDraft && (
+        <span className=" rounded-xl bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
+          Bản nháp v{localRevision}
         </span>
-        {journey.data.hasDraft && (
-          <span className="rounded-pill bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
-            Bản nháp v{localRevision}
-          </span>
+      )}
+      <span className="text-muted">
+        Cập nhật lần cuối:{" "}
+        {formatInstantInTimeZone(
+          draft.data?.updatedAt ?? journey.data.updatedAt,
+          localGraph?.timeZone ?? "Asia/Ho_Chi_Minh",
         )}
-        <span className="text-muted">
-          Cập nhật lần cuối:{" "}
-          {formatInstantInTimeZone(
-            draft.data?.updatedAt ?? journey.data.updatedAt,
-            localGraph?.timeZone ?? "Asia/Ho_Chi_Minh",
-          )}
-        </span>
-      </div>
-
-      {conflictState && (
-        <section
-          role="alert"
-          className="space-y-3 rounded-panel border border-danger bg-danger-soft p-4 text-sm"
+      </span>
+    </div>
+  );
+  const conflict = conflictState && (
+    <section
+      role="alert"
+      className="order-first max-h-40 w-full space-y-3 overflow-auto rounded-panel border border-danger bg-danger-soft p-3 text-sm"
+    >
+      <p className="font-semibold text-danger">
+        Xung đột phiên bản bản nháp
+        {conflictState.currentRevision !== undefined
+          ? ` (trên server là v${conflictState.currentRevision}, bạn đang sửa từ v${localRevision})`
+          : ""}
+      </p>
+      <p className="text-foreground">
+        {conflictState.message} Dữ liệu bạn đang chỉnh được giữ nguyên ở trình
+        duyệt.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={secondary}
+          disabled={loadLatestForCompare.isPending}
+          onClick={() => loadLatestForCompare.mutate()}
         >
-          <p className="font-semibold text-danger">
-            Xung đột phiên bản bản nháp
-            {conflictState.currentRevision !== undefined
-              ? ` (trên server là v${conflictState.currentRevision}, bạn đang sửa từ v${localRevision})`
-              : ""}
+          {loadLatestForCompare.isPending
+            ? "Đang tải bản mới…"
+            : "Tải bản mới để đối chiếu"}
+        </button>
+        {conflictState.latestDraft && (
+          <button
+            type="button"
+            className={primary}
+            onClick={handleConfirmDiscardLocal}
+          >
+            Bỏ thay đổi local và dùng bản v{conflictState.latestDraft.revision}
+          </button>
+        )}
+      </div>
+      {conflictState.latestDraft && (
+        <div className="rounded-panel border border-line bg-surface p-3 text-xs">
+          <p className="font-semibold">
+            Bản nháp mới nhất trên server (v
+            {conflictState.latestDraft.revision})
           </p>
-          <p className="text-foreground">
-            {conflictState.message} Dữ liệu bạn đang chỉnh được giữ nguyên ở
-            trình duyệt.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={secondary}
-              disabled={loadLatestForCompare.isPending}
-              onClick={() => loadLatestForCompare.mutate()}
-            >
-              {loadLatestForCompare.isPending
-                ? "Đang tải bản mới…"
-                : "Tải bản mới để đối chiếu"}
-            </button>
-            {conflictState.latestDraft && (
-              <button
-                type="button"
-                className={primary}
-                onClick={handleConfirmDiscardLocal}
-              >
-                Bỏ thay đổi local và dùng bản v
-                {conflictState.latestDraft.revision}
-              </button>
+          <p className="mt-1 text-muted">
+            Múi giờ: {conflictState.latestDraft.graph.timeZone} · Số Segment:{" "}
+            {conflictState.latestDraft.graph.segmentIds.length} · Số node:{" "}
+            {conflictState.latestDraft.graph.nodes.length} · Cập nhật:{" "}
+            {formatInstantInTimeZone(
+              conflictState.latestDraft.updatedAt,
+              conflictState.latestDraft.graph.timeZone,
             )}
-          </div>
-          {conflictState.latestDraft && (
-            <div className="rounded-panel border border-line bg-surface p-3 text-xs">
-              <p className="font-semibold">
-                Bản nháp mới nhất trên server (v
-                {conflictState.latestDraft.revision})
-              </p>
-              <p className="mt-1 text-muted">
-                Múi giờ: {conflictState.latestDraft.graph.timeZone} · Số
-                Segment: {conflictState.latestDraft.graph.segmentIds.length} ·
-                Số node: {conflictState.latestDraft.graph.nodes.length} · Cập
-                nhật:{" "}
-                {formatInstantInTimeZone(
-                  conflictState.latestDraft.updatedAt,
-                  conflictState.latestDraft.graph.timeZone,
-                )}
-              </p>
-            </div>
-          )}
-        </section>
+          </p>
+        </div>
       )}
+    </section>
+  );
+  const back = (
+    <Link href={`/campaigns/${journey.data.campaignId}`} className={secondary}>
+      Về Campaign
+    </Link>
+  );
+  const publishedLink = journey.data.hasPublished && (
+    <Link className={secondary} href={`/journeys/${journeyId}/published`}>
+      Xem cấu hình đã phát hành
+    </Link>
+  );
 
-      {journey.data.hasDraft && draft.isPending && (
-        <p role="status" className="text-sm text-muted">
-          Đang tải bản nháp Journey…
-        </p>
-      )}
+  if (journey.data.hasDraft && draft.data && localGraph) {
+    const save = (
+      <button
+        type="button"
+        className={secondary}
+        disabled={saveDraft.isPending}
+        onClick={() => void handleSave()}
+      >
+        {saveDraft.isPending ? "Đang lưu…" : "Lưu nháp"}
+      </button>
+    );
+    const hasUnsavedChanges =
+      scheduleChanged ||
+      JSON.stringify(localGraph) !== JSON.stringify(draft.data.graph);
 
-      {journey.data.hasDraft && draft.error && (
-        <Notice>{readJourneyProblem(draft.error).message}</Notice>
-      )}
-
-      {localGraph && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-          <section className={`${panel} space-y-4 p-4 lg:p-6`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold">
-                  Cấu hình Starter và lịch (bản nháp v{localRevision})
-                </h2>
-                <p className="text-sm text-muted">
-                  Canvas kéo thả đầy đủ cho 8 loại node sẽ được gắn vào màn này
-                  ở Bước 3.
-                </p>
-              </div>
-              <button
-                type="button"
-                className={primary}
-                disabled={saveDraft.isPending}
-                onClick={() => void handleSaveStarterChanges()}
-              >
-                {saveDraft.isPending ? "Đang lưu…" : "Lưu bản nháp"}
-              </button>
-            </div>
-
+    return (
+      <JourneyCanvas
+        graph={localGraph}
+        validationBlocked={scheduleChanged}
+        onChange={(graph) => {
+          if (!starter) {
+            const addedStarter = graph.nodes.find(
+              (item) => item.type === "SCHEDULED" || item.type === "RECURRING",
+            );
+            if (addedStarter)
+              setSchedule(
+                starterNodeToScheduleValue(addedStarter, graph.timeZone),
+              );
+          }
+          setLocalGraph(graph);
+        }}
+        toolbar={
+          <>
+            {status}
+            {back}
+            {publishedLink}
+            {save}
+          </>
+        }
+        footer={
+          <>
+            {conflict}
+            {save}
+            <JourneyPublication
+              key={draft.data.revision}
+              draft={draft.data}
+              disabled={
+                hasUnsavedChanges ||
+                saveDraft.isPending ||
+                Boolean(conflictState)
+              }
+            />
+          </>
+        }
+        starterFields={
+          <>
             <JourneyScheduleFields
               value={schedule}
-              onChange={setSchedule}
+              onChange={(value) => {
+                setSchedule(value);
+                schedulePreview.reset();
+              }}
               errors={scheduleErrors}
               offsetOptions={offsetOptions}
               disabled={saveDraft.isPending}
             />
-          </section>
 
-          <aside className={`${panel} space-y-3 p-4 text-sm`}>
-            <h3 className="font-semibold">Tóm tắt graph bản nháp</h3>
-            <div className="space-y-2 text-xs">
-              <div>
-                <p className="text-muted">Múi giờ</p>
-                <p className="font-medium">{localGraph.timeZone}</p>
-              </div>
-              <div>
-                <p className="text-muted">
-                  Segment ({localGraph.segmentIds.length})
-                </p>
-                {selectedSegments.length > 0 ? (
-                  <ul className="mt-1 space-y-1">
-                    {selectedSegments.map((seg) => (
-                      <li key={seg.id} className="rounded bg-canvas px-2 py-1">
-                        {seg.name}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-muted">
-                    ID: {localGraph.segmentIds.join(", ") || "—"}
-                  </p>
-                )}
-              </div>
-              <div>
-                <p className="text-muted">
-                  Node ({localGraph.nodes.length}) · Cạnh (
-                  {localGraph.edges.length})
-                </p>
-                <ul className="mt-1 space-y-1">
-                  {localGraph.nodes.map((node) => (
-                    <li
-                      key={node.id}
-                      className="flex items-center justify-between rounded bg-canvas px-2 py-1"
-                    >
-                      <span className="font-medium">{node.label}</span>
-                      <span className="text-muted">{node.type}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={secondary}
+                disabled={schedulePreview.isPending}
+                onClick={() => schedulePreview.mutate()}
+              >
+                {schedulePreview.isPending
+                  ? "Đang tính lịch…"
+                  : "Xem các kỳ sắp tới"}
+              </button>
+              <button
+                type="button"
+                className={primary}
+                disabled={!scheduleChanged || saveDraft.isPending}
+                onClick={() => void handleSave(true)}
+              >
+                Áp dụng lịch vào sơ đồ
+              </button>
             </div>
-          </aside>
+
+            {schedulePreview.error && (
+              <p role="alert">
+                {readJourneyProblem(schedulePreview.error).message}
+              </p>
+            )}
+            {schedulePreview.data && (
+              <ul className="space-y-1" aria-label="Các kỳ sắp tới">
+                {schedulePreview.data.length === 0 && (
+                  <li>Không còn kỳ sắp tới.</li>
+                )}
+                {schedulePreview.data.map((occurrence) => (
+                  <li key={occurrence.utcIso}>
+                    {formatInstantInTimeZone(
+                      occurrence.utcIso,
+                      schedule.timeZone,
+                    )}{" "}
+                    ({occurrence.offset})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="p-4 lg:p-6">
+      <AdminPage title={journey.data.name} actions={back}>
+        <div className={`${panel} flex flex-wrap gap-3 p-4`}>
+          {status}
+          {publishedLink}
         </div>
-      )}
-    </AdminPage>
+        {journey.data.hasDraft ? (
+          draft.error ? (
+            <Notice>{readJourneyProblem(draft.error).message}</Notice>
+          ) : (
+            <p role="status" className="text-sm text-muted">
+              Đang tải bản nháp Journey…
+            </p>
+          )
+        ) : (
+          <button
+            type="button"
+            className={primary}
+            disabled={openDraft.isPending}
+            onClick={() => openDraft.mutate()}
+          >
+            {openDraft.isPending ? "Đang mở bản nháp…" : "Mở bản nháp"}
+          </button>
+        )}
+      </AdminPage>
+    </div>
   );
 }

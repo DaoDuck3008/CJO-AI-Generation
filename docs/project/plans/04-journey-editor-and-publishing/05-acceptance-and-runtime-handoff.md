@@ -1,6 +1,6 @@
 # Phase 04 · Bước 5 — Nghiệm thu và bàn giao runtime
 
-**Trạng thái — Đề xuất, thực hiện khi Bước 2–4 đã hoàn thành.** [Plan Phase 04](../04-journey-editor-and-publishing.md) · [Plan Phase 05](../05-journey-runtime.md) · [Kế hoạch nghiệm thu tổng thể](../08-deploy-and-acceptance.md)
+**Trạng thái — Đã nghiệm thu API, còn nghiệm thu thao tác UI.** [Plan Phase 04](../04-journey-editor-and-publishing.md) · [Plan Phase 05](../05-journey-runtime.md) · [Kế hoạch nghiệm thu tổng thể](../08-deploy-and-acceptance.md)
 
 ## Mục tiêu và dữ liệu thử
 
@@ -32,3 +32,10 @@ Chạy `npm.cmd --prefix frontend run format:check`, `npm.cmd --prefix frontend 
 - **Đóng Phase 04** khi hai Journey demo dựng lại được qua UI, cả tám node có bằng chứng, preview và publish đúng dữ liệu, lỗi chặn phát hành giữ được bản nháp, và hồi quy PoC đạt. Ghi kết quả xác minh ngay dưới đây rồi cập nhật trạng thái [danh mục](../README.md). Nếu còn ca không chạy được, ghi rõ môi trường, lỗi và phạm vi chưa xác minh.
 
 **Kết quả nghiệm thu.** Chưa thực hiện.
+
+### Bằng chứng thực tế
+
+- Dùng MySQL và Elasticsearch thử riêng, fixture tạo qua HTTP và kết nối giả lập. Hai graph thử dùng Email hoặc ZNS, đi từ Starter tới bước gửi và CHECK_INTERACTION. API lưu đúng nhánh kết thúc và bước gửi nguồn. Phát hành lại sinh dấu mới, GET đọc đúng cấu hình hiện hành.
+- Đã kiểm tra hợp đối tượng, cursor không lặp hồ sơ, revision cũ, đối tượng rỗng, Elasticsearch trả 503 khi dừng và bản nháp còn nguyên. Kiểm tra lịch tháng giữ ngày neo qua tháng ngắn và chuyển offset DST.
+- Maven verify với JDK 21, frontend typecheck, format check và production build đã chạy. Không thêm test cố định vào repo. Môi trường hiện không có công cụ thao tác trình duyệt, nên các ca wizard và canvas trực tiếp, bàn phím/tablet và ma trận demo đủ tám node vẫn cần nghiệm thu trước khi đóng phase.
+- Phase 05 đọc graph PUBLISHED qua GET /api/v1/journeys/{id}/published hoặc adapter lưu graph. Kết quả có publicationId, publishedAt, metadata.timeZone, metadata.segmentSnapshots và ID nguồn tương tác trên node. Ghi danh và thay cấu hình cần phối hợp qua khóa dòng Journey.
