@@ -6,3 +6,5 @@
 /prompts/*
 !/prompts/v5.md
 /docs/project/_local/
+/images
+/_local
