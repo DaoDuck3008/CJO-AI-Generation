@@ -338,6 +338,11 @@ public class ElasticProfileIndex implements ProfileIndex {
         return searchResult(body);
     }
 
+    @Override
+    public void checkAvailability() {
+        call(() -> client.head().uri("/").retrieve().toBodilessEntity());
+    }
+
     private Map<String, Object> audienceQuery(List<Filter> filters) {
         var query =
                 filters.stream()

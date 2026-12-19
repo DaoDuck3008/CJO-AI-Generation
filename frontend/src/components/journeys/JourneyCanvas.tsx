@@ -102,8 +102,10 @@ const visuals = {
   },
 };
 type Branch = { sourceNodeId: string; branchKey: string };
+type RuntimeNodeMetrics = { active: number; completed: number; failed: number };
 type CanvasNode = Node<{
   step: JourneyNode;
+  metrics?: RuntimeNodeMetrics;
   openPorts: string[];
   onAdd?: (branch: Branch) => void;
 }>;
@@ -134,6 +136,12 @@ const JourneyNodeCard = memo(function JourneyNodeCard({
         {visual.name}
       </p>
       <p className="font-medium">{data.step.label || labels[data.step.type]}</p>
+      {data.metrics && (
+        <p className="text-xs">
+          {data.metrics.active} chờ · {data.metrics.completed} qua ·{" "}
+          {data.metrics.failed} lỗi
+        </p>
+      )}
       {isCondition &&
         ports.map((port, index) => (
           <Handle
@@ -262,6 +270,7 @@ export function JourneyCanvas({
   footer,
   starterFields,
   validationBlocked = false,
+  runtimeMetrics,
 }: {
   graph: JourneyGraph;
   onChange?: (graph: JourneyGraph) => void;
@@ -270,6 +279,7 @@ export function JourneyCanvas({
   footer?: ReactNode;
   starterFields?: ReactNode;
   validationBlocked?: boolean;
+  runtimeMetrics?: Record<string, RuntimeNodeMetrics>;
 }) {
   const confirm = useConfirm();
   const [selected, setSelected] = useState("");
@@ -331,6 +341,7 @@ export function JourneyCanvas({
         type: "journey",
         data: {
           step: item,
+          metrics: runtimeMetrics?.[item.id],
           openPorts: getOutputPorts(item)
             .filter(
               (port) =>
@@ -346,7 +357,7 @@ export function JourneyCanvas({
         selected: item.id === selected,
         draggable: !readOnly,
       })),
-    [graph.nodes, graph.edges, openPalette, readOnly, selected],
+    [graph.nodes, graph.edges, openPalette, readOnly, selected, runtimeMetrics],
   );
   // Vị trí trong lúc kéo chỉ thuộc canvas. Graph bản nháp cập nhật khi thả.
   const positionedNodes = dragPositions.size

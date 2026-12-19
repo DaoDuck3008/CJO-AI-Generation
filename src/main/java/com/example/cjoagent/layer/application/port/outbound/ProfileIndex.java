@@ -8,6 +8,8 @@ import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.SegmentFilter;
 
 public interface ProfileIndex {
+    void checkAvailability();
+
     void ensureMapping(List<CdpField> fields);
 
     Optional<Document> find(String id);

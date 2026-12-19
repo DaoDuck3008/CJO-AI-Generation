@@ -1,6 +1,6 @@
 # 05. Bộ thực thi và theo dõi
 
-**Trạng thái — Đang thực hiện.** Bước 1 và 2 đã triển khai. Bước 3–5 tiếp tục theo kế hoạch. Phụ thuộc dữ liệu, graph và cấu hình chạy từ phase 03–04. Dùng adapter gửi giả để kiểm tra engine. Áp dụng cửa sổ chạy bù mặc định 3 giờ theo [phạm vi](../scope.md). Dùng múi giờ theo Journey của Phase 04, mặc định `Asia/Ho_Chi_Minh`. Áp dụng hạn mức giả lập mặc định 1 yêu cầu/giây cho mỗi connector, dùng chung giữa các instance. Lỗi tạm thời đủ điều kiện được thử lại tối đa 3 lần sau lần đầu, với khoảng chờ 10 giây, 30 giây và 2 phút. Xem chi tiết trong mô hình thực thi.
+**Trạng thái — Đang thực hiện.** Bước 1–5 đã triển khai. Còn chạy ma trận nghiệm thu mở rộng. Bật `CJO_RUNTIME_ENABLED=true` để chạy mô phỏng. Phụ thuộc dữ liệu, graph và cấu hình chạy từ phase 03–04. Dùng adapter gửi giả để kiểm tra engine. Áp dụng cửa sổ chạy bù mặc định 3 giờ theo [phạm vi](../scope.md). Dùng múi giờ theo Journey của Phase 04, mặc định `Asia/Ho_Chi_Minh`. Áp dụng hạn mức giả lập mặc định 1 yêu cầu/giây cho mỗi connector, dùng chung giữa các instance. Lỗi tạm thời đủ điều kiện được thử lại tối đa 3 lần sau lần đầu, với khoảng chờ 10 giây, 30 giây và 2 phút. Xem chi tiết trong mô hình thực thi.
 
 ## Các bước triển khai
 

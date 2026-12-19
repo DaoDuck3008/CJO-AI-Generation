@@ -1,6 +1,6 @@
 # Phase 05 · Bước 3 — Tám node, gửi giả lập và sự kiện
 
-**Trạng thái — Đề xuất.** [Phase 05](../05-journey-runtime.md) · [Cách chạy](00-execution-model.md)
+**Trạng thái — Đã triển khai, còn ca nghiệm thu.** [Phase 05](../05-journey-runtime.md) · [Cách chạy](00-execution-model.md)
 
 ## Mục tiêu và điểm nối với repo
 
@@ -75,4 +75,6 @@ Bước 4 nhận hợp đồng bắt đầu gửi, đối soát và callback đ�
 
 ## Kết quả triển khai
 
-Chưa triển khai. Sau bước này, ghi tệp hoặc trang đã bàn giao, thao tác đã kiểm chứng, bằng chứng và phạm vi chưa xác minh.
+Đã thêm V11, executor đủ tám node, kho gửi/sự kiện, adapter giả lập và API sự kiện thử. Worker giữ riêng snapshot gửi, lần thử, trạng thái giao tin và tín hiệu tương tác. Dùng `cjo.runtime.retry-delays` mặc định PT10S, PT30S, PT2M và `cjo.runtime.send-interval` mặc định PT1S. Adapter giả lập hỗ trợ `cjo.runtime.simulated-outcome` (ACCEPTED, RETRY, FAILED, UNKNOWN); đối soát thử ghi SIMULATED_ACCEPTED hoặc SIMULATED_RETRY cho operation đang UNKNOWN. Adapter nhận cùng payload và khóa idempotency từ MySQL ở mỗi lần thử.
+
+**Bằng chứng.** Ca tích hợp trên MySQL 43306 và index ES thử qua với hai graph, đủ tám node. Hai khách của cùng connector nhận lượt lần lượt; một khách xác nhận đi nhánh Đúng, khách còn lại đi nhánh Sai và tạo ZNS giả lập. Gửi lặp mã sự kiện trả lại cùng ID. Ca lỗi ES giữa trang, kiểm hết backoff và callback cũ sau publish chưa được chạy trong lượt này.

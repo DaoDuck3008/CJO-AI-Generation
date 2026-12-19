@@ -1,5 +1,6 @@
 package com.example.cjoagent.layer.domain.model;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public record NodeTask(
@@ -9,4 +10,7 @@ public record NodeTask(
         UUID enrollmentId,
         long stepNo,
         UUID nodeId,
-        UUID claimToken) {}
+        UUID claimToken,
+        String profileId,
+        Instant waitStartedAt,
+        int failureCount) {}

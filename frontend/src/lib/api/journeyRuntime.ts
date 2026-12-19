@@ -1,0 +1,162 @@
+import { apiRequest } from "./client";
+import type { JourneyGraph } from "./journeyGraph";
+
+export type RunGraph = Omit<JourneyGraph, "timeZone" | "segmentIds"> & {
+  metadata: { timeZone: string; segmentIds: number[] };
+};
+export type Run = {
+  id: string;
+  publicationId: string;
+  scheduledAt: string;
+  state: string;
+  reason?: string;
+  matched: number;
+  enrolled: number;
+  skipped: number;
+  active: number;
+  completed: number;
+  failed: number;
+  stopped: number;
+};
+export type Enrollment = {
+  id: string;
+  profileId: string;
+  state: string;
+  reason?: string;
+  nodeId?: string;
+  nodeType?: string;
+  taskState?: string;
+  taskId?: string;
+  dueAt?: string;
+  waitStartedAt?: string;
+};
+export type RuntimeAction = "CLOSE_ENROLLMENT" | "PAUSE" | "RESUME" | "STOP";
+export type RuntimeState = {
+  publicationId: string | null;
+  runtimeRevision: number;
+  enrollmentState: string;
+  executionState: string;
+  availableActions: RuntimeAction[];
+  simulation?: boolean;
+};
+export type Page<T> = { items: T[]; nextOffset: number | null };
+export type RunDetail = {
+  run: Run;
+  nodes: {
+    nodeId: string;
+    active: number;
+    completed: number;
+    failed: number;
+  }[];
+  queue: {
+    pending: number;
+    overdue: number;
+    expiredLeases: number;
+    oldestDueAt?: string;
+    unknownSends: number;
+  };
+};
+export type Timeline = {
+  enrollment: Enrollment;
+  tasks: {
+    id: string;
+    nodeId: string;
+    nodeType: string;
+    state: string;
+    outcome?: string;
+    reason?: string;
+    branchKey?: string;
+    eventId?: string;
+    decidedAt?: string;
+    dueAt: string;
+  }[];
+  sends: {
+    id: string;
+    taskId: string;
+    state: string;
+    connectorId: number;
+    templateVersion: number;
+  }[];
+  attempts: {
+    id: string;
+    operationId: string;
+    attemptNo: number;
+    state: string;
+    resultCode?: string;
+  }[];
+  events: {
+    id: string;
+    operationId: string;
+    eventType: string;
+    occurredAt: string;
+  }[];
+};
+
+export function journeyRuntimePath(id: string): `/api/${string}` {
+  return `/api/v1/journeys/${id}`;
+}
+export function runtimePost<T>(path: `/api/${string}`, body: object) {
+  return apiRequest<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+export const runtimeLabels: Record<string, string> = {
+  EVALUATING: "Đang đọc đối tượng",
+  RETRY_PENDING: "Chờ thử lại",
+  FINALIZED: "Đã chốt",
+  SKIPPED: "Bỏ qua",
+  CLOSED: "Đã đóng",
+  OPEN: "Đang mở",
+  ACTIVE: "Đang chạy",
+  COMPLETED: "Hoàn tất",
+  FAILED: "Lỗi",
+  STOPPED: "Đã dừng",
+  RUNNING: "Đang chạy",
+  PAUSED: "Tạm dừng",
+  DONE: "Đã xử lý",
+  PENDING: "Đang chờ",
+  CLAIMED: "Đang xử lý",
+  CANCELLED: "Đã hủy",
+  ACCEPTED: "Đã tiếp nhận",
+  RETRY: "Chờ gửi lại",
+  IN_FLIGHT: "Đang gửi",
+  PREPARED: "Đã chuẩn bị",
+  UNKNOWN: "Chờ đối soát",
+  EMAIL_CLICKED: "Click Email",
+  BUSINESS_CONFIRMED: "Xác nhận nghiệp vụ",
+  DELIVERED: "Đã giao tin",
+  SIMULATED_ACCEPTED: "Đối soát đã nhận",
+  SIMULATED_RETRY: "Đối soát chưa nhận",
+  OUTSIDE_CATCH_UP_WINDOW: "Quá cửa sổ chạy bù",
+  SUPERSEDED: "Đã có kỳ mới hơn",
+  PUBLICATION_REPLACED: "Cấu hình đã thay đổi",
+  CLOSE_ENROLLMENT: "Ngừng ghi danh",
+  STOP: "Dừng hẳn",
+  WAIT_COMPLETED: "Đã qua mốc chờ",
+  STARTER_COMPLETED: "Đã khởi phát",
+  GRAPH_END: "Kết thúc Journey",
+  SEND_ACCEPTED: "Adapter đã nhận yêu cầu",
+  SEND_FAILED: "Gửi thất bại",
+  TRUE: "Đúng",
+  FALSE: "Sai",
+  INTERACTION_MATCHED: "Có tín hiệu khớp",
+  INTERACTION_NOT_FOUND: "Chưa có tín hiệu khớp",
+  NEXT: "Tiếp theo",
+  CONDITION_MATCHED: "Khớp điều kiện",
+  NO_CONDITION_MATCH: "Không khớp điều kiện",
+  NOT_MATCHING: "Không khớp",
+  JOURNEY_STOPPED: "Journey đã dừng",
+  RECIPIENT_MISSING: "Thiếu người nhận",
+  TEMPLATE_VARIABLE_INVALID: "Thiếu hoặc sai biến mẫu",
+  PROFILE_NOT_FOUND: "Không tìm thấy hồ sơ",
+  PROFILE_READ_RETRIES_EXHAUSTED: "Đã hết lượt thử đọc hồ sơ",
+  NODE_CONFIGURATION_INVALID: "Cấu hình node có lỗi",
+};
+export function runtimeLabel(value?: string) {
+  return value ? (runtimeLabels[value] ?? value) : "—";
+}
+export function runtimeTime(value?: string) {
+  return value ? new Date(value).toLocaleString("vi-VN") : "—";
+}

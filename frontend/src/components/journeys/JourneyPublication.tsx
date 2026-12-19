@@ -1,6 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { JourneyRuntimeActions } from "@/components/journeys/JourneyRuntimeActions";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -108,6 +109,7 @@ export function JourneyPublishedView({ id }: { id: string }) {
             )}
           </p>
           <p>Múi giờ: {publication.data.graph.metadata.timeZone}</p>
+          <JourneyRuntimeActions id={id} />
           <JourneyCanvas
             readOnly
             graph={{

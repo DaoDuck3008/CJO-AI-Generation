@@ -1,6 +1,6 @@
 # Phase 05 · Bước 5 — Theo dõi và nghiệm thu
 
-**Trạng thái — Đề xuất.** [Phase 05](../05-journey-runtime.md) · [Thiết kế frontend](../frontend-redesign-cdp.md)
+**Trạng thái — Đã triển khai, còn ca nghiệm thu.** [Phase 05](../05-journey-runtime.md) · [Thiết kế frontend](../frontend-redesign-cdp.md)
 
 ## Mục tiêu và điểm nối với repo
 
@@ -69,4 +69,8 @@ Phase 06 nhận hợp đồng adapter gửi, đối soát và sự kiện. Ghi m
 
 ## Kết quả triển khai
 
-Chưa triển khai. Sau bước này, ghi tệp hoặc trang đã bàn giao, thao tác đã kiểm chứng, bằng chứng và phạm vi chưa xác minh.
+Đã thêm API đọc kỳ, graph theo snapshot, khách và timeline. UI mở lịch sử từ Journey hoặc cấu hình đã phát hành; canvas gắn số đang chờ, đã qua và lỗi theo node, drawer hiển thị bước, yêu cầu gửi, attempt và sự kiện riêng. Health kiểm MySQL, Redis và Elasticsearch qua Actuator. Metrics có queue pending, overdue, lease hết hạn, gửi chưa rõ và khách thất bại.
+
+**Bằng chứng.** Backend smoke chạy bằng JDK 21 trên MySQL 43306 và index ES riêng. MockMvc đọc graph và timeline đúng sự kiện. Hai tiến trình dùng chung MySQL/Redis đã kiểm ở Bước 1–2. Frontend typecheck và production build đã qua. Kiểm tra format áp dụng trên các file đổi; script toàn repo hiện báo các file cũ chưa chuẩn hóa line endings. Không có Email/ZNS thật trong lượt này.
+
+**Kiểm tra trình duyệt.** Đã mở lịch sử kỳ trên frontend thử 48086 thông qua proxy tới backend 48085, vào canvas kỳ có hai khách hoàn tất và ZNS có một khách đi qua. Dùng Enter để mở drawer khách, xác minh nhánh Đúng có ID sự kiện xác nhận, dùng Escape để đóng. Kiểm tra tablet và các ca điều khiển qua UI vẫn thuộc ma trận còn lại. Health qua HTTP trả UP. Đã dọn hai tiến trình và tài nguyên thử.

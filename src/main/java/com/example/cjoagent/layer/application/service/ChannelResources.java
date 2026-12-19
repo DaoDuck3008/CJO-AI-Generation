@@ -298,9 +298,14 @@ public class ChannelResources {
 
     /** Điền biến từ hồ sơ mẫu, định dạng ngày giờ theo múi giờ Việt Nam và trả lỗi riêng cho từng biến. */
     public Preview preview(TemplateInput input, String externalId) {
+        return renderForProfile(
+                input, profiles.get(ProfileValues.id(required("profileId", externalId, 255))));
+    }
+
+    /** Điền nội dung theo hồ sơ runtime đã đọc, dùng cùng hợp đồng với preview. */
+    public Preview renderForProfile(TemplateInput input, ProfileService.Profile profile) {
         var channel = channel(input.channel());
         var fields = validate(channel, input.content());
-        var profile = profiles.get(ProfileValues.id(required("profileId", externalId, 255)));
         var values = new LinkedHashMap<String, Value>();
         for (var variable : input.content().variables()) {
             var field = fields.get(variable.fieldId());

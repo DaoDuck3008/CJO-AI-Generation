@@ -37,8 +37,12 @@ public interface JourneyRuntimeRepositoryPort {
 
     void finalizeEnrollment(JourneyRun run, JourneyGraph.Node starter, Instant now);
 
-    Optional<NodeTask> claimStarter(Instant now, Instant leaseUntil);
+    Optional<NodeTask> claim(Instant now, Instant leaseUntil);
 
-    boolean finishStarter(
-            NodeTask task, JourneyGraph.Edge edge, JourneyGraph.Node next, Instant now);
+    boolean lockClaim(NodeTask task, Instant now);
+
+    boolean defer(
+            NodeTask task, Instant until, Instant now, boolean waiting, boolean failedAttempt);
+
+    boolean finish(NodeTask task, NodeDecision decision, Instant now);
 }

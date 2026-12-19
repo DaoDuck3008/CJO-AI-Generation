@@ -40,6 +40,12 @@ spring:
       ddl-auto: validate
     open-in-view: false
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+
 cjo:
   runtime:
     enabled: ${CJO_RUNTIME_ENABLED:false}

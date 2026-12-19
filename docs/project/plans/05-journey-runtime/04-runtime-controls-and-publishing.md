@@ -1,6 +1,6 @@
 # Phase 05 · Bước 4 — Điều khiển Journey và phát hành lại
 
-**Trạng thái — Đề xuất.** [Phase 05](../05-journey-runtime.md) · [Phạm vi](../../scope.md)
+**Trạng thái — Đã triển khai, còn ca nghiệm thu.** [Phase 05](../05-journey-runtime.md) · [Phạm vi](../../scope.md)
 
 ## Mục tiêu và điểm nối với repo
 
@@ -69,4 +69,6 @@ Bước 5 nhận trạng thái và hành động khả dụng từ API. Ghi resp
 
 ## Kết quả triển khai
 
-Chưa triển khai. Sau bước này, ghi tệp hoặc trang đã bàn giao, thao tác đã kiểm chứng, bằng chứng và phạm vi chưa xác minh.
+Đã thêm V12, API trạng thái và điều khiển, đồng thời nối điều kiện runtime vào publish và các thao tác dưới khóa Journey. Giao diện published có nút ngừng ghi danh, tạm dừng/tiếp tục và dừng hẳn. Drawer khách trong kỳ có thao tác bỏ qua chờ chỉ khi runtime đang ở chế độ thử và task phù hợp.
+
+**Bằng chứng.** Ca tích hợp kiểm tra ngừng ghi danh rồi pause/resume giữ cổng ghi danh đóng, từ chối skip khi pause, bỏ qua riêng cả WAIT_DURATION và WAIT_UNTIL_TIME, dừng hẳn khách còn hoạt động. Ma trận tranh chấp publish/ghi danh và callback cũ sau khi đổi graph vẫn cần nghiệm thu riêng.

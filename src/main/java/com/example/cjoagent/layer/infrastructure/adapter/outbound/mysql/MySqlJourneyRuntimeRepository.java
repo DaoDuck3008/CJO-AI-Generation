@@ -53,8 +53,10 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
     public List<Cursor> due(Instant now) {
         return jdbc.query(
                 """
-                SELECT journey_id, publication_id, next_due_at FROM journey_schedule_cursors
-                WHERE next_due_at<=? ORDER BY next_due_at, journey_id LIMIT 100
+                SELECT c.journey_id, c.publication_id, c.next_due_at FROM journey_schedule_cursors c
+                JOIN journeys j ON j.id=c.journey_id AND j.publication_id=c.publication_id
+                WHERE c.next_due_at<=? AND j.enrollment_state='OPEN' AND j.execution_state='RUNNING'
+                ORDER BY c.next_due_at, c.journey_id LIMIT 100
                 """,
                 (row, i) ->
                         new Cursor(
@@ -134,7 +136,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
             Instant selected,
             Instant next) {
         var journey = cursor.journeyId().toString();
-        if (!isCurrent(cursor.journeyId(), cursor.publicationId())) {
+        if (!canEnroll(cursor.journeyId(), cursor.publicationId())) {
             return;
         }
         if (jdbc.update(
@@ -190,6 +192,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 """
                 SELECT r.* FROM journey_runs r JOIN journeys j ON j.id=r.journey_id AND j.publication_id=r.publication_id
                 WHERE r.state IN ('RETRY_PENDING','EVALUATING') AND (r.retry_at IS NULL OR r.retry_at<=?)
+                  AND j.enrollment_state='OPEN' AND j.execution_state='RUNNING'
                 ORDER BY r.scheduled_at DESC, r.id LIMIT 100
                 """,
                 (row, i) ->
@@ -205,7 +208,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
     @Override
     @Transactional
     public Optional<JourneyRun> begin(JourneyRun run, Instant now, Instant reclaimAt) {
-        if (!isCurrent(run.journeyId(), run.publicationId())) {
+        if (!canEnroll(run.journeyId(), run.publicationId())) {
             return Optional.empty();
         }
         var id = run.id().toString();
@@ -278,7 +281,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
     @Override
     @Transactional
     public void finalizeEnrollment(JourneyRun run, JourneyGraph.Node starter, Instant now) {
-        if (!isCurrent(run.journeyId(), run.publicationId()) || !ownsEvaluation(run)) {
+        if (!canEnroll(run.journeyId(), run.publicationId()) || !ownsEvaluation(run)) {
             return;
         }
         var id = run.id().toString();
@@ -328,19 +331,21 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 id);
     }
 
-    /** Nhận Starter đến hạn hoặc hết lease. Node khác được lưu chờ Bước 3. */
+    /** Nhận tác vụ đến hạn hoặc hết lease. */
     @Override
     @Transactional
-    public Optional<NodeTask> claimStarter(Instant now, Instant leaseUntil) {
+    public Optional<NodeTask> claim(Instant now, Instant leaseUntil) {
         var token = UUID.randomUUID();
         var tasks =
                 jdbc.query(
                         """
-                        SELECT t.id,t.enrollment_id,t.step_no,t.node_id,r.journey_id,r.publication_id
+                        SELECT t.id,t.enrollment_id,t.step_no,t.node_id,t.wait_started_at,t.failure_count,
+                               e.profile_id,r.journey_id,r.publication_id
                         FROM node_tasks t
                         JOIN enrollments e ON e.id=t.enrollment_id
                         JOIN journey_runs r ON r.id=e.run_id
-                        WHERE t.node_type IN ('SCHEDULED','RECURRING') AND e.state='ACTIVE'
+                        JOIN journeys j ON j.id=r.journey_id AND j.publication_id=r.publication_id
+                        WHERE e.state='ACTIVE' AND e.current_step_no=t.step_no AND j.execution_state='RUNNING'
                         AND ((t.state='PENDING' AND t.due_at<=?) OR (t.state='CLAIMED' AND t.lease_until<=?))
                         ORDER BY t.due_at,t.id LIMIT 1 FOR UPDATE OF t SKIP LOCKED
                         """,
@@ -352,7 +357,10 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                                         uuid(row, "enrollment_id"),
                                         row.getLong("step_no"),
                                         uuid(row, "node_id"),
-                                        token),
+                                        token,
+                                        row.getString("profile_id"),
+                                        instant(row, "wait_started_at"),
+                                        row.getInt("failure_count")),
                         Timestamp.from(now),
                         Timestamp.from(now));
         for (var task : tasks) {
@@ -365,14 +373,60 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
         return tasks.stream().findFirst();
     }
 
-    /** Hoàn tất Starter và tạo đúng một bước kế hoặc giải phóng lượt. */
+    /** Khóa theo thứ tự Journey → task để thao tác dừng có một điểm tuần tự rõ ràng. */
     @Override
     @Transactional
-    public boolean finishStarter(
-            NodeTask task, JourneyGraph.Edge edge, JourneyGraph.Node next, Instant now) {
-        if (!isCurrent(task.journeyId(), task.publicationId())) {
+    public boolean lockClaim(NodeTask task, Instant now) {
+        return !jdbc.query(
+                                """
+                                SELECT id FROM journeys WHERE id=? AND publication_id=? AND execution_state='RUNNING' FOR UPDATE
+                                """,
+                                (r, i) -> r.getString(1),
+                                task.journeyId().toString(),
+                                task.publicationId().toString())
+                        .isEmpty()
+                && !jdbc.query(
+                                """
+                                SELECT id FROM node_tasks WHERE id=? AND state='CLAIMED' AND claim_token=? AND lease_until>? FOR UPDATE
+                                """,
+                                (r, i) -> r.getString(1),
+                                task.id().toString(),
+                                task.claimToken().toString(),
+                                timestamp(now))
+                        .isEmpty();
+    }
+
+    /** Nhả quyền khi bước cần chờ hoặc thử lại; WAIT chỉ ghi mốc bắt đầu một lần. */
+    @Override
+    @Transactional
+    public boolean defer(
+            NodeTask task, Instant until, Instant now, boolean waiting, boolean failedAttempt) {
+        if (!lockClaim(task, now)) {
             return false;
         }
+        return jdbc.update(
+                        """
+                        UPDATE node_tasks SET state='PENDING',due_at=?,lease_until=NULL,claim_token=NULL,
+                            wait_started_at=COALESCE(wait_started_at,?),failure_count=failure_count+?
+                        WHERE id=?
+                        """,
+                        timestamp(until),
+                        waiting ? timestamp(now) : null,
+                        failedAttempt ? 1 : 0,
+                        task.id().toString())
+                == 1;
+    }
+
+    /** Ghi kết quả bước, tác vụ kế và quyền ghi danh trong cùng giao dịch. */
+    @Override
+    @Transactional
+    public boolean finish(NodeTask task, NodeDecision decision, Instant now) {
+        if (!lockClaim(task, now)) {
+            return false;
+        }
+        var edge = decision.edge();
+        var next = decision.next();
+        var outcome = edge == null ? "FAILED" : "COMPLETED";
         if (jdbc.update(
                         """
                         UPDATE node_tasks SET state='DONE',claim_token=NULL,lease_until=NULL
@@ -387,25 +441,29 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
         var enrollment = task.enrollmentId().toString();
         jdbc.update(
                 """
-                INSERT INTO node_transitions (id,task_id,from_node_id,branch_key,to_node_id,outcome,reason_code,decided_at)
-                VALUES (?,?,?,?,?,'COMPLETED',?,?)
+                INSERT INTO node_transitions (id,task_id,from_node_id,branch_key,to_node_id,outcome,reason_code,evidence,decided_at)
+                VALUES (?,?,?,?,?,?,?,?,?)
                 """,
                 UUID.randomUUID().toString(),
                 task.id().toString(),
                 task.nodeId().toString(),
-                edge.branchKey(),
+                edge == null ? null : edge.branchKey(),
                 next == null ? null : next.id().toString(),
-                next == null ? "GRAPH_END" : "STARTER_COMPLETED",
+                outcome,
+                decision.reason(),
+                decision.eventId() == null ? null : "{\"eventId\":\"" + decision.eventId() + "\"}",
                 Timestamp.from(now));
         int changed;
         if (next == null) {
             changed =
                     jdbc.update(
                             """
-                            UPDATE enrollments SET state='COMPLETED',ended_at=?,end_reason='GRAPH_END'
+                            UPDATE enrollments SET state=?,ended_at=?,end_reason=?
                             WHERE id=? AND state='ACTIVE' AND current_step_no=?
                             """,
+                            outcome,
                             Timestamp.from(now),
+                            edge == null ? decision.reason() : "GRAPH_END",
                             enrollment,
                             task.stepNo());
             jdbc.update("DELETE FROM active_enrollments WHERE enrollment_id=?", enrollment);
@@ -433,6 +491,23 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
             throw new IllegalStateException("Tiến độ lượt khách đã thay đổi.");
         }
         return true;
+    }
+
+    private boolean canEnroll(UUID journey, UUID publication) {
+        return !jdbc.query(
+                        """
+                        SELECT id FROM journeys WHERE id=? AND publication_id=? AND enrollment_state='OPEN'
+                        AND execution_state='RUNNING' FOR UPDATE
+                        """,
+                        (r, i) -> r.getString(1),
+                        journey.toString(),
+                        publication.toString())
+                .isEmpty();
+    }
+
+    private static Instant instant(ResultSet row, String column) throws SQLException {
+        var time = row.getTimestamp(column);
+        return time == null ? null : time.toInstant();
     }
 
     private boolean isCurrent(UUID journey, UUID publication) {

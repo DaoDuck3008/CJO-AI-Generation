@@ -183,6 +183,16 @@ public class JourneyPublicationService {
                                                 return node;
                                             })
                                     .toList();
+                    if (locked.publishedAt() != null
+                            && "OPEN"
+                                    .equals(
+                                            jdbc.queryForObject(
+                                                    "SELECT enrollment_state FROM journeys WHERE"
+                                                            + " id=?",
+                                                    String.class,
+                                                    id.toString()))) {
+                        throw conflict("Ngừng ghi danh hoặc dừng Journey trước khi phát hành lại.");
+                    }
                     if (Boolean.TRUE.equals(
                             jdbc.queryForObject(
                                     "SELECT EXISTS(SELECT 1 FROM active_enrollments WHERE"
@@ -213,7 +223,8 @@ public class JourneyPublicationService {
                     jdbc.update(
                             """
                             UPDATE journeys SET draft_metadata = NULL, draft_revision = draft_revision + 1,
-                                publication_id = ?, published_at = CURRENT_TIMESTAMP(6), status = 'PUBLISHED'
+                                publication_id = ?, published_at = CURRENT_TIMESTAMP(6), status = 'PUBLISHED',
+                                enrollment_state='OPEN',execution_state='RUNNING',runtime_revision=runtime_revision+1
                             WHERE id = ?
                             """,
                             publicationId.toString(),

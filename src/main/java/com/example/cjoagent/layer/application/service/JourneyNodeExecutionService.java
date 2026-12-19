@@ -1,0 +1,251 @@
+package com.example.cjoagent.layer.application.service;
+
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+
+import com.example.cjoagent.layer.application.port.outbound.*;
+import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.*;
+import com.example.cjoagent.layer.domain.model.*;
+import com.example.cjoagent.layer.domain.model.JourneyNodeConfig.*;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class JourneyNodeExecutionService {
+    private final JourneyRetryPolicy retry;
+    private final JourneyRuntimeRepositoryPort runtime;
+    private final JourneySendRepositoryPort sending;
+    private final JourneyChannelSenderPort sender;
+    private final ProfileService profiles;
+    private final ProfileIndex index;
+    private final ChannelResources channels;
+    private final ObjectMapper json;
+    private final Clock clock;
+
+    /** Điều phối một bước đã nhận, chỉ lưu kết quả nếu worker còn quyền. */
+    public void execute(NodeTask task, JourneyGraph graph) {
+        var node =
+                graph.nodes().stream()
+                        .filter(item -> item.id().equals(task.nodeId()))
+                        .findFirst()
+                        .orElseThrow();
+        var now = clock.instant();
+        if (!runtime.lockClaim(task, now)) {
+            return;
+        }
+        try {
+            switch (node.configuration()) {
+                case Scheduled ignored ->
+                        advance(task, graph, JourneyGraph.NEXT, "STARTER_COMPLETED", null);
+                case Recurring ignored ->
+                        advance(task, graph, JourneyGraph.NEXT, "STARTER_COMPLETED", null);
+                case WaitDuration wait ->
+                        wait(task, graph, now, duration(wait, now, graph.metadata().timeZone()));
+                case WaitUntilTime wait -> wait(task, graph, now, wait.untilAt());
+                case CheckCondition check -> condition(task, graph, check);
+                case CheckInteraction check -> interaction(task, graph, check);
+                case Send send -> send(task, graph, send);
+            }
+        } catch (ProfileIndex.Unavailable ex) {
+            if (task.failureCount() >= retry.delays().size()) {
+                fail(task, "PROFILE_READ_RETRIES_EXHAUSTED");
+            } else {
+                var retryAt = clock.instant();
+                runtime.defer(
+                        task,
+                        retryAt.plus(retry.delays().get(task.failureCount())),
+                        retryAt,
+                        false,
+                        true);
+            }
+        } catch (ProfileImports.Missing ex) {
+            fail(task, "PROFILE_NOT_FOUND");
+        } catch (JourneyRequestException | ProfileValues.Invalid | IllegalArgumentException ex) {
+            fail(task, "NODE_CONFIGURATION_INVALID");
+        }
+    }
+
+    private void wait(NodeTask task, JourneyGraph graph, Instant now, Instant until) {
+        if (task.waitStartedAt() == null && until.isAfter(now)) {
+            runtime.defer(task, until, now, true, false);
+            return;
+        }
+        advance(task, graph, JourneyGraph.NEXT, "WAIT_COMPLETED", null);
+    }
+
+    private Instant duration(WaitDuration wait, Instant now, String zone) {
+        var local = now.atZone(ZoneId.of(zone));
+        return (switch (wait.unit()) {
+                    case "MINUTES" -> local.plusMinutes(wait.amount());
+                    case "HOURS" -> local.plusHours(wait.amount());
+                    case "DAYS" -> local.plusDays(wait.amount());
+                    case "WEEKS" -> local.plusWeeks(wait.amount());
+                    case "MONTHS" -> local.plusMonths(wait.amount());
+                    default -> throw new IllegalArgumentException("Đơn vị chờ không hợp lệ.");
+                })
+                .toInstant();
+    }
+
+    private void condition(NodeTask task, JourneyGraph graph, CheckCondition check) {
+        var profile = index.find(task.profileId()).orElseThrow(ProfileImports.Missing::new);
+        var fields =
+                profiles.fields().stream()
+                        .collect(Collectors.toMap(CdpField::id, Function.identity()));
+        for (var path : check.paths()) {
+            var expression = path.expression();
+            var criteria = ProfileConditionValidator.encode(expression, fields);
+            var matches =
+                    criteria.stream()
+                            .map(
+                                    item ->
+                                            matches(
+                                                    item,
+                                                    profile.attributes()
+                                                            .get(Long.toString(item.fieldId()))));
+            boolean matched =
+                    expression.mode() == SegmentFilter.Mode.ALL
+                            ? matches.allMatch(Boolean::booleanValue)
+                            : matches.anyMatch(Boolean::booleanValue);
+            if (matched) {
+                advance(task, graph, path.id().toString(), "CONDITION_MATCHED", null);
+                return;
+            }
+        }
+        advance(task, graph, JourneyGraph.NOT_MATCHING, "NO_CONDITION_MATCH", null);
+    }
+
+    private boolean matches(SegmentFilter.EncodedCondition condition, Object value) {
+        if (condition.operator() == SegmentFilter.Operator.EMPTY) {
+            return value == null;
+        }
+        if (condition.operator() == SegmentFilter.Operator.NOT_EMPTY) {
+            return value != null;
+        }
+        if (value == null) {
+            return false;
+        }
+        var expected = condition.values();
+        return switch (condition.operator()) {
+            case EQ -> compare(value, expected.getFirst()) == 0;
+            case NE -> compare(value, expected.getFirst()) != 0;
+            case IN -> expected.stream().anyMatch(item -> compare(value, item) == 0);
+            case GT -> compare(value, expected.getFirst()) > 0;
+            case GTE -> compare(value, expected.getFirst()) >= 0;
+            case LT -> compare(value, expected.getFirst()) < 0;
+            case LTE -> compare(value, expected.getFirst()) <= 0;
+            default -> throw new IllegalStateException("Toán tử rỗng đã được xử lý.");
+        };
+    }
+
+    private int compare(Object left, Object right) {
+        if (left instanceof Number && right instanceof Number) {
+            return new BigDecimal(left.toString()).compareTo(new BigDecimal(right.toString()));
+        }
+        return left.toString().compareTo(right.toString());
+    }
+
+    private void interaction(NodeTask task, JourneyGraph graph, CheckInteraction check) {
+        var expected = check.sendStatus() == null ? null : check.sendStatus().name();
+        var signal =
+                sending.signal(task, check.sourceSendNodeId(), check.eventType().name(), expected);
+        advance(
+                task,
+                graph,
+                signal.matched() ? JourneyGraph.TRUE : JourneyGraph.FALSE,
+                signal.matched() ? "INTERACTION_MATCHED" : "INTERACTION_NOT_FOUND",
+                signal.eventId());
+    }
+
+    private void send(NodeTask task, JourneyGraph graph, Send config) {
+        Prepared prepared = null;
+        if (!sending.hasOperation(task.id())) {
+            var template = channels.template(config.templateId(), config.templateVersion());
+            var profile = profiles.get(task.profileId());
+            var contact = template.channel() == ChannelResources.Channel.EMAIL ? "email" : "phone";
+            var recipient = Objects.toString(profile.attributes().get(contact), "").strip();
+            if (recipient.isBlank() || recipient.length() > 255) {
+                fail(task, "RECIPIENT_MISSING");
+                return;
+            }
+            var preview =
+                    channels.renderForProfile(
+                            new ChannelResources.TemplateInput(
+                                    template.channel(), template.code(), template.content()),
+                            profile);
+            if (preview.values().stream().anyMatch(value -> value.issue() != null)) {
+                fail(task, "TEMPLATE_VARIABLE_INVALID");
+                return;
+            }
+            prepared =
+                    new Prepared(
+                            config.connectorId(),
+                            template.id(),
+                            template.version(),
+                            recipient,
+                            encode(preview, template.content().providerTemplateCode()));
+        }
+        var result = sending.reserve(task, prepared, clock.instant());
+        if (result.action() == Action.SEND) {
+            Outcome outcome;
+            try {
+                outcome = sender.send(result.attemptId(), result.attemptNo(), result.message());
+            } catch (RuntimeException ex) {
+                outcome = Outcome.UNKNOWN;
+            }
+            sending.record(result.attemptId(), outcome, clock.instant());
+            result = sending.reserve(task, null, clock.instant());
+        }
+        switch (result.action()) {
+            case COMPLETE -> advance(task, graph, JourneyGraph.NEXT, "SEND_ACCEPTED", null);
+            case FAIL -> fail(task, "SEND_FAILED");
+            case WAIT -> runtime.defer(task, result.wakeAt(), clock.instant(), false, false);
+            case LOST_CLAIM -> {}
+            case SEND ->
+                    throw new IllegalStateException(
+                            "Không cấp hai lần gửi trong cùng bước thực thi.");
+        }
+    }
+
+    private String encode(ChannelResources.Preview preview, String templateCode) {
+        try {
+            var payload = json.createObjectNode();
+            payload.set("content", json.valueToTree(preview));
+            payload.put("templateCode", templateCode);
+            return json.writeValueAsString(payload);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Không thể lưu nội dung gửi.", ex);
+        }
+    }
+
+    private void advance(
+            NodeTask task, JourneyGraph graph, String branch, String reason, String eventId) {
+        var edge =
+                graph.edges().stream()
+                        .filter(
+                                item ->
+                                        item.sourceNodeId().equals(task.nodeId())
+                                                && branch.equals(item.branchKey()))
+                        .findFirst()
+                        .orElseThrow();
+        var next =
+                edge.terminal()
+                        ? null
+                        : graph.nodes().stream()
+                                .filter(node -> node.id().equals(edge.targetNodeId()))
+                                .findFirst()
+                                .orElseThrow();
+        runtime.finish(task, new NodeDecision(edge, next, reason, eventId), clock.instant());
+    }
+
+    private void fail(NodeTask task, String reason) {
+        runtime.finish(task, new NodeDecision(null, null, reason, null), clock.instant());
+    }
+}

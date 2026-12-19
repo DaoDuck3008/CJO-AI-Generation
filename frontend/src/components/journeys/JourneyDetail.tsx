@@ -386,9 +386,14 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     </Link>
   );
   const publishedLink = journey.data.hasPublished && (
-    <Link className={secondary} href={`/journeys/${journeyId}/published`}>
-      Xem cấu hình đã phát hành
-    </Link>
+    <>
+      <Link className={secondary} href={`/journeys/${journeyId}/published`}>
+        Xem cấu hình đã phát hành
+      </Link>
+      <Link className={secondary} href={`/journeys/${journeyId}/runs`}>
+        Lịch sử kỳ chạy
+      </Link>
+    </>
   );
 
   if (journey.data.hasDraft && draft.data && localGraph) {
