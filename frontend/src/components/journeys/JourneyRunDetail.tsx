@@ -291,10 +291,6 @@ export function JourneyRunDetail({ id, runId }: { id: string; runId: string }) {
             runId={runId}
             enrollmentId={selected}
             close={() => setSelected("")}
-            running={
-              runtime.data?.executionState === "RUNNING" &&
-              runtime.data.publicationId === run?.publicationId
-            }
             simulation={Boolean(runtime.data?.simulation)}
             nodeLabels={labels}
           />

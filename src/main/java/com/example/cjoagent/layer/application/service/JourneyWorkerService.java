@@ -29,17 +29,18 @@ public class JourneyWorkerService {
         this.lease = lease;
     }
 
-    /** Nhận một lô việc giới hạn để một tác vụ lỗi không chặn các khách khác. */
-    public void drain(int limit) {
-        for (int slot = 0; slot < limit; slot++) {
+    /** Chạy các bước đến hạn trong lượt quét hiện tại. */
+    public void drain() {
+        var dueCutoff = clock.instant();
+        while (true) {
             var now = clock.instant();
-            var claimed = runtime.claim(now, now.plus(lease));
+            var claimed = runtime.claim(dueCutoff, now, now.plus(lease));
             if (claimed.isEmpty()) {
                 return;
             }
             var task = claimed.get();
             try {
-                execution.execute(task, runtime.publication(task.publicationId()).graph());
+                execution.execute(task, runtime.graph(task.runId()));
             } catch (RuntimeException ex) {
                 log.error(
                         "Không thực thi được task {} của lượt {}",

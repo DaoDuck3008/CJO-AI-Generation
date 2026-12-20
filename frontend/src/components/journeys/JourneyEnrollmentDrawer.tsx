@@ -18,7 +18,6 @@ export function JourneyEnrollmentDrawer({
   runId,
   enrollmentId,
   close,
-  running,
   simulation,
   nodeLabels,
 }: {
@@ -26,7 +25,6 @@ export function JourneyEnrollmentDrawer({
   runId: string;
   enrollmentId: string;
   close: () => void;
-  running: boolean;
   simulation: boolean;
   nodeLabels: Record<string, string>;
 }) {
@@ -50,10 +48,6 @@ export function JourneyEnrollmentDrawer({
         queryKey: ["journey-run-enrollments", id, runId],
       }),
     ]);
-  const skip = useMutation({
-    mutationFn: (taskId: string) => runtimePost(`${url}/skip-wait`, { taskId }),
-    onSettled: invalidate,
-  });
   const event = useMutation({
     mutationFn: (operationId: string) =>
       runtimePost(`${base}/test-events`, {
@@ -69,17 +63,6 @@ export function JourneyEnrollmentDrawer({
   }, []);
   const timeline = query.data;
   const person = timeline?.enrollment;
-  const waitTask =
-    person?.taskId &&
-    running &&
-    simulation &&
-    person.taskState === "PENDING" &&
-    person.waitStartedAt &&
-    person.dueAt &&
-    Date.parse(person.dueAt) > Date.now() &&
-    person.nodeType?.startsWith("WAIT_")
-      ? person.taskId
-      : null;
   const operationId = operation || timeline?.sends[0]?.id;
   return (
     <dialog
@@ -116,20 +99,8 @@ export function JourneyEnrollmentDrawer({
             {person.profileId} · {runtimeLabel(person.state)}
           </p>
         )}
-        {waitTask && (
-          <button
-            className={secondary}
-            type="button"
-            disabled={skip.isPending}
-            onClick={() => skip.mutate(waitTask)}
-          >
-            Bỏ qua thời gian chờ
-          </button>
-        )}
-        {(skip.error || event.error) && (
-          <p role="alert">
-            {readJourneyProblem(skip.error || event.error).message}
-          </p>
+        {event.error && (
+          <p role="alert">{readJourneyProblem(event.error).message}</p>
         )}
         {timeline && (
           <>

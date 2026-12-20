@@ -49,8 +49,7 @@ management:
 cjo:
   runtime:
     enabled: ${CJO_RUNTIME_ENABLED:false}
-    scheduler-delay: ${CJO_SCHEDULER_DELAY:5s}
-    worker-delay: ${CJO_WORKER_DELAY:1s}
+    cron: "${CJO_RUNTIME_CRON:0 0 * * * *}"
     task-lease: ${CJO_TASK_LEASE:PT30S}
     catch-up-window: ${CJO_CATCH_UP_WINDOW:PT3H}
   profiles:

@@ -6,7 +6,7 @@ import java.util.UUID;
 public record NodeTask(
         UUID id,
         UUID journeyId,
-        UUID publicationId,
+        UUID runId,
         UUID enrollmentId,
         long stepNo,
         UUID nodeId,

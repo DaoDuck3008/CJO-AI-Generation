@@ -200,8 +200,27 @@ public class JourneyNodeExecutionService {
             } catch (RuntimeException ex) {
                 outcome = Outcome.UNKNOWN;
             }
-            sending.record(result.attemptId(), outcome, clock.instant());
-            result = sending.reserve(task, null, clock.instant());
+            var responseAt = clock.instant();
+            sending.record(result.attemptId(), outcome, responseAt);
+            switch (outcome) {
+                case ACCEPTED -> advance(task, graph, JourneyGraph.NEXT, "SEND_ACCEPTED", null);
+                case FAILED -> fail(task, "SEND_FAILED");
+                case UNKNOWN ->
+                        runtime.defer(task, responseAt.plusSeconds(5), responseAt, false, false);
+                case RETRY -> {
+                    if (result.attemptNo() > retry.delays().size()) {
+                        fail(task, "SEND_FAILED");
+                    } else {
+                        runtime.defer(
+                                task,
+                                responseAt.plus(retry.delays().get(result.attemptNo() - 1)),
+                                responseAt,
+                                false,
+                                false);
+                    }
+                }
+            }
+            return;
         }
         switch (result.action()) {
             case COMPLETE -> advance(task, graph, JourneyGraph.NEXT, "SEND_ACCEPTED", null);

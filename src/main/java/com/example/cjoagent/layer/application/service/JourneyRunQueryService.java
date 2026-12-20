@@ -1,8 +1,7 @@
 package com.example.cjoagent.layer.application.service;
 
 import java.sql.Timestamp;
-import java.time.Clock;
-import java.time.Instant;
+import java.time.*;
 import java.util.*;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,6 +15,42 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class JourneyRunQueryService {
+    private static final String LATEST =
+            """
+            NOT EXISTS (SELECT 1 FROM journey_node_profile_status x
+                WHERE x.enrollment_id=p.enrollment_id AND x.step_no>p.step_no)
+            """;
+    private static final String PERSON_STATE =
+            """
+            CASE p.status WHEN 'NOT_SENT' THEN 'ACTIVE' WHEN 'FAILED' THEN 'FAILED'
+                WHEN 'CANCELLED' THEN 'STOPPED' ELSE IF(p.next_node_id IS NULL,'COMPLETED','ACTIVE') END
+            """;
+    private static final String PEOPLE =
+            """
+            SELECT p.enrollment_id AS id,p.profile_id AS profileId,
+            """
+                    + PERSON_STATE
+                    + """
+                     AS state,p.node_id AS nodeId,p.id AS taskId,p.due_at AS dueAt,
+                     p.node_type AS nodeType,p.status AS taskState,p.reason_code AS reason
+                     FROM journey_node_profile_status p WHERE p.journey_run_id=? AND
+                    """
+                    + LATEST;
+    private static final String RUNS =
+            """
+            SELECT r.id,r.publication_id AS publicationId,r.scheduled_at AS scheduledAt,r.state,
+                   r.closed_reason AS reason,r.finalized_at AS finalizedAt,r.matched_count AS matched,
+                   r.skipped_count AS skipped,r.matched_count-r.skipped_count AS enrolled,
+                   (SELECT COUNT(*) FROM journey_node_profile_status p WHERE p.journey_run_id=r.id AND
+            """
+                    + LATEST
+                    + """
+                           AND (p.status='NOT_SENT' OR (p.status='SENT' AND p.next_node_id IS NOT NULL))) AS active,
+                           (SELECT COUNT(*) FROM journey_node_profile_status p WHERE p.journey_run_id=r.id AND p.status='FAILED') AS failed,
+                           (SELECT COUNT(*) FROM journey_node_profile_status p WHERE p.journey_run_id=r.id AND p.status='SENT' AND p.next_node_id IS NULL) AS completed,
+                           (SELECT COUNT(*) FROM journey_node_profile_status p WHERE p.journey_run_id=r.id AND p.status='CANCELLED') AS stopped
+                    FROM journey_runs r
+                    """;
     private final JdbcTemplate jdbc;
     private final JourneyRuntimeRepositoryPort runtime;
     private final Clock clock;
@@ -32,113 +67,68 @@ public class JourneyRunQueryService {
             List<Map<String, Object>> attempts,
             List<Map<String, Object>> events) {}
 
-    private static final String RUN_FIELDS =
-            """
-            SELECT r.id,r.publication_id AS publicationId,r.scheduled_at AS scheduledAt,r.state,
-                r.closed_reason AS reason,r.finalized_at AS finalizedAt,
-                (SELECT COUNT(*) FROM run_segment_matches m WHERE m.run_id=r.id AND m.evaluation_no=r.evaluation_no
-                    AND m.outcome IN ('ENROLLED','ALREADY_ACTIVE')) AS matched,
-                (SELECT COUNT(*) FROM enrollments e WHERE e.run_id=r.id) AS enrolled,
-                (SELECT COUNT(*) FROM run_segment_matches m WHERE m.run_id=r.id AND m.evaluation_no=r.evaluation_no
-                    AND m.outcome='ALREADY_ACTIVE') AS skipped,
-                (SELECT COUNT(*) FROM enrollments e WHERE e.run_id=r.id AND e.state='ACTIVE') AS active,
-                (SELECT COUNT(*) FROM enrollments e WHERE e.run_id=r.id AND e.state='FAILED') AS failed,
-                (SELECT COUNT(*) FROM enrollments e WHERE e.run_id=r.id AND e.state='COMPLETED') AS completed,
-                (SELECT COUNT(*) FROM enrollments e WHERE e.run_id=r.id AND e.state='STOPPED') AS stopped
-            FROM journey_runs r
-            """;
-    private static final String ENROLLMENT_FIELDS =
-            """
-            SELECT e.id,e.profile_id AS profileId,e.state,e.started_at AS startedAt,e.ended_at AS endedAt,
-                   e.end_reason AS reason,t.node_id AS nodeId,t.id AS taskId,t.due_at AS dueAt,
-                   t.node_type AS nodeType,t.state AS taskState,t.wait_started_at AS waitStartedAt
-            FROM enrollments e
-            LEFT JOIN node_tasks t ON t.enrollment_id=e.id AND t.step_no=e.current_step_no
-            """;
-
-    /** Danh sách kỳ lọc trước phân trang, thứ tự ổn định theo lịch và ID. */
     public Page runs(UUID journey, String state, Instant from, Instant to, int offset, int limit) {
-        validatePage(offset, limit);
         if (from != null && to != null && from.isAfter(to)) {
-            throw JourneyRequestException.invalid(
-                    "from", "Thời gian bắt đầu phải trước thời gian kết thúc.");
+            throw JourneyRequestException.invalid("from", "Khoảng ngày không hợp lệ.");
         }
-        var sql = new StringBuilder(RUN_FIELDS).append(" WHERE r.journey_id=?");
-        List<Object> parameters = new ArrayList<>(List.of(journey.toString()));
-        append(sql, parameters, " AND r.state=?", state);
-        append(
-                sql,
-                parameters,
-                " AND r.scheduled_at>=?",
-                from == null ? null : Timestamp.from(from));
-        append(sql, parameters, " AND r.scheduled_at<=?", to == null ? null : Timestamp.from(to));
-        return page(sql, parameters, " ORDER BY r.scheduled_at DESC,r.id DESC", offset, limit);
+        var query = new StringBuilder(RUNS).append(" WHERE r.journey_id=?");
+        List<Object> args = new ArrayList<>(List.of(journey.toString()));
+        append(query, args, " AND r.state=?", state);
+        append(query, args, " AND r.scheduled_at>=?", from == null ? null : Timestamp.from(from));
+        append(query, args, " AND r.scheduled_at<=?", to == null ? null : Timestamp.from(to));
+        return page(query, args, " ORDER BY r.scheduled_at DESC,r.id DESC", offset, limit);
     }
 
     public Detail detail(UUID journey, UUID run) {
-        var record = findRun(journey, run);
+        var row = findRun(journey, run);
         var nodes =
                 jdbc.queryForList(
                         """
-                        SELECT t.node_id AS nodeId,
-                            SUM(t.state IN ('PENDING','CLAIMED')) AS active,
-                            SUM(t.state='DONE' AND n.outcome='COMPLETED') AS completed,
-                            SUM(t.state='DONE' AND n.outcome='FAILED') AS failed
-                        FROM node_tasks t JOIN enrollments e ON e.id=t.enrollment_id
-                        LEFT JOIN node_transitions n ON n.task_id=t.id
-                        WHERE e.run_id=? GROUP BY t.node_id
+                        SELECT node_id AS nodeId,SUM(status='NOT_SENT') AS active,SUM(status='SENT') AS completed,
+                               SUM(status='FAILED') AS failed
+                        FROM journey_node_profile_status WHERE journey_run_id=? GROUP BY node_id
                         """,
                         run.toString());
         var now = Timestamp.from(clock.instant());
         var queue =
                 jdbc.queryForMap(
                         """
-                        SELECT COUNT(CASE WHEN t.state='PENDING' THEN 1 END) AS pending,
-                            COUNT(CASE WHEN t.state='PENDING' AND t.due_at<? AND j.execution_state='RUNNING' THEN 1 END) AS overdue,
-                            COUNT(CASE WHEN t.state='CLAIMED' AND t.lease_until<? THEN 1 END) AS expiredLeases,
-                            MIN(CASE WHEN t.state='PENDING' AND t.due_at<? AND j.execution_state='RUNNING' THEN t.due_at END) AS oldestDueAt,
+                        SELECT COUNT(CASE WHEN p.status='NOT_SENT' THEN 1 END) AS pending,
+                            COUNT(CASE WHEN p.status='NOT_SENT' AND p.due_at<? AND j.status='ACTIVE' THEN 1 END) AS overdue,
+                            COUNT(CASE WHEN p.status='NOT_SENT' AND p.lease_until<? THEN 1 END) AS expiredLeases,
                             COUNT(CASE WHEN o.state='UNKNOWN' THEN 1 END) AS unknownSends
-                        FROM node_tasks t JOIN enrollments e ON e.id=t.enrollment_id
-                        JOIN journey_runs r ON r.id=e.run_id JOIN journeys j ON j.id=r.journey_id
-                        LEFT JOIN send_operations o ON o.task_id=t.id
-                        WHERE e.run_id=?
+                        FROM journey_node_profile_status p JOIN journey_runs r ON r.id=p.journey_run_id
+                        JOIN journeys j ON j.id=r.journey_id LEFT JOIN send_operations o ON o.task_id=p.id
+                        WHERE r.id=?
                         """,
                         now,
                         now,
-                        now,
                         run.toString());
-        return new Detail(record, nodes, queue);
+        return new Detail(row, nodes, queue);
     }
 
     public JourneyGraph graph(UUID journey, UUID run) {
-        return runtime.publication(
-                        UUID.fromString(findRun(journey, run).get("publicationId").toString()))
-                .graph();
+        findRun(journey, run);
+        return runtime.graph(run);
     }
 
     public Page enrollments(
             UUID journey, UUID run, String state, UUID node, String search, int offset, int limit) {
-        validatePage(offset, limit);
         findRun(journey, run);
-        var sql = new StringBuilder(ENROLLMENT_FIELDS).append(" WHERE e.run_id=?");
-        List<Object> parameters = new ArrayList<>(List.of(run.toString()));
-        append(sql, parameters, " AND e.state=?", state);
-        append(sql, parameters, " AND t.node_id=?", node == null ? null : node.toString());
-        append(sql, parameters, " AND LOCATE(?,e.profile_id)>0", search);
-        return page(sql, parameters, " ORDER BY e.started_at,e.id", offset, limit);
+        var query = new StringBuilder(PEOPLE);
+        List<Object> args = new ArrayList<>(List.of(run.toString()));
+        append(query, args, " AND (" + PERSON_STATE + ")=?", state);
+        append(query, args, " AND p.node_id=?", node == null ? null : node.toString());
+        append(query, args, " AND LOCATE(?,p.profile_id)>0", search);
+        return page(query, args, " ORDER BY p.profile_id,p.enrollment_id", offset, limit);
     }
 
-    /** Timeline trả mã, trạng thái và mốc thời gian, giữ payload và người nhận trong kho gửi. */
+    /** Đọc các bước của khách và các lần gửi ghi trong JSON của từng operation. */
     public Timeline timeline(UUID journey, UUID run, UUID enrollment) {
         findRun(journey, run);
         var id = enrollment.toString();
         var person =
-                jdbc
-                        .queryForList(
-                                ENROLLMENT_FIELDS + " WHERE e.id=? AND e.run_id=?",
-                                id,
-                                run.toString())
-                        .stream()
+                jdbc.queryForList(PEOPLE + " AND p.enrollment_id=?", run.toString(), id).stream()
                         .findFirst()
                         .orElseThrow(
                                 () ->
@@ -148,37 +138,37 @@ public class JourneyRunQueryService {
         var tasks =
                 jdbc.queryForList(
                         """
-                        SELECT t.id,t.step_no AS stepNo,t.node_id AS nodeId,t.node_type AS nodeType,t.state,
-                            t.due_at AS dueAt,t.wait_started_at AS waitStartedAt,t.failure_count AS readRetries,
-                            n.branch_key AS branchKey,n.to_node_id AS toNodeId,n.outcome,n.reason_code AS reason,
-                            n.decided_at AS decidedAt,JSON_UNQUOTE(JSON_EXTRACT(n.evidence,'$.eventId')) AS eventId
-                        FROM node_tasks t LEFT JOIN node_transitions n ON n.task_id=t.id
-                        WHERE t.enrollment_id=? ORDER BY t.step_no
+                        SELECT id,step_no AS stepNo,node_id AS nodeId,node_type AS nodeType,status AS state,
+                        due_at AS dueAt,wait_started_at AS waitStartedAt,failure_count AS readRetries,
+                        branch_key AS branchKey,next_node_id AS toNodeId,reason_code AS reason,processed_at AS decidedAt,event_id AS eventId
+                        FROM journey_node_profile_status WHERE enrollment_id=? ORDER BY step_no
                         """,
                         id);
         var sends =
                 jdbc.queryForList(
                         """
                         SELECT o.id,o.task_id AS taskId,o.state,o.connector_id AS connectorId,
-                            o.template_id AS templateId,o.template_version AS templateVersion,o.prepared_at AS preparedAt
-                        FROM send_operations o JOIN node_tasks t ON t.id=o.task_id
-                        WHERE t.enrollment_id=? ORDER BY t.step_no
+                        o.template_id AS templateId,o.template_version AS templateVersion,o.prepared_at AS preparedAt
+                        FROM send_operations o JOIN journey_node_profile_status p ON p.id=o.task_id
+                        WHERE p.enrollment_id=? ORDER BY p.step_no
                         """,
                         id);
         var attempts =
                 jdbc.queryForList(
                         """
-                        SELECT a.id,a.operation_id AS operationId,a.attempt_no AS attemptNo,a.state,
-                            a.started_at AS startedAt,a.finished_at AS finishedAt,a.result_code AS resultCode
-                        FROM send_attempts a JOIN send_operations o ON o.id=a.operation_id JOIN node_tasks t ON t.id=o.task_id
-                        WHERE t.enrollment_id=? ORDER BY t.step_no,a.attempt_no
+                        SELECT a.id,o.id AS operationId,a.attemptNo,a.state,a.startedAt,a.finishedAt,a.resultCode
+                        FROM send_operations o JOIN journey_node_profile_status p ON p.id=o.task_id
+                        JOIN JSON_TABLE(o.attempts,'$[*]' COLUMNS(
+                            id CHAR(36) PATH '$.id', attemptNo INT PATH '$.attemptNo', state VARCHAR(24) PATH '$.state',
+                            startedAt VARCHAR(40) PATH '$.startedAt', finishedAt VARCHAR(40) PATH '$.finishedAt',
+                            resultCode VARCHAR(80) PATH '$.resultCode')) a
+                        WHERE p.enrollment_id=? ORDER BY p.step_no,a.attemptNo
                         """,
                         id);
         var events =
                 jdbc.queryForList(
                         """
-                        SELECT id,operation_id AS operationId,event_type AS eventType,
-                            occurred_at AS occurredAt,received_at AS receivedAt
+                        SELECT id,operation_id AS operationId,event_type AS eventType,occurred_at AS occurredAt,received_at AS receivedAt
                         FROM journey_events WHERE enrollment_id=? ORDER BY received_at,id
                         """,
                         id);
@@ -188,7 +178,7 @@ public class JourneyRunQueryService {
     private Map<String, Object> findRun(UUID journey, UUID run) {
         return jdbc
                 .queryForList(
-                        RUN_FIELDS + " WHERE r.journey_id=? AND r.id=?",
+                        RUNS + " WHERE r.journey_id=? AND r.id=?",
                         journey.toString(),
                         run.toString())
                 .stream()
@@ -199,26 +189,21 @@ public class JourneyRunQueryService {
                                         "RUN_NOT_FOUND", "Không tìm thấy kỳ chạy."));
     }
 
-    private static void append(
-            StringBuilder sql, List<Object> parameters, String fragment, Object value) {
+    private void append(StringBuilder sql, List<Object> args, String fragment, Object value) {
         if (value != null && (!(value instanceof String text) || !text.isBlank())) {
             sql.append(fragment);
-            parameters.add(value);
+            args.add(value);
         }
     }
 
-    private void validatePage(int offset, int limit) {
+    private Page page(StringBuilder sql, List<Object> args, String order, int offset, int limit) {
         if (offset < 0 || limit < 1 || limit > 100) {
             throw JourneyRequestException.invalid("limit", "Chọn một trang từ 1 đến 100 bản ghi.");
         }
-    }
-
-    private Page page(
-            StringBuilder sql, List<Object> parameters, String order, int offset, int limit) {
         sql.append(order).append(" LIMIT ? OFFSET ?");
-        parameters.add(limit + 1);
-        parameters.add(offset);
-        var rows = jdbc.queryForList(sql.toString(), parameters.toArray());
+        args.add(limit + 1);
+        args.add(offset);
+        var rows = jdbc.queryForList(sql.toString(), args.toArray());
         return new Page(
                 rows.stream().limit(limit).toList(), rows.size() > limit ? offset + limit : null);
     }

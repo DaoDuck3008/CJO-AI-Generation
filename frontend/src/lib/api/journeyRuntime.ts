@@ -30,12 +30,11 @@ export type Enrollment = {
   dueAt?: string;
   waitStartedAt?: string;
 };
-export type RuntimeAction = "CLOSE_ENROLLMENT" | "PAUSE" | "RESUME" | "STOP";
+export type RuntimeAction = "PAUSE" | "RESUME" | "STOP";
 export type RuntimeState = {
   publicationId: string | null;
   runtimeRevision: number;
-  enrollmentState: string;
-  executionState: string;
+  status: string;
   availableActions: RuntimeAction[];
   simulation?: boolean;
 };
@@ -103,6 +102,9 @@ export function runtimePost<T>(path: `/api/${string}`, body: object) {
   });
 }
 export const runtimeLabels: Record<string, string> = {
+  SENT: "Đã xử lý",
+  NOT_SENT: "Chờ xử lý",
+  INACTIVE: "Ngừng chạy",
   EVALUATING: "Đang đọc đối tượng",
   RETRY_PENDING: "Chờ thử lại",
   FINALIZED: "Đã chốt",

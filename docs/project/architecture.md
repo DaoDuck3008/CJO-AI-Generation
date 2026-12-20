@@ -42,11 +42,11 @@ Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến 
 - Phát hành thay cấu hình chạy trong cùng transaction kiểm tra trạng thái Journey và các lượt đang hoạt động. Dùng cùng khóa Journey khi chốt ghi danh và thay cấu hình. Kiểm tra dấu phát hành hiện hành sau truy vấn ES để từ chối kết quả từ cấu hình vừa bị thay.
 
 - Redis điều phối quét lịch. Dùng ràng buộc duy nhất trong MySQL theo hành trình và mốc lịch để lần quét lặp hoặc việc tiếp quản không tạo thêm lượt cho cùng kỳ.
-- Worker nhận tác vụ trong transaction ngắn ở MySQL, ghi quyền xử lý có thời hạn và mã nhận việc. Có thể xem xét `FOR UPDATE SKIP LOCKED` khi thiết kế bảng hàng đợi. Gọi nhà cung cấp ngoài transaction nhận việc. Chỉ chấp nhận cập nhật của worker còn giữ đúng quyền. Khi quyền hết hạn, worker khác có thể tiếp quản tác vụ.
+- Worker nhận tác vụ trong transaction ngắn ở MySQL, ghi quyền xử lý có thời hạn và mã nhận việc. Dùng `FOR UPDATE SKIP LOCKED` trên các dòng tiến độ đến hạn. Gọi nhà cung cấp ngoài transaction nhận việc. Chỉ chấp nhận cập nhật của worker còn giữ đúng quyền. Khi quyền hết hạn, worker khác có thể tiếp quản tác vụ.
 - Ghi lần gửi và mã nhà cung cấp để đối soát. Dùng cùng khóa chống gửi trùng cho các lần thử nếu provider hỗ trợ. Với phản hồi không rõ, đối soát trước khi gửi lại. Xử lý webhook lặp dựa trên định danh sự kiện và ghi trạng thái có bằng chứng.
 - Kiểm thử với ít nhất hai instance: một kỳ chỉ tạo một lượt, có thể tiếp quản lượt quét khi instance giữ khóa dừng, worker khác khôi phục được tác vụ, và phản hồi không rõ không dẫn đến gửi lại mù.
 
-- Trong Phase 05, scheduler mở kỳ và chốt danh sách từ ES. Worker quét tác vụ đến hạn trong MySQL theo nhịp riêng. Hạn chờ lưu trong cơ sở dữ liệu để tiếp tục sau restart. Chính sách retry và giới hạn gửi giả lập nằm trong [mô hình thực thi Phase 05](plans/05-journey-runtime/00-execution-model.md).
+- Trong Phase 05, job đầu mỗi giờ xét kỳ Starter và chốt danh sách từ ES, rồi worker đọc bước đến hạn từ MySQL. Hạn chờ và nhánh lưu chung trên dòng tiến độ. Mỗi kỳ giữ bản sao graph. Retry lưu trực tiếp trong operation. Xem [mô hình thực thi Phase 05](plans/05-journey-runtime/00-execution-model.md).
 
 ## Tích hợp
 

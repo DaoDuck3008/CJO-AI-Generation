@@ -1,43 +1,31 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
 import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import com.example.cjoagent.layer.domain.model.*;
 
 public interface JourneyRuntimeRepositoryPort {
-    record Publication(UUID journeyId, UUID id, Instant publishedAt, JourneyGraph graph) {}
+    List<UUID> activeJourneys();
 
-    record Cursor(UUID journeyId, UUID publicationId, Instant nextDueAt) {}
+    boolean needsEvaluation(UUID journey, UUID publication, Instant at);
 
-    List<UUID> uninitialized();
+    void prepareScan(UUID journey, Instant now, Instant oldest);
 
-    List<Cursor> due(Instant now);
+    JourneyGraph graph(UUID runId);
 
-    Publication publication(UUID id);
+    boolean hasInProgress(UUID journeyId);
 
-    void initialize(Publication publication, Instant firstDue);
+    void recordRun(
+            UUID journey,
+            UUID publication,
+            Instant at,
+            JourneyGraph graph,
+            List<String> matches,
+            String reason,
+            Instant now);
 
-    void schedule(
-            Cursor cursor,
-            List<Instant> expired,
-            List<Instant> missed,
-            Instant selected,
-            Instant next);
-
-    List<JourneyRun> ready(Instant now);
-
-    Optional<JourneyRun> begin(JourneyRun run, Instant now, Instant reclaimAt);
-
-    void stage(JourneyRun run, List<String> profiles);
-
-    void retry(JourneyRun run, Instant retryAt);
-
-    void finalizeEnrollment(JourneyRun run, JourneyGraph.Node starter, Instant now);
-
-    Optional<NodeTask> claim(Instant now, Instant leaseUntil);
+    Optional<NodeTask> claim(Instant dueCutoff, Instant now, Instant leaseUntil);
 
     boolean lockClaim(NodeTask task, Instant now);
 

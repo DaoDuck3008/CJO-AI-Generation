@@ -38,19 +38,10 @@ public class JourneyRuntimeController {
         return new RuntimeView(
                 state.publicationId(),
                 state.runtimeRevision(),
-                state.enrollmentState(),
-                state.executionState(),
+                state.status(),
                 state.availableActions(),
                 simulate);
     }
-
-    public record RuntimeView(
-            UUID publicationId,
-            long runtimeRevision,
-            String enrollmentState,
-            String executionState,
-            java.util.List<String> availableActions,
-            boolean simulation) {}
 
     @PostMapping("/runtime/actions")
     public JourneyRuntimeState act(@PathVariable UUID id, @RequestBody Control request) {
@@ -62,20 +53,13 @@ public class JourneyRuntimeController {
                 MDC.get("requestId"));
     }
 
-    @PostMapping("/runs/{runId}/enrollments/{enrollmentId}/skip-wait")
-    public Map<String, Object> skip(
-            @PathVariable UUID id,
-            @PathVariable UUID runId,
-            @PathVariable UUID enrollmentId,
-            @RequestBody Skip request) {
-        requireSimulation();
-        return controls.skipWait(id, runId, enrollmentId, request.taskId(), MDC.get("requestId"));
-    }
-
     @PostMapping("/runs/{runId}/test-events")
     public Map<String, UUID> event(
             @PathVariable UUID id, @PathVariable UUID runId, @RequestBody TestEvent request) {
-        requireSimulation();
+        if (!simulate) {
+            throw JourneyRequestException.missing(
+                    "SIMULATION_DISABLED", "Chế độ kiểm thử runtime chưa bật.");
+        }
         return Map.of(
                 "eventId",
                 sending.testEvent(
@@ -88,19 +72,17 @@ public class JourneyRuntimeController {
                         clock.instant()));
     }
 
-    private void requireSimulation() {
-        if (!simulate) {
-            throw JourneyRequestException.missing(
-                    "SIMULATION_DISABLED", "Chế độ kiểm thử runtime chưa bật.");
-        }
-    }
+    public record RuntimeView(
+            UUID publicationId,
+            long runtimeRevision,
+            String status,
+            java.util.List<String> availableActions,
+            boolean simulation) {}
 
     public record Control(
             UUID publicationId,
             Long expectedRuntimeRevision,
             JourneyRuntimeControlService.Action action) {}
-
-    public record Skip(UUID taskId) {}
 
     public record TestEvent(
             UUID enrollmentId, UUID operationId, String eventType, String sourceEventId) {}

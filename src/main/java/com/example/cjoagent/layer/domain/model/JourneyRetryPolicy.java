@@ -3,15 +3,13 @@ package com.example.cjoagent.layer.domain.model;
 import java.time.Duration;
 import java.util.List;
 
-/** Chính sách thử lại dùng chung cho lỗi đọc hồ sơ và lỗi gửi tạm thời. */
-public record JourneyRetryPolicy(List<Duration> delays, Duration sendInterval) {
+/** Khoảng tối thiểu trước khi bước lỗi tạm thời đủ điều kiện thử lại. */
+public record JourneyRetryPolicy(List<Duration> delays) {
     public JourneyRetryPolicy {
         delays = List.copyOf(delays);
         if (delays.isEmpty()
-                || delays.stream().anyMatch(delay -> delay.isZero() || delay.isNegative())
-                || sendInterval.isNegative()
-                || sendInterval.isZero()) {
-            throw new IllegalArgumentException("Khoảng thử lại và khoảng cấp lượt gửi phải dương.");
+                || delays.stream().anyMatch(delay -> delay.isZero() || delay.isNegative())) {
+            throw new IllegalArgumentException("Khoảng thử lại phải dương.");
         }
     }
 }

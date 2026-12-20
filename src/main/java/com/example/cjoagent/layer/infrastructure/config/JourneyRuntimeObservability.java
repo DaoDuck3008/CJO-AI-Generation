@@ -32,22 +32,21 @@ public class JourneyRuntimeObservability {
                     registry,
                     jdbc,
                     "cjo.journey.queue.pending",
-                    "SELECT COUNT(*) FROM node_tasks WHERE state='PENDING'");
+                    "SELECT COUNT(*) FROM journey_node_profile_status WHERE status='NOT_SENT'");
             gauge(
                     registry,
                     jdbc,
                     "cjo.journey.queue.overdue",
                     """
-                    SELECT COUNT(*) FROM node_tasks t JOIN enrollments e ON e.id=t.enrollment_id
-                    JOIN journey_runs r ON r.id=e.run_id JOIN journeys j ON j.id=r.journey_id
-                    WHERE t.state='PENDING' AND t.due_at<CURRENT_TIMESTAMP(6) AND j.execution_state='RUNNING'
+                    SELECT COUNT(*) FROM journey_node_profile_status t JOIN journey_runs r ON r.id=t.journey_run_id JOIN journeys j ON j.id=r.journey_id
+                    WHERE t.status='NOT_SENT' AND t.due_at<CURRENT_TIMESTAMP(6) AND j.status='ACTIVE'
                     """);
             gauge(
                     registry,
                     jdbc,
                     "cjo.journey.queue.expired.leases",
                     """
-                    SELECT COUNT(*) FROM node_tasks WHERE state='CLAIMED' AND lease_until<CURRENT_TIMESTAMP(6)
+                    SELECT COUNT(*) FROM journey_node_profile_status WHERE status='NOT_SENT' AND lease_until<CURRENT_TIMESTAMP(6)
                     """);
             gauge(
                     registry,
@@ -58,7 +57,7 @@ public class JourneyRuntimeObservability {
                     registry,
                     jdbc,
                     "cjo.journey.enrollments.failed",
-                    "SELECT COUNT(*) FROM enrollments WHERE state='FAILED'");
+                    "SELECT COUNT(*) FROM journey_node_profile_status WHERE status='FAILED'");
         };
     }
 

@@ -37,16 +37,16 @@ Migration V4 của Bước 2 tạo `cdp_fields`, `profile_imports` và `profile_
 
 Khi phát hành, ghi đè graph chạy và sao chép điều kiện Segment cùng lịch trong một giao dịch. Khi còn lượt hoạt động, giữ cấu hình đang phát hành. Giữ ID và tên hoặc loại node cần hiển thị trong nhật ký runtime để đọc các lượt đã kết thúc sau khi graph bị thay hoặc node bị xóa.
 
-## Phase 05 · Scheduler, thực thi và theo dõi
+## Phase 05 · Runtime theo giờ
 
-| Bảng | Dữ liệu chính | Bất biến và chỉ mục |
+| Bảng | Dữ liệu chính | Bất biến |
 | --- | --- | --- |
-| `journey_schedule_cursors`, `journey_runs` | Mốc lịch kế tiếp, thời gian kỳ theo UTC, dấu phát hành tại lúc đánh giá, trạng thái đánh giá và lý do bỏ qua | Duy nhất theo `(journey_id, scheduled_at)`. Chỉ mục đến hạn cho scheduler. Khi chốt ghi danh, kiểm tra dấu phát hành và trạng thái ghi danh trong cùng giao dịch. Ghi trạng thái khi ES tạm lỗi, chốt danh sách, đóng kỳ hoặc quá hạn. |
-| `run_segment_matches` | ID hồ sơ đọc từ một lần đánh giá segment và kết quả ghi danh | Duy nhất theo `(run_id, evaluation_no, profile_id)`. Chỉ danh sách đã đọc đủ mới được công bố. Có thể ghi rõ khách bị bỏ qua do còn lượt hoạt động. |
-| `enrollments`, `active_enrollments` | Lịch sử lượt của khách và dòng giữ quyền hoạt động hiện tại | Duy nhất `(run_id, profile_id)`. Bảng quyền hoạt động có PK `(journey_id, profile_id)` và trỏ tới lượt tương ứng trong cùng journey. Tạo lượt và chiếm quyền trong một transaction. Khi kết thúc, ghi lý do và giải phóng đúng quyền trong cùng transaction. |
-| `node_tasks`, `node_transitions` | Tác vụ đến hạn, lease, mã nhận việc và lịch sử chuyển bước | Duy nhất theo `(enrollment_id, step_no)`. Chỉ mục `(status, due_at, id)` cho tác vụ đến hạn và `(status, lease_until)` cho tiếp quản. Hoàn tất bước, ghi lý do, tạo bước kế và cập nhật lượt trong transaction có kiểm tra mã nhận việc. |
-| `send_operations`, `send_attempts` | Dữ liệu gửi đã chuẩn bị, khóa chống gửi trùng, lần thử và kết quả trả về | Một yêu cầu gửi logic cho một node task. Các lần thử phân biệt theo `(send_operation_id, attempt_no)`. Retry dùng snapshot đã chuẩn bị. Với phản hồi chưa rõ, đối soát trước khi thử lại. Gọi provider ngoài transaction nhận việc. Có chỉ mục tìm theo connector và mã yêu cầu của provider. |
-| `journey_events` | Sự kiện click, nghiệp vụ và trạng thái giao tin, gắn với đúng người và ngữ cảnh gửi | Duy nhất theo nguồn và mã sự kiện chuẩn hóa. Chỉ mục `(enrollment_id, event_type, occurred_at)`. Khi có lần gửi liên quan, tham chiếu đúng yêu cầu gửi. Giữ thời điểm nhà cung cấp ghi nhận và thời điểm ứng dụng tiếp nhận. |
+| `journey_runs` | Mốc kỳ, trạng thái, dấu phát hành, snapshot graph, số khớp và bỏ qua | Unique theo Journey và mốc. Snapshot phục vụ worker và canvas lịch sử. |
+| `journey_node_profile_status` | Hồ sơ, kỳ, ID nhóm lượt, số bước, node, trạng thái, hạn, lease, nhánh, lý do, sự kiện | Unique theo kỳ, hồ sơ và số bước. Cập nhật bước và tạo bước kế cùng transaction. |
+| `send_operations` | Người nhận, nội dung, trạng thái, khóa gửi ổn định, JSON các lần thử | Một operation mỗi bước gửi. Ghi durable dấu bắt đầu trước khi gọi adapter. |
+| `journey_events` | Sự kiện giao tin, click, xác nhận và đối soát giả lập theo lượt hồ sơ và operation | Unique theo nguồn và mã sự kiện. Giữ FK tới operation. |
+
+V13 chuyển các dòng tiến độ, quyết định, snapshot lịch sử và lần gửi đã có trước khi bỏ bảng cũ. Một dòng `NOT_SENT` thể hiện khách có lượt đang chạy. Worker xác nhận trạng thái Journey và quyền xử lý trong MySQL.
 
 ## Ràng buộc triển khai theo phase
 

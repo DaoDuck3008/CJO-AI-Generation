@@ -23,7 +23,7 @@ public class JourneySchedulerService {
     private final ProfileService profiles;
     private final ProfileIndex index;
     private final Clock clock;
-    private final Duration catchUpWindow;
+    private final Duration catchUp;
 
     public JourneySchedulerService(
             JourneyRuntimeRepositoryPort runtime,
@@ -32,124 +32,104 @@ public class JourneySchedulerService {
             ProfileService profiles,
             ProfileIndex index,
             Clock clock,
-            @Value("${cjo.runtime.catch-up-window:PT3H}") Duration catchUpWindow) {
+            @Value("${cjo.runtime.catch-up-window:PT3H}") Duration catchUp) {
         this.runtime = runtime;
         this.publications = publications;
         this.schedules = schedules;
         this.profiles = profiles;
         this.index = index;
         this.clock = clock;
-        this.catchUpWindow = catchUpWindow;
+        this.catchUp = catchUp;
     }
 
-    /** Khôi phục cursor chưa tạo, đánh giá lịch đến hạn rồi thử các kỳ chưa chốt. */
+    /** Xét các mốc Starter trong cửa sổ chạy bù. ES chỉ cung cấp khách cho kỳ mới. */
     public void scan() {
-        for (var id : runtime.uninitialized()) {
-            var published = publications.published(id);
-            var graph = published.graph();
-            var first =
-                    occurrences(graph, published.publishedAt()).stream().findFirst().orElse(null);
-            runtime.initialize(
-                    new JourneyRuntimeRepositoryPort.Publication(
-                            id, published.publicationId(), published.publishedAt(), graph),
-                    first);
-        }
         var now = clock.instant();
-        for (var cursor : runtime.due(now)) {
-            schedule(cursor, now);
-        }
-        for (var run : runtime.ready(now)) {
-            var current = clock.instant();
-            var expires = run.scheduledAt().plus(catchUpWindow);
-            var deadline = current.isAfter(expires) ? null : current.plusSeconds(60);
-            runtime.begin(run, current, deadline).ifPresent(this::evaluate);
+        for (var id : runtime.activeJourneys()) {
+            try {
+                scan(id, now);
+            } catch (RuntimeException ex) {
+                log.error("Không xét được lịch Journey {}", id, ex);
+            }
         }
     }
 
-    private void schedule(JourneyRuntimeRepositoryPort.Cursor cursor, Instant now) {
-        var graph = runtime.publication(cursor.publicationId()).graph();
-        var expired = new ArrayList<Instant>();
-        var eligible = new ArrayList<Instant>();
-        var date = cursor.nextDueAt();
-        Instant next = null;
-        while (true) {
-            var batch = occurrences(graph, date);
-            if (batch.isEmpty()) {
-                break;
-            }
-            for (var at : batch) {
+    private void scan(UUID journey, Instant now) {
+        var published = publications.published(journey);
+        var graph = published.graph();
+        var starter =
+                graph.nodes().stream()
+                        .filter(
+                                n ->
+                                        n.configuration() instanceof JourneyNodeConfig.Scheduled
+                                                || n.configuration()
+                                                        instanceof JourneyNodeConfig.Recurring)
+                        .findFirst()
+                        .orElseThrow();
+        var lower = now.minus(catchUp);
+        runtime.prepareScan(journey, now, lower);
+        var from = published.publishedAt().isAfter(lower) ? published.publishedAt() : lower;
+        Instant selected = null;
+        while (!from.isAfter(now)) {
+            var batch =
+                    schedules.nextOccurrences(
+                            starter.configuration(),
+                            graph.metadata().timeZone(),
+                            from.minusNanos(500),
+                            50);
+            for (var item : batch) {
+                var at = Instant.parse(item.utcIso()).plusNanos(500).truncatedTo(ChronoUnit.MICROS);
                 if (at.isAfter(now)) {
-                    next = at;
                     break;
                 }
-                if (at.isBefore(now.minus(catchUpWindow))) {
-                    expired.add(at);
-                } else {
-                    eligible.add(at);
-                }
+                selected = at;
             }
-            if (next != null || batch.size() < 50) {
+            if (batch.size() < 50) {
                 break;
             }
-            date = batch.getLast().plus(1, ChronoUnit.MICROS);
+            from =
+                    Instant.parse(batch.getLast().utcIso())
+                            .plusNanos(500)
+                            .truncatedTo(ChronoUnit.MICROS)
+                            .plus(1, ChronoUnit.MICROS);
         }
-        var selected = eligible.isEmpty() ? null : eligible.removeLast();
-        runtime.schedule(cursor, expired, eligible, selected, next);
-    }
-
-    private List<Instant> occurrences(JourneyGraph graph, Instant from) {
-        return schedules
-                .nextOccurrences(
-                        starter(graph).configuration(),
-                        graph.metadata().timeZone(),
-                        from.minusNanos(500),
-                        50)
-                .stream()
-                .map(
-                        item ->
-                                Instant.parse(item.utcIso())
-                                        .plusNanos(500)
-                                        .truncatedTo(ChronoUnit.MICROS))
-                .distinct()
-                .toList();
-    }
-
-    private void evaluate(JourneyRun run) {
-        var graph = runtime.publication(run.publicationId()).graph();
+        if (selected == null
+                || !runtime.needsEvaluation(journey, published.publicationId(), selected)) {
+            return;
+        }
         var fields =
                 profiles.fields().stream()
                         .collect(Collectors.toMap(CdpField::id, Function.identity()));
         var filters =
                 graph.metadata().segmentSnapshots().values().stream()
                         .map(
-                                expression ->
+                                e ->
                                         new ProfileIndex.Filter(
-                                                expression.mode(),
-                                                ProfileConditionValidator.encode(
-                                                        expression, fields)))
+                                                e.mode(),
+                                                ProfileConditionValidator.encode(e, fields)))
                         .toList();
+        var matches = new LinkedHashSet<String>();
         try {
-            index.scanAudience(filters, 500, ids -> runtime.stage(run, ids));
+            index.scanAudience(filters, 500, matches::addAll);
         } catch (ProfileIndex.Unavailable ex) {
-            log.warn(
-                    "Chưa chốt được kỳ {} lần đánh giá {}: {}",
-                    run.id(),
-                    run.evaluationNo(),
-                    ex.getMessage());
-            runtime.retry(run, clock.instant().plusSeconds(10));
+            runtime.recordRun(
+                    journey,
+                    published.publicationId(),
+                    selected,
+                    graph,
+                    List.of(),
+                    "ES_UNAVAILABLE",
+                    now);
+            log.warn("Journey {} chưa đọc đủ hồ sơ kỳ {}", journey, selected);
             return;
         }
-        runtime.finalizeEnrollment(run, starter(graph), clock.instant());
-    }
-
-    private static JourneyGraph.Node starter(JourneyGraph graph) {
-        return graph.nodes().stream()
-                .filter(
-                        node ->
-                                node.configuration() instanceof JourneyNodeConfig.Scheduled
-                                        || node.configuration()
-                                                instanceof JourneyNodeConfig.Recurring)
-                .findFirst()
-                .orElseThrow();
+        runtime.recordRun(
+                journey,
+                published.publicationId(),
+                selected,
+                graph,
+                List.copyOf(matches),
+                null,
+                now);
     }
 }

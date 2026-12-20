@@ -14,10 +14,6 @@ import {
 } from "@/lib/api/journeyRuntime";
 
 const labels: Record<RuntimeAction, [string, string]> = {
-  CLOSE_ENROLLMENT: [
-    "Ngừng ghi danh",
-    "Đóng các kỳ chưa chốt. Khách đã ghi danh tiếp tục chạy.",
-  ],
   PAUSE: [
     "Tạm dừng",
     "Tạm ngừng ghi danh và xử lý bước mới. Hạn chờ của khách được giữ nguyên.",
@@ -60,8 +56,7 @@ export function JourneyRuntimeActions({ id }: { id: string }) {
         </Link>
         {status.data && (
           <p className="text-sm">
-            Thực thi · {runtimeLabel(status.data.executionState)} · Ghi danh{" "}
-            {runtimeLabel(status.data.enrollmentState).toLowerCase()}
+            Trạng thái · {runtimeLabel(status.data.status)}
           </p>
         )}
       </div>

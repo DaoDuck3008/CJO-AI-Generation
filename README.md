@@ -48,6 +48,12 @@ Nếu Next.js báo HTML phía server khác trình duyệt, xem phần diff trong
 
 Root layout chấp nhận khác biệt thuộc tính trên thẻ `html` bằng `suppressHydrationWarning`. Cảnh báo ở component bên trong vẫn cần kiểm tra dữ liệu render lần đầu, thời gian, số ngẫu nhiên và cấu trúc HTML. Sau khi sửa, tải lại bằng `Ctrl+Shift+R` và xem Console trong DevTools. Tham khảo [hướng dẫn hydration của Next.js](https://nextjs.org/docs/messages/react-hydration-error).
 
+### Chạy Journey giả lập
+
+Đặt `$env:CJO_RUNTIME_ENABLED='true'` trước khi khởi động backend với MySQL, Elasticsearch và Redis. Runtime mặc định xét các Journey ACTIVE đầu mỗi giờ. Worker xử lý các bước đến hạn trong cùng lượt quét. Ví dụ WAIT đến 09:12 sẽ được xử lý trong lượt 10:00. Xem trạng thái và timeline từ **Lịch sử kỳ chạy** trong Journey.
+
+Backend áp dụng Flyway V13 khi khởi động. Migration chuyển graph lịch sử, tiến độ và lần gửi sang schema mới rồi dọn các bảng runtime cũ. Dùng `SPRING_DATASOURCE_URL` để trỏ rõ tới DB thử khi kiểm tra với profile local.
+
 ### Nhập hồ sơ
 
 R2 dùng cặp **Access Key ID** và **Secret Access Key** được cấp cho S3 API. Điền lần lượt vào `cjo.profiles.r2.access-key` và `cjo.profiles.r2.secret-key` trong file local. Nếu log báo `Credential access key has length ..., should be 32`, kiểm tra lại Access Key ID. Sau khi sửa credential, khởi động lại backend.

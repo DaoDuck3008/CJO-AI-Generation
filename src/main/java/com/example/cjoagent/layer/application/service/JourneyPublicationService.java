@@ -37,7 +37,6 @@ public class JourneyPublicationService {
     private final ProfileIndex index;
     private final ChannelResources channels;
     private final JourneyRuntimeRepositoryPort runtime;
-    private final JourneySchedulePreviewService schedules;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
 
@@ -129,8 +128,8 @@ public class JourneyPublicationService {
                     if (locked.draftRevision() != revision || !locked.hasDraft()) {
                         throw conflict("Bản nháp đã thay đổi.");
                     }
-                    if (!"DRAFT".equals(locked.status()) && !"PUBLISHED".equals(locked.status())) {
-                        throw conflict("Trạng thái Journey hiện không cho phép phát hành.");
+                    if (!"DRAFT".equals(locked.status()) && !"INACTIVE".equals(locked.status())) {
+                        throw conflict("Dừng Journey trước khi phát hành lại.");
                     }
                     snapshot.keySet().stream()
                             .sorted()
@@ -183,22 +182,7 @@ public class JourneyPublicationService {
                                                 return node;
                                             })
                                     .toList();
-                    if (locked.publishedAt() != null
-                            && "OPEN"
-                                    .equals(
-                                            jdbc.queryForObject(
-                                                    "SELECT enrollment_state FROM journeys WHERE"
-                                                            + " id=?",
-                                                    String.class,
-                                                    id.toString()))) {
-                        throw conflict("Ngừng ghi danh hoặc dừng Journey trước khi phát hành lại.");
-                    }
-                    if (Boolean.TRUE.equals(
-                            jdbc.queryForObject(
-                                    "SELECT EXISTS(SELECT 1 FROM active_enrollments WHERE"
-                                            + " journey_id=?)",
-                                    Boolean.class,
-                                    id.toString()))) {
+                    if (runtime.hasInProgress(id)) {
                         throw conflict("Journey còn khách đang chạy.");
                     }
                     var publicationId = UUID.randomUUID();
@@ -223,8 +207,8 @@ public class JourneyPublicationService {
                     jdbc.update(
                             """
                             UPDATE journeys SET draft_metadata = NULL, draft_revision = draft_revision + 1,
-                                publication_id = ?, published_at = CURRENT_TIMESTAMP(6), status = 'PUBLISHED',
-                                enrollment_state='OPEN',execution_state='RUNNING',runtime_revision=runtime_revision+1
+                                publication_id = ?, published_at = CURRENT_TIMESTAMP(6), status = 'ACTIVE',
+                                runtime_revision=runtime_revision+1
                             WHERE id = ?
                             """,
                             publicationId.toString(),
@@ -238,41 +222,7 @@ public class JourneyPublicationService {
                             revision,
                             publicationId.toString(),
                             requestId);
-                    var published = published(id);
-                    var starter =
-                            published.graph().nodes().stream()
-                                    .filter(
-                                            node ->
-                                                    node.configuration()
-                                                                    instanceof
-                                                                    JourneyNodeConfig.Scheduled
-                                                            || node.configuration()
-                                                                    instanceof
-                                                                    JourneyNodeConfig.Recurring)
-                                    .findFirst()
-                                    .orElseThrow();
-                    var firstDue =
-                            schedules
-                                    .nextOccurrences(
-                                            starter.configuration(),
-                                            published.graph().metadata().timeZone(),
-                                            published.publishedAt(),
-                                            1)
-                                    .stream()
-                                    .map(
-                                            item ->
-                                                    Instant.parse(item.utcIso())
-                                                            .plusNanos(500)
-                                                            .truncatedTo(
-                                                                    java.time.temporal.ChronoUnit
-                                                                            .MICROS))
-                                    .findFirst()
-                                    .orElse(null);
-                    runtime.initialize(
-                            new JourneyRuntimeRepositoryPort.Publication(
-                                    id, publicationId, published.publishedAt(), published.graph()),
-                            firstDue);
-                    return published;
+                    return published(id);
                 });
     }
 
