@@ -30,6 +30,7 @@
 - Dừng hẳn hủy các kỳ chưa bắt đầu và kết thúc những lượt còn hoạt động. Yêu cầu gửi đã chuyển ra ngoài vẫn được cập nhật khi có phản hồi.
 - Sau khi hệ thống hoặc Elasticsearch sẵn sàng trở lại, chỉ chạy bù kỳ bị lỡ gần nhất còn trong cửa sổ cho phép. Cửa sổ tính từ giờ dự kiến, mặc định 3 giờ và cấu hình theo môi trường. Áp dụng cả cho kỳ chưa chốt danh sách vì truy vấn ES tạm lỗi. Ghi lý do cho các kỳ bị bỏ qua. Lượt đang chạy tiếp tục từ tiến độ đã lưu.
 - Luồng chuẩn là gửi → chờ → kiểm tra tương tác ngay khi tới node → rẽ nhánh. Ghi nhận click email và sự kiện nghiệp vụ xác nhận riêng, đúng khách và lượt. Trạng thái giao tin được theo dõi riêng.
+- Người vận hành có thể mở sớm kỳ của Journey đang hoạt động hoặc cho kỳ đang chờ tiếp tục ngay. Lần quét thủ công giữ định danh kỳ theo lịch, cho qua WAIT và đánh giá CHECK với dữ liệu hiện hành. Lịch định kỳ và quy tắc đối soát kết quả gửi vẫn áp dụng.
 - Thử lại có giới hạn với lỗi tạm thời. Với lỗi không thể thử lại hoặc hết lần thử, kết thúc lượt của khách và ghi lý do. Khách khác tiếp tục. Kết quả gửi chưa xác định cần được đối soát trước khi gửi lại.
 
 ## Vai trò agent

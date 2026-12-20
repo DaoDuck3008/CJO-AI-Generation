@@ -39,7 +39,7 @@ public class JourneyRunQueryService {
     private static final String RUNS =
             """
             SELECT r.id,r.publication_id AS publicationId,r.scheduled_at AS scheduledAt,r.state,
-                   r.closed_reason AS reason,r.finalized_at AS finalizedAt,r.matched_count AS matched,
+                   r.closed_reason AS reason,r.started_at AS startedAt,r.finalized_at AS finalizedAt,r.matched_count AS matched,
                    r.skipped_count AS skipped,r.matched_count-r.skipped_count AS enrolled,
                    (SELECT COUNT(*) FROM journey_node_profile_status p WHERE p.journey_run_id=r.id AND
             """

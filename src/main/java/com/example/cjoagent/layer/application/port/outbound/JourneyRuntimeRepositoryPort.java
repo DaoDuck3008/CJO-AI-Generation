@@ -16,6 +16,8 @@ public interface JourneyRuntimeRepositoryPort {
 
     boolean hasInProgress(UUID journeyId);
 
+    Optional<UUID> finalizedRun(UUID journey, UUID publication, Instant at);
+
     void recordRun(
             UUID journey,
             UUID publication,
@@ -23,9 +25,11 @@ public interface JourneyRuntimeRepositoryPort {
             JourneyGraph graph,
             List<String> matches,
             String reason,
-            Instant now);
+            Instant now,
+            UUID executionId);
 
-    Optional<NodeTask> claim(Instant dueCutoff, Instant now, Instant leaseUntil);
+    Optional<NodeTask> claim(
+            Instant dueCutoff, Instant now, Instant leaseUntil, UUID runId, UUID executionId);
 
     boolean lockClaim(NodeTask task, Instant now);
 

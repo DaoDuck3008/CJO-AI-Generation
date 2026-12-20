@@ -97,6 +97,11 @@ export function JourneyRunList({ id }: { id: string }) {
                       >
                         {runtimeTime(run.scheduledAt)}
                       </Link>
+                      {run.startedAt && (
+                        <p className="text-xs">
+                          Bắt đầu {runtimeTime(run.startedAt)}
+                        </p>
+                      )}
                     </td>
                     <td className="px-3 py-2">{runtimeLabel(run.state)}</td>
                     <td className="px-3 py-2">{run.matched}</td>

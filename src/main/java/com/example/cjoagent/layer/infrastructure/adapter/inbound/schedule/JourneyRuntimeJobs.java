@@ -21,6 +21,14 @@ public class JourneyRuntimeJobs {
     private final StringRedisTemplate redis;
     private final JourneySchedulerService scheduler;
     private final JourneyWorkerService worker;
+    private final com.example.cjoagent.layer.application.service.JourneyManualExecutionService
+            manual;
+
+    /** Lấy thao tác người vận hành mà không thay đổi nhịp quét kỳ định kỳ. */
+    @Scheduled(fixedDelayString = "${cjo.runtime.manual-worker-delay:1s}")
+    public void manual() {
+        manual.processNext();
+    }
 
     /** Một lượt quét chung, xét các kỳ mới trước khi tiến bước cho khách đã ghi danh. */
     @Scheduled(cron = "${cjo.runtime.cron:0 0 * * * *}", zone = "UTC")

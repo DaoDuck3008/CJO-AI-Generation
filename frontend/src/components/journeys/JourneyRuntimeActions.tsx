@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { JourneyManualExecution } from "./JourneyManualExecution";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { secondary } from "@/components/ui/styles";
@@ -50,6 +51,10 @@ export function JourneyRuntimeActions({ id }: { id: string }) {
   });
   return (
     <div className="space-y-2 border-b border-line pb-3">
+      <JourneyManualExecution
+        id={id}
+        enabled={Boolean(status.data?.simulation)}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/journeys/${id}/runs`} className={secondary}>
           Lịch sử kỳ chạy

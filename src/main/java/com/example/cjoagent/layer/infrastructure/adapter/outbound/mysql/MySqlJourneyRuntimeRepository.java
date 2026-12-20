@@ -142,9 +142,11 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
             JourneyGraph graph,
             List<String> matches,
             String reason,
-            Instant now) {
+            Instant now,
+            UUID executionId) {
         var key = journey.toString();
-        if (!lockActive(journey).contains(publication.toString())) {
+        if (!lockActive(journey).contains(publication.toString())
+                || !executionAllows(journey, executionId)) {
             return;
         }
         var existing =
@@ -163,15 +165,16 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
         if (existing.isEmpty()) {
             jdbc.update(
                     """
-                    INSERT INTO journey_runs(id,journey_id,publication_id,scheduled_at,state,closed_reason,graph_snapshot)
-                    VALUES (?,?,?,?,'RETRY_PENDING',?,?)
+                    INSERT INTO journey_runs(id,journey_id,publication_id,scheduled_at,state,closed_reason,graph_snapshot,started_at)
+                    VALUES (?,?,?,?,'RETRY_PENDING',?,?,?)
                     """,
                     run,
                     key,
                     publication.toString(),
                     Timestamp.from(at),
                     reason,
-                    encode(graph));
+                    encode(graph),
+                    Timestamp.from(now));
         }
         jdbc.update(
                 """
@@ -229,18 +232,39 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 run);
     }
 
-    /** Nhận một bước đã tới hạn; giữ nguyên trạng thái nghiệp vụ khi cấp lease. */
+    @Override
+    public Optional<UUID> finalizedRun(UUID journey, UUID publication, Instant at) {
+        return jdbc
+                .query(
+                        """
+                        SELECT id FROM journey_runs WHERE journey_id=? AND publication_id=? AND scheduled_at=? AND state='FINALIZED'
+                        """,
+                        (r, i) -> uuid(r, "id"),
+                        journey.toString(),
+                        publication.toString(),
+                        Timestamp.from(at))
+                .stream()
+                .findFirst();
+    }
+
+    /** Nhận một bước đủ điều kiện, giữ nguyên trạng thái nghiệp vụ khi cấp lease. */
     @Override
     @Transactional
-    public Optional<NodeTask> claim(Instant dueCutoff, Instant now, Instant leaseUntil) {
+    public Optional<NodeTask> claim(
+            Instant dueCutoff, Instant now, Instant leaseUntil, UUID runId, UUID executionId) {
         var token = UUID.randomUUID();
         var rows =
                 jdbc.query(
                         """
                         SELECT p.*,r.journey_id FROM journey_node_profile_status p JOIN journey_runs r ON r.id=p.journey_run_id
                         JOIN journeys j ON j.id=r.journey_id
-                        WHERE j.status='ACTIVE' AND p.status='NOT_SENT' AND (p.due_at<=? OR p.due_at=p.created_at)
-                            AND p.due_at<=? AND (p.lease_until IS NULL OR p.lease_until<=?)
+                        WHERE j.status='ACTIVE' AND p.status='NOT_SENT' AND (p.lease_until IS NULL OR p.lease_until<=?)
+                            AND ((? IS NULL AND NOT EXISTS(SELECT 1 FROM journey_manual_executions e
+                                  WHERE e.journey_id=j.id AND e.state IN ('QUEUED','RUNNING')))
+                              OR (p.journey_run_id=? AND EXISTS(SELECT 1 FROM journey_manual_executions e
+                                  WHERE e.id=? AND e.journey_run_id=p.journey_run_id AND e.state='RUNNING')))
+                            AND ((? IS NOT NULL AND p.node_type IN ('WAIT_DURATION','WAIT_UNTIL_TIME'))
+                              OR ((p.due_at<=? OR p.due_at=p.created_at) AND p.due_at<=?))
                             AND NOT EXISTS(SELECT 1 FROM journey_node_profile_status x
                                 WHERE x.enrollment_id=p.enrollment_id AND x.step_no>p.step_no)
                         ORDER BY p.due_at,p.id LIMIT 1 FOR UPDATE OF p SKIP LOCKED
@@ -256,9 +280,14 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                                         token,
                                         r.getString("profile_id"),
                                         instant(r, "wait_started_at"),
-                                        r.getInt("failure_count")),
-                        Timestamp.from(dueCutoff),
+                                        r.getInt("failure_count"),
+                                        executionId),
                         Timestamp.from(now),
+                        asString(runId),
+                        asString(runId),
+                        asString(executionId),
+                        asString(executionId),
+                        Timestamp.from(dueCutoff),
                         Timestamp.from(now));
         rows.forEach(
                 row ->
@@ -275,6 +304,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
     @Transactional
     public boolean lockClaim(NodeTask task, Instant now) {
         return !lockActive(task.journeyId()).isEmpty()
+                && executionAllows(task.journeyId(), task.executionId())
                 && !jdbc.query(
                                 """
                                 SELECT id FROM journey_node_profile_status WHERE id=? AND status='NOT_SENT'
@@ -344,6 +374,30 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                     Timestamp.from(now));
         }
         return true;
+    }
+
+    private boolean executionAllows(UUID journey, UUID execution) {
+        if (execution == null) {
+            return jdbc.query(
+                            """
+                            SELECT id FROM journey_manual_executions WHERE journey_id=? AND state IN ('QUEUED','RUNNING') FOR UPDATE
+                            """,
+                            (r, i) -> r.getString(1),
+                            journey.toString())
+                    .isEmpty();
+        }
+        return !jdbc.query(
+                        """
+                        SELECT id FROM journey_manual_executions WHERE journey_id=? AND id=? AND state='RUNNING' FOR UPDATE
+                        """,
+                        (r, i) -> r.getString(1),
+                        journey.toString(),
+                        execution.toString())
+                .isEmpty();
+    }
+
+    private static String asString(UUID value) {
+        return value == null ? null : value.toString();
     }
 
     private List<String> lockActive(UUID id) {

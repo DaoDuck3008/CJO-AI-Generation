@@ -13,4 +13,5 @@ public record NodeTask(
         UUID claimToken,
         String profileId,
         Instant waitStartedAt,
-        int failureCount) {}
+        int failureCount,
+        UUID executionId) {}

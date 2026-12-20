@@ -97,6 +97,80 @@ public class JourneySchedulerService {
                 || !runtime.needsEvaluation(journey, published.publicationId(), selected)) {
             return;
         }
+        evaluate(journey, published, selected, now, null);
+    }
+
+    /** Chọn kỳ gần nhất đã đến hạn, hoặc kỳ kế tiếp còn mở được khi chạy sớm. */
+    public Instant manualOccurrence(UUID journey, UUID publication, Instant now) {
+        var published = publications.published(journey);
+        if (!publication.equals(published.publicationId())) {
+            return null;
+        }
+        var graph = published.graph();
+        var starter =
+                graph.nodes().stream()
+                        .filter(
+                                n ->
+                                        n.configuration() instanceof JourneyNodeConfig.Scheduled
+                                                || n.configuration()
+                                                        instanceof JourneyNodeConfig.Recurring)
+                        .findFirst()
+                        .orElseThrow();
+        var from = now.minus(catchUp);
+        if (published.publishedAt().isAfter(from)) {
+            from = published.publishedAt();
+        }
+        Instant due = null;
+        // Chừa mốc tương lai đầu tiên chưa chạy, kể cả khi kỳ trước đã mở sớm.
+        for (int batch = 0; batch < 10; batch++) {
+            var occurrences =
+                    schedules.nextOccurrences(
+                            starter.configuration(),
+                            graph.metadata().timeZone(),
+                            from.minusNanos(500),
+                            50);
+            for (var item : occurrences) {
+                var at = Instant.parse(item.utcIso()).plusNanos(500).truncatedTo(ChronoUnit.MICROS);
+                if (runtime.needsEvaluation(journey, publication, at)) {
+                    if (at.isAfter(now)) {
+                        return due == null ? at : due;
+                    }
+                    due = at;
+                }
+            }
+            if (occurrences.size() < 50) {
+                break;
+            }
+            from =
+                    Instant.parse(occurrences.getLast().utcIso())
+                            .plusNanos(500)
+                            .truncatedTo(ChronoUnit.MICROS)
+                            .plus(1, ChronoUnit.MICROS);
+        }
+        return due;
+    }
+
+    public boolean canOpen(UUID journey, UUID publication, Instant at) {
+        return runtime.needsEvaluation(journey, publication, at);
+    }
+
+    /** Mở đúng mốc đã được chấp nhận, dùng chung đường ghi danh với scheduler định kỳ. */
+    public UUID openManual(UUID journey, UUID publication, Instant at, UUID execution) {
+        var published = publications.published(journey);
+        if (!publication.equals(published.publicationId())) {
+            throw new IllegalStateException("Cấu hình Journey đã thay đổi.");
+        }
+        evaluate(journey, published, at, clock.instant(), execution);
+        return runtime.finalizedRun(journey, publication, at).orElseThrow();
+    }
+
+    private void evaluate(
+            UUID journey,
+            JourneyPublicationService.Published published,
+            Instant selected,
+            Instant now,
+            UUID execution) {
+        var graph = published.graph();
         var fields =
                 profiles.fields().stream()
                         .collect(Collectors.toMap(CdpField::id, Function.identity()));
@@ -119,7 +193,11 @@ public class JourneySchedulerService {
                     graph,
                     List.of(),
                     "ES_UNAVAILABLE",
-                    now);
+                    now,
+                    execution);
+            if (execution != null) {
+                throw ex;
+            }
             log.warn("Journey {} chưa đọc đủ hồ sơ kỳ {}", journey, selected);
             return;
         }
@@ -130,6 +208,7 @@ public class JourneySchedulerService {
                 graph,
                 List.copyOf(matches),
                 null,
-                now);
+                now,
+                execution);
     }
 }

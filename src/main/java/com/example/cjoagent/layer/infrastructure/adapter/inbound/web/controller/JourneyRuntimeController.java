@@ -17,16 +17,20 @@ import com.example.cjoagent.layer.domain.model.JourneyRuntimeState;
 @RequestMapping("/api/v1/journeys/{id}")
 public class JourneyRuntimeController {
     private final JourneyRuntimeControlService controls;
+    private final com.example.cjoagent.layer.application.service.JourneyManualExecutionService
+            manual;
     private final JourneySendRepositoryPort sending;
     private final Clock clock;
     private final boolean simulate;
 
     public JourneyRuntimeController(
             JourneyRuntimeControlService controls,
+            com.example.cjoagent.layer.application.service.JourneyManualExecutionService manual,
             JourneySendRepositoryPort sending,
             Clock clock,
             @Value("${cjo.runtime.enabled:false}") boolean simulate) {
         this.controls = controls;
+        this.manual = manual;
         this.sending = sending;
         this.clock = clock;
         this.simulate = simulate;
@@ -42,6 +46,38 @@ public class JourneyRuntimeController {
                 state.availableActions(),
                 simulate);
     }
+
+    @GetMapping("/executions")
+    public com.example.cjoagent.layer.application.service.JourneyManualExecutionService.View
+            executionView(@PathVariable UUID id) {
+        requireRuntime();
+        return manual.view(id);
+    }
+
+    @PostMapping("/executions")
+    @ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    public com.example.cjoagent.layer.domain.model.JourneyManualExecution execute(
+            @PathVariable UUID id, @RequestBody Execute request) {
+        requireRuntime();
+        return manual.request(id, request.action(), request.scheduledAt(), MDC.get("requestId"));
+    }
+
+    @GetMapping("/executions/{executionId}")
+    public com.example.cjoagent.layer.domain.model.JourneyManualExecution execution(
+            @PathVariable UUID id, @PathVariable UUID executionId) {
+        requireRuntime();
+        return manual.get(id, executionId);
+    }
+
+    private void requireRuntime() {
+        if (!simulate) {
+            throw JourneyRequestException.missing("RUNTIME_DISABLED", "Runtime Journey chưa bật.");
+        }
+    }
+
+    public record Execute(
+            com.example.cjoagent.layer.domain.model.JourneyManualExecution.Action action,
+            java.time.Instant scheduledAt) {}
 
     @PostMapping("/runtime/actions")
     public JourneyRuntimeState act(@PathVariable UUID id, @RequestBody Control request) {

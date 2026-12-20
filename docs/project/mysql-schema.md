@@ -41,10 +41,12 @@ Khi phát hành, ghi đè graph chạy và sao chép điều kiện Segment cùn
 
 | Bảng | Dữ liệu chính | Bất biến |
 | --- | --- | --- |
-| `journey_runs` | Mốc kỳ, trạng thái, dấu phát hành, snapshot graph, số khớp và bỏ qua | Unique theo Journey và mốc. Snapshot phục vụ worker và canvas lịch sử. |
+| `journey_runs` | Mốc kỳ dự kiến, thời điểm bắt đầu, trạng thái, dấu phát hành, snapshot graph, số khớp và bỏ qua | Unique theo Journey và mốc. Snapshot phục vụ worker và canvas lịch sử. |
 | `journey_node_profile_status` | Hồ sơ, kỳ, ID nhóm lượt, số bước, node, trạng thái, hạn, lease, nhánh, lý do, sự kiện | Unique theo kỳ, hồ sơ và số bước. Cập nhật bước và tạo bước kế cùng transaction. |
 | `send_operations` | Người nhận, nội dung, trạng thái, khóa gửi ổn định, JSON các lần thử | Một operation mỗi bước gửi. Ghi durable dấu bắt đầu trước khi gọi adapter. |
 | `journey_events` | Sự kiện giao tin, click, xác nhận và đối soát giả lập theo lượt hồ sơ và operation | Unique theo nguồn và mã sự kiện. Giữ FK tới operation. |
+
+| `journey_manual_executions` | Hành động chạy sớm hoặc tiếp tục, dấu phát hành, kỳ, thời điểm và trạng thái lần quét | Khóa Journey trước khi xếp yêu cầu. Frontend polling trạng thái theo ID thao tác. |
 
 V13 chuyển các dòng tiến độ, quyết định, snapshot lịch sử và lần gửi đã có trước khi bỏ bảng cũ. Một dòng `NOT_SENT` thể hiện khách có lượt đang chạy. Worker xác nhận trạng thái Journey và quyền xử lý trong MySQL.
 

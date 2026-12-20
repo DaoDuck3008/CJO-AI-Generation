@@ -31,17 +31,28 @@ public class JourneyWorkerService {
 
     /** Chạy các bước đến hạn trong lượt quét hiện tại. */
     public void drain() {
+        drain(null, null);
+    }
+
+    public void drainManual(java.util.UUID runId, java.util.UUID executionId) {
+        drain(runId, executionId);
+    }
+
+    private void drain(java.util.UUID runId, java.util.UUID executionId) {
         var dueCutoff = clock.instant();
         while (true) {
             var now = clock.instant();
-            var claimed = runtime.claim(dueCutoff, now, now.plus(lease));
+            var claimed = runtime.claim(dueCutoff, now, now.plus(lease), runId, executionId);
             if (claimed.isEmpty()) {
                 return;
             }
             var task = claimed.get();
             try {
-                execution.execute(task, runtime.graph(task.runId()));
+                execution.execute(task, runtime.graph(task.runId()), executionId != null);
             } catch (RuntimeException ex) {
+                if (executionId != null) {
+                    throw ex;
+                }
                 log.error(
                         "Không thực thi được task {} của lượt {}",
                         task.id(),

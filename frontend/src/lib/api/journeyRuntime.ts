@@ -8,6 +8,7 @@ export type Run = {
   id: string;
   publicationId: string;
   scheduledAt: string;
+  startedAt?: string;
   state: string;
   reason?: string;
   matched: number;
@@ -29,6 +30,20 @@ export type Enrollment = {
   taskId?: string;
   dueAt?: string;
   waitStartedAt?: string;
+};
+export type ManualExecution = {
+  id: string;
+  runId?: string | null;
+  state: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+  finishedAt?: string | null;
+  errorCode?: string | null;
+};
+export type ManualExecutionView = {
+  action: "START" | "CONTINUE";
+  available: boolean;
+  scheduledAt: string | null;
+  waiting: number;
+  execution: ManualExecution | null;
 };
 export type RuntimeAction = "PAUSE" | "RESUME" | "STOP";
 export type RuntimeState = {
@@ -136,6 +151,7 @@ export const runtimeLabels: Record<string, string> = {
   PUBLICATION_REPLACED: "Cấu hình đã thay đổi",
   CLOSE_ENROLLMENT: "Ngừng ghi danh",
   STOP: "Dừng hẳn",
+  WAIT_BYPASSED: "Cho qua thời gian chờ",
   WAIT_COMPLETED: "Đã qua mốc chờ",
   STARTER_COMPLETED: "Đã khởi phát",
   GRAPH_END: "Kết thúc Journey",
