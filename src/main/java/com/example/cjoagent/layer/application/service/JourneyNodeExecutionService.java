@@ -16,11 +16,14 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class JourneyNodeExecutionService {
     private final JourneyRetryPolicy retry;
+    private final JourneyEmailSettings emailSettings;
     private final JourneyRuntimeRepositoryPort runtime;
     private final JourneySendRepositoryPort sending;
     private final JourneyChannelSenderPort sender;
@@ -201,27 +204,49 @@ public class JourneyNodeExecutionService {
                             template.id(),
                             template.version(),
                             recipient,
-                            encode(preview, template.content().providerTemplateCode()));
+                            encode(
+                                    preview,
+                                    template.content().providerTemplateCode(),
+                                    channels.connection(config.connectorId())));
         }
         var result = sending.reserve(task, prepared, clock.instant());
         if (result.action() == Action.SEND) {
-            Outcome outcome;
+            JourneyChannelSenderPort.Result response;
             try {
-                outcome = sender.send(result.attemptId(), result.attemptNo(), result.message());
+                response = sender.send(result.attemptId(), result.attemptNo(), result.message());
             } catch (RuntimeException ex) {
-                outcome = Outcome.UNKNOWN;
+                response =
+                        new JourneyChannelSenderPort.Result(
+                                Outcome.UNKNOWN, null, "SEND_RESPONSE_UNAVAILABLE");
             }
             var responseAt = clock.instant();
-            sending.record(result.attemptId(), outcome, responseAt);
-            switch (outcome) {
+            sending.record(result.attemptId(), response, responseAt);
+            switch (response.outcome()) {
                 case ACCEPTED -> advance(task, graph, JourneyGraph.NEXT, "SEND_ACCEPTED", null);
-                case FAILED -> fail(task, "SEND_FAILED");
-                case UNKNOWN ->
-                        runtime.defer(task, responseAt.plusSeconds(5), responseAt, false, false);
+                case FAILED -> fail(task, "SEND_FAILED", result.attemptId(), response.code());
+                case UNKNOWN -> {
+                    log.error(
+                            "Chưa xác định kết quả gửi: journeyId={} runId={} taskId={}"
+                                    + " attemptId={} code={}",
+                            task.journeyId(),
+                            task.runId(),
+                            task.id(),
+                            result.attemptId(),
+                            response.code());
+                    runtime.defer(task, responseAt.plusSeconds(5), responseAt, false, false);
+                }
                 case RETRY -> {
                     if (result.attemptNo() > retry.delays().size()) {
-                        fail(task, "SEND_FAILED");
+                        fail(task, "SEND_FAILED", result.attemptId(), response.code());
                     } else {
+                        log.warn(
+                                "Gửi lỗi tạm thời, chờ thử lại: journeyId={} runId={} taskId={}"
+                                        + " attemptId={} code={}",
+                                task.journeyId(),
+                                task.runId(),
+                                task.id(),
+                                result.attemptId(),
+                                response.code());
                         runtime.defer(
                                 task,
                                 responseAt.plus(retry.delays().get(result.attemptNo() - 1)),
@@ -244,11 +269,27 @@ public class JourneyNodeExecutionService {
         }
     }
 
-    private String encode(ChannelResources.Preview preview, String templateCode) {
+    private String encode(
+            ChannelResources.Preview preview,
+            String templateCode,
+            ChannelResources.Connection connection) {
         try {
             var payload = json.createObjectNode();
             payload.set("content", json.valueToTree(preview));
             payload.put("templateCode", templateCode);
+            var route = payload.putObject("route");
+            if (connection.demo()) {
+                route.put("mode", "SIMULATED");
+            } else if (connection.channel() == ChannelResources.Channel.EMAIL
+                    && "RESEND".equalsIgnoreCase(connection.provider())) {
+                route.put("mode", "RESEND")
+                        .put("from", emailSettings.from())
+                        .put(
+                                "secretRef",
+                                Objects.toString(connection.secretRef(), "RESEND_API_KEY"));
+            } else {
+                route.put("mode", "UNSUPPORTED");
+            }
             return json.writeValueAsString(payload);
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Không thể lưu nội dung gửi.", ex);
@@ -276,6 +317,19 @@ public class JourneyNodeExecutionService {
     }
 
     private void fail(NodeTask task, String reason) {
-        runtime.finish(task, new NodeDecision(null, null, reason, null), clock.instant());
+        fail(task, reason, null, reason);
+    }
+
+    private void fail(NodeTask task, String reason, UUID attemptId, String code) {
+        if (runtime.finish(task, new NodeDecision(null, null, reason, null), clock.instant())) {
+            log.error(
+                    "Bước thất bại: journeyId={} runId={} taskId={} attemptId={} reason={} code={}",
+                    task.journeyId(),
+                    task.runId(),
+                    task.id(),
+                    attemptId,
+                    reason,
+                    code);
+        }
     }
 }

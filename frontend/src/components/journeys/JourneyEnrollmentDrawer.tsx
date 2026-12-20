@@ -63,7 +63,11 @@ export function JourneyEnrollmentDrawer({
   }, []);
   const timeline = query.data;
   const person = timeline?.enrollment;
-  const operationId = operation || timeline?.sends[0]?.id;
+  const simulatedSends =
+    timeline?.sends.filter((item) => item.sendMode === "SIMULATED") ?? [];
+  const operationId =
+    simulatedSends.find((item) => item.id === operation)?.id ??
+    simulatedSends[0]?.id;
   return (
     <dialog
       ref={dialog}
@@ -130,7 +134,7 @@ export function JourneyEnrollmentDrawer({
             </section>
             <section aria-labelledby="runtime-sends">
               <h3 className="font-semibold" id="runtime-sends">
-                Yêu cầu gửi giả lập
+                Yêu cầu gửi
               </h3>
               {!timeline.sends.length && <p>Chưa có yêu cầu gửi.</p>}
               {timeline.sends.map((send) => (
@@ -150,6 +154,13 @@ export function JourneyEnrollmentDrawer({
                     .map((attempt) => (
                       <p key={attempt.id}>
                         Lần {attempt.attemptNo} · {runtimeLabel(attempt.state)}
+                        {attempt.resultCode &&
+                          ` · ${runtimeLabel(attempt.resultCode)}`}
+                        {attempt.providerRequestId && (
+                          <span className="block break-all">
+                            Mã nhà cung cấp {attempt.providerRequestId}
+                          </span>
+                        )}
                       </p>
                     ))}
                 </div>
@@ -182,7 +193,7 @@ export function JourneyEnrollmentDrawer({
                     value={operationId}
                     onChange={(e) => setOperation(e.target.value)}
                   >
-                    {timeline.sends.map((item) => (
+                    {simulatedSends.map((item) => (
                       <option key={item.id} value={item.id}>
                         {nodeLabels[
                           timeline.tasks.find((task) => task.id === item.taskId)

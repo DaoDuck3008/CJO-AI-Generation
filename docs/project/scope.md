@@ -4,7 +4,7 @@
 
 Áp dụng mức **tương đương nghiệp vụ CDP**. Đối chiếu quy trình và hành vi chính với source marketing orchestration. Nếu sản phẩm độc lập chọn quy tắc khác, ghi cụ thể khác biệt và tiêu chí nghiệm thu. Phạm vi dữ liệu bắt đầu từ hồ sơ mẫu và nhập CSV, bao gồm định nghĩa field và lọc segment. Thu thập dữ liệu và hợp nhất danh tính của toàn CDP nằm ngoài phạm vi.
 
-- Nạp hồ sơ mẫu bằng seed hoặc tải **lên** CSV khi chưa kết nối CDP. Cả hai nguồn ghi vào Elasticsearch. CSV có bước xem trước và báo lỗi theo dòng, bắt buộc có `external_id`. Nhập lại cùng mã thì cập nhật hồ sơ hiện có. Có thể cấu hình segment theo thuộc tính và xem danh sách khớp. Chỉ gửi tới địa chỉ hoặc số điện thoại thử được cấu hình.
+- Nạp hồ sơ mẫu bằng seed hoặc tải **lên** CSV khi chưa kết nối CDP. Cả hai nguồn ghi vào Elasticsearch. CSV có bước xem trước và báo lỗi theo dòng, bắt buộc có `external_id`. Nhập lại cùng mã thì cập nhật hồ sơ hiện có. Có thể cấu hình segment theo thuộc tính và xem danh sách khớp. Khi nghiệm thu thật, Segment chỉ gồm hồ sơ của người thử được phép nhận.
 - Sau khi xác nhận CSV, nhập dòng hợp lệ và báo lỗi cho mọi dòng dùng chung `external_id` trong tệp hoặc có dữ liệu sai. Xác nhận lại cùng đợt bỏ qua dòng đã ghi thành công. Khi cập nhật hồ sơ, cột vắng giữ nguyên giá trị. Ô trống xóa giá trị tùy chọn hoặc báo lỗi dòng nếu field bắt buộc.
 - Người vận hành có thể tạo từng hồ sơ trên trang Hồ sơ. Biểu mẫu yêu cầu `external_id` và kiểm tra kiểu, trường bắt buộc theo CDPField trước khi ghi vào Elasticsearch.
 - Quản lý campaign, hành trình, lịch, kết nối gửi, template Email/ZNS và ánh xạ biến. Có kiểm tra cấu hình, xem trước và gửi thử.

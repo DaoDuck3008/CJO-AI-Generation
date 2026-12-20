@@ -1,12 +1,20 @@
 # 06. Gửi Email/ZNS và nhận sự kiện thật
 
-**Trạng thái: Đề xuất.** Hợp đồng sender/attempt/event từ phase 05, resource từ phase 03. Có thể làm kết nối và kiểm thử hợp đồng song song. Nghiệm thu thật phụ thuộc quyền gửi, template và người thử được phép nhận.
+**Trạng thái — Đang thực hiện.** Đã thêm sender Resend, còn nghiệm thu giao tin thật và tích hợp webhook. Hợp đồng sender/attempt/event từ phase 05, resource từ phase 03. Có thể làm kết nối và kiểm thử hợp đồng song song. Nghiệm thu thật phụ thuộc quyền gửi, template và người thử được phép nhận.
 
 1. Chốt Email provider theo tài nguyên thực tế. Ưu tiên Resend nếu tên miền xác thực và thử được nhiều hộp thư. Dùng Brevo dự phòng. Tích hợp gửi email có biến và phản hồi trạng thái. Lưu ID provider và đối chiếu với attempt nội bộ.
 2. Tích hợp Zalo trực tiếp theo hợp đồng đã kiểm tra. Dùng template đã duyệt, kiểm tra tham số và số thử trước khi gửi. Lưu ID tin nhắn và lấy trạng thái bằng webhook hoặc truy vấn theo khả năng tài khoản/provider.
 3. Xây HTTPS endpoint nhận webhook, xác thực theo cơ chế provider, kiểm tra sự kiện trùng hoặc đến sai thứ tự. Phân biệt tiếp nhận, giao tin, lỗi và tương tác. Khi chưa rõ đã gửi hay chưa, đối soát trước khi gửi lại. Dùng idempotency key nếu provider hỗ trợ.
 4. Thêm link theo dõi click và hành động xác nhận lịch. Liên kết tới đúng khách, lượt và tin nhắn. Ghi nhận click riêng với xác nhận đã lưu. Khi kiểm thử, thao tác **Bỏ qua thời gian chờ** chạy node tiếp theo sau khi sự kiện đã xuất hiện.
-5. Nối màn hình tài nguyên với preview, gửi thử và trạng thái thực tế. Kiểm tra danh sách người nhận được phép tại lúc tạo gửi. Dùng secret và cấu hình riêng cho local/host. Ghi lại tên mẫu có thể dùng và cách vận hành mà không ghi credential.
+5. Nối màn hình tài nguyên với preview, gửi thử và trạng thái thực tế. Khi nghiệm thu thật, chọn Segment chỉ chứa hồ sơ nhận thử được phép. Dùng secret và cấu hình riêng cho local/host. Ghi lại tên mẫu có thể dùng và cách vận hành mà không ghi credential.
+
+## Chạy Email Resend
+
+Kết nối dùng kênh EMAIL, nhà cung cấp `RESEND` và tắt **Giả lập**. Điền tên biến môi trường `RESEND_API_KEY`. Có thể dùng `RESEND_API_KEY_TEAM_A` cho kết nối khác, cùng adapter. Với tên mặc định, adapter cũng đọc được thuộc tính Spring `resend.api-key`. Các kết nối giả lập vẫn dùng adapter cũ.
+
+Đặt `CJO_RUNTIME_ENABLED=true` và `CJO_RESEND_ENABLED=true` trên backend. Đặt `RESEND_FROM` là địa chỉ gửi hợp lệ. Node Email lấy địa chỉ nhận từ trường email của hồ sơ trong Journey. Key lấy từ môi trường và không lưu trong DB. Với địa chỉ gửi mặc định của Resend, chỉ dùng hộp thư thử phù hợp với tài khoản. [Điều kiện sender thử](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
+
+Node Email render subject và HTML từ phiên bản mẫu đã ghim. Operation giữ người nhận, nội dung, địa chỉ gửi, chế độ và tên biến key. Adapter gửi `POST /emails` với cùng `Idempotency-Key` khi thử lại. Lịch sử attempt ghi ID thật Resend trả về. ACCEPTED nghĩa Resend đã tiếp nhận. HTTP 429 đi theo retry có giới hạn. Timeout, HTTP 408, 409, 5xx và phản hồi thành công thiếu ID chờ đối soát, chưa gửi lại. Webhook giao tin và luồng đối soát thật vẫn thuộc bước sau. [API gửi](https://resend.com/docs/api-reference/emails/send-email)
 
 ## Bàn giao tài nguyên từ Phase 02
 
@@ -30,3 +38,7 @@ Trạng thái của cả hai mẫu là **chưa xác minh trên tài khoản**. �
 Để đối soát ZBS, lưu `msg_id` khi Zalo tiếp nhận và dùng `tracking_id` làm mã đối chiếu nội bộ. Webhook nhận tin cung cấp `delivery_time` khi tin tới thiết bị. API truy vấn trạng thái là đường đối soát theo mã tin nhắn khi chưa có webhook. Chỉ dùng `tracking_id` để đối chiếu. [API gửi qua SĐT](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-gui-tin-qua-sdt/api-gui-tin) · [Webhook nhận tin](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/webhook-gui-tin-qua-sdt/su-kien-nguoi-dung-nhan-tin-qua-sdt) · [API trạng thái](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-truy-xuat-thong-tin-gui-tin-qua-sdt/api-lay-thong-tin-trang-thai-gui-tin-qua-sdt)
 
 **Điều kiện qua phase:** có ca qua worker nhận email ở hộp thư thật và nhận ZNS trên thiết bị thật, cùng bản ghi tương ứng trong UI. Xác minh một sự kiện click và một xác nhận nghiệp vụ được dùng đúng khi rẽ nhánh. Kiểm tra Callback lặp/không hợp lệ và ca phản hồi gửi chưa rõ bằng dữ liệu thử. Bằng chứng thật được ghi khi có quyền gửi, xác nhận trên thiết bị và đối chiếu phản hồi provider.
+
+**Bằng chứng Resend.** Ba ca HTTP giả lập kiểm tra hai cấu hình key trên cùng adapter, payload, idempotency, 429, 403 và 503. Một smoke test worker trên MySQL và ES thử kiểm tra lưu ID nhà cung cấp trong lịch sử. Frontend typecheck và production build qua. Chưa gửi email thật.
+
+Sender dùng người nhận từ hồ sơ. Khi gửi lỗi, log ghi mã lỗi và các ID Journey, kỳ, bước, lần thử. Lỗi tạm thời chờ thử lại ghi WARN. Thất bại cuối cùng và kết quả chưa rõ ghi ERROR. Địa chỉ nhận, nội dung thư và API key không xuất hiện trong các log này.

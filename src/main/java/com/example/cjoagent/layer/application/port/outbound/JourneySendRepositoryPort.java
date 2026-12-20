@@ -37,7 +37,7 @@ public interface JourneySendRepositoryPort {
 
     Dispatch reserve(NodeTask task, Prepared prepared, Instant now);
 
-    void record(UUID attempt, Outcome outcome, Instant now);
+    void record(UUID attempt, JourneyChannelSenderPort.Result result, Instant now);
 
     Signal signal(NodeTask task, UUID sourceNode, String type, String expected);
 

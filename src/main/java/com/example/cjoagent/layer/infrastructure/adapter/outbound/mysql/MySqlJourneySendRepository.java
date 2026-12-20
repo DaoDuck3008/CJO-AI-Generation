@@ -108,7 +108,7 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
     /** Phản hồi cập nhật đúng lần gọi, kể cả khi Journey đã dừng. */
     @Override
     @Transactional
-    public void record(UUID attempt, Outcome outcome, Instant now) {
+    public void record(UUID attempt, JourneyChannelSenderPort.Result result, Instant now) {
         var id =
                 jdbc
                         .query(
@@ -120,18 +120,20 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
                         .stream()
                         .findFirst()
                         .orElseThrow();
-        record(load("id", id), attempt, outcome, now);
+        record(load("id", id), attempt, result, now);
     }
 
-    private void record(Operation op, UUID attempt, Outcome outcome, Instant now) {
+    private void record(
+            Operation op, UUID attempt, JourneyChannelSenderPort.Result result, Instant now) {
         var last = last(op);
+        var outcome = result.outcome();
         if (last.path("id").asText().equals(attempt.toString())
                 && List.of("IN_FLIGHT", "UNKNOWN").contains(last.path("state").asText())) {
             last.put("state", outcome.name())
                     .put("finishedAt", now.toString())
-                    .put("resultCode", "SIMULATED_" + outcome.name());
-            if (outcome == Outcome.ACCEPTED) {
-                last.put("providerRequestId", attempt.toString());
+                    .put("resultCode", result.code());
+            if (result.providerRequestId() != null) {
+                last.put("providerRequestId", result.providerRequestId());
             }
             var exhausted =
                     outcome == Outcome.RETRY
@@ -216,6 +218,9 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
                     "SEND_OPERATION_NOT_FOUND", "Không tìm thấy yêu cầu gửi của lượt khách.");
         }
         var op = load("id", operation);
+        if (!isSimulated(op)) {
+            throw conflict("Sự kiện giả lập chỉ dùng cho lần gửi mô phỏng.");
+        }
         var id = UUID.randomUUID();
         jdbc.update(
                 """
@@ -245,13 +250,24 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
             if (!"UNKNOWN".equals(op.state())) {
                 throw conflict("Yêu cầu gửi hiện không chờ đối soát.");
             }
-            record(
-                    op,
-                    UUID.fromString(last(op).path("id").asText()),
-                    "SIMULATED_ACCEPTED".equals(type) ? Outcome.ACCEPTED : Outcome.RETRY,
-                    now);
+            var attempt = UUID.fromString(last(op).path("id").asText());
+            var outcome = "SIMULATED_ACCEPTED".equals(type) ? Outcome.ACCEPTED : Outcome.RETRY;
+            record(op, attempt, JourneyChannelSenderPort.Result.simulated(outcome, attempt), now);
         }
         return eventId;
+    }
+
+    private boolean isSimulated(Operation operation) {
+        try {
+            return "SIMULATED"
+                    .equals(
+                            json.readTree(operation.message().payload())
+                                    .path("route")
+                                    .path("mode")
+                                    .asText("SIMULATED"));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            return false;
+        }
     }
 
     private Operation load(String column, UUID key) {

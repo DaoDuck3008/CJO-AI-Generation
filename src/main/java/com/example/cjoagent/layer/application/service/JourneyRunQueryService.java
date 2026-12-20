@@ -147,21 +147,23 @@ public class JourneyRunQueryService {
         var sends =
                 jdbc.queryForList(
                         """
-                        SELECT o.id,o.task_id AS taskId,o.state,o.connector_id AS connectorId,
-                        o.template_id AS templateId,o.template_version AS templateVersion,o.prepared_at AS preparedAt
-                        FROM send_operations o JOIN journey_node_profile_status p ON p.id=o.task_id
-                        WHERE p.enrollment_id=? ORDER BY p.step_no
+                                SELECT o.id,o.task_id AS taskId,o.state,o.connector_id AS connectorId,
+                                o.template_id AS templateId,o.template_version AS templateVersion,o.prepared_at AS preparedAt,
+                        COALESCE(JSON_UNQUOTE(JSON_EXTRACT(o.prepared_payload,'$.route.mode')),'SIMULATED') AS sendMode
+                                FROM send_operations o JOIN journey_node_profile_status p ON p.id=o.task_id
+                                WHERE p.enrollment_id=? ORDER BY p.step_no
                         """,
                         id);
         var attempts =
                 jdbc.queryForList(
                         """
-                        SELECT a.id,o.id AS operationId,a.attemptNo,a.state,a.startedAt,a.finishedAt,a.resultCode
+                        SELECT a.id,o.id AS operationId,a.attemptNo,a.state,a.startedAt,a.finishedAt,a.resultCode,a.providerRequestId
                         FROM send_operations o JOIN journey_node_profile_status p ON p.id=o.task_id
                         JOIN JSON_TABLE(o.attempts,'$[*]' COLUMNS(
                             id CHAR(36) PATH '$.id', attemptNo INT PATH '$.attemptNo', state VARCHAR(24) PATH '$.state',
                             startedAt VARCHAR(40) PATH '$.startedAt', finishedAt VARCHAR(40) PATH '$.finishedAt',
-                            resultCode VARCHAR(80) PATH '$.resultCode')) a
+                            resultCode VARCHAR(80) PATH '$.resultCode',
+                            providerRequestId VARCHAR(128) PATH '$.providerRequestId')) a
                         WHERE p.enrollment_id=? ORDER BY p.step_no,a.attemptNo
                         """,
                         id);

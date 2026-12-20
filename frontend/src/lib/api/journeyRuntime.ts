@@ -90,6 +90,7 @@ export type Timeline = {
     state: string;
     connectorId: number;
     templateVersion: number;
+    sendMode: string;
   }[];
   attempts: {
     id: string;
@@ -97,6 +98,7 @@ export type Timeline = {
     attemptNo: number;
     state: string;
     resultCode?: string;
+    providerRequestId?: string;
   }[];
   events: {
     id: string;
@@ -157,6 +159,14 @@ export const runtimeLabels: Record<string, string> = {
   GRAPH_END: "Kết thúc Journey",
   SEND_ACCEPTED: "Adapter đã nhận yêu cầu",
   SEND_FAILED: "Gửi thất bại",
+  RESEND_ACCEPTED: "Resend đã tiếp nhận",
+  RESEND_DISABLED: "Chưa bật gửi thật qua Resend",
+  EMAIL_RECIPIENT_NOT_ALLOWED: "Hồ sơ không thuộc danh sách nhận thử",
+  RESEND_FROM_MISSING: "Thiếu địa chỉ người gửi Resend",
+  RESEND_API_KEY_MISSING: "Chưa cấu hình API key Resend",
+  RESEND_SECRET_REF_MISSING: "Tên biến API key Resend không hợp lệ",
+  RESEND_RESPONSE_UNAVAILABLE: "Chưa rõ kết quả từ Resend",
+  CHANNEL_PROVIDER_UNSUPPORTED: "Nhà cung cấp chưa có adapter gửi thật",
   TRUE: "Đúng",
   FALSE: "Sai",
   INTERACTION_MATCHED: "Có tín hiệu khớp",

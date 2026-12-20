@@ -5,11 +5,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.example.cjoagent.layer.application.port.outbound.JourneyChannelSenderPort;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.Outcome;
 
 @Component
-public class SimulatedJourneyChannelSender implements JourneyChannelSenderPort {
+public class SimulatedJourneyChannelSender {
     private final Outcome first;
 
     public SimulatedJourneyChannelSender(
@@ -18,7 +17,6 @@ public class SimulatedJourneyChannelSender implements JourneyChannelSenderPort {
     }
 
     /** Trả kịch bản mô phỏng; lỗi tạm thời ở lần đầu sẽ phục hồi ở lần sau. */
-    @Override
     public Outcome send(
             UUID attemptId,
             int attemptNo,
