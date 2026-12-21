@@ -35,6 +35,8 @@
 
 ## Vai trò agent
 
+Trợ lý là điểm hỗ trợ chung toàn hệ thống, có thể phục vụ nhiều Journey và tài nguyên trong cùng cuộc hội thoại. Cách mở trợ lý, quản lý hội thoại và xác định đối tượng đang được nhắc tới sẽ được làm rõ khi thiết kế Phase 07.
+
 Agent có thể tra segment, thuộc tính và template, hỏi thông tin thiếu, gọi validator và preview, đề xuất hành trình mới hoặc thay đổi, và đọc tiến độ. UI hiển thị thay đổi trước/sau. Người dùng bấm **Áp dụng** để cập nhật bản nháp, sau đó thực hiện thao tác **Phát hành** riêng. Worker chạy cấu hình đang phát hành theo quy tắc đã định.
 
 ## Nghiệm thu

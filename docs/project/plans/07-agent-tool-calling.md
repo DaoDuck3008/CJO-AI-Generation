@@ -1,10 +1,28 @@
-# 07. Agent dùng công cụ
+# 07. Trợ lý chung và tool calling
 
-**Trạng thái: Đề xuất.** Có thể bắt đầu sau khi catalog, editor và validator ổn định ở phase 03–04. Công cụ đọc tiến độ phụ thuộc phase 05.
+**Trạng thái — Đang thực hiện.** Trợ lý chung hỗ trợ tra cứu, đề xuất Journey và theo dõi vận hành. Phase 06 tiếp tục với Email đã tích hợp. Gửi ZNS thật chờ ý kiến quản lý.
 
-1. Định nghĩa công cụ tra segment, field, template, kiểm tra graph, preview và đọc tiến độ. Kết nối trực tiếp tới service nghiệp vụ. Trả tối thiểu metadata cần thiết, tránh gửi credential và dữ liệu liên hệ thô cho model.
-2. Mở rộng adapter DeepSeek Chat Completions. Gửi tên/schema các công cụ được phép, nhận và kiểm tra `tool_calls`, chạy qua registry backend và nối từng kết quả với `tool_call_id`. Xử lý nhiều call một lượt, lỗi công cụ, timeout, số vòng tối đa và phản hồi cần hỏi thêm.
-3. Lưu phiên chat và đề xuất theo bản nháp cùng revision. Hiện diff trên canvas khi agent tạo đề xuất. Người dùng bấm **Áp dụng** để ghi graph; kiểm tra lại revision và validator trong lúc áp dụng. Người dùng phát hành qua thao tác riêng trên UI. Khi thay cấu hình đang chạy, áp dụng điều kiện ngừng ghi danh và kết thúc các lượt cũ của Phase 04–05.
-4. Ghi log công cụ, thời gian và kết quả ở mức đủ giải thích. Kiểm tra bằng DeepSeek giả lập xác định trước, sau đó smoke test bằng tài khoản DeepSeek được cấu hình. Dùng cùng UI và validator cho hành trình dựng tay và hành trình từ agent.
+## Quyết định đã thống nhất
 
-**Điều kiện qua phase:** agent tự tra danh mục, hỏi một dữ kiện còn thiếu, gọi validator và trả diff hợp lệ. Người dùng áp dụng, chỉnh tay được trên canvas và tự phát hành. Kiểm tra tên công cụ lạ, sai tham số, tool lỗi, vượt giới hạn và diff cũ. Người dùng hỏi tiến độ và agent trả lời từ dữ liệu đã ghi nhận, có thể đối chiếu lại trên UI.
+- Trợ lý chung có thể được mở trên các trang quản trị và trao đổi về nhiều Journey, Segment và tài nguyên trong cùng hội thoại.
+- Agent tra dữ liệu qua tool, hỏi khi thiếu thông tin, tạo đề xuất và dùng validator hiện có. Người dùng xem thay đổi và bấm **Áp dụng** vào bản nháp; phát hành là thao tác riêng.
+- Graph do AI đề xuất lưu trong JSON của `agent_proposals`; không tạo bảng node AI riêng. System prompt lưu trong source; backend cung cấp hợp đồng Journey qua tool khi cần.
+- Dọn API, code và ba bảng sinh PoC bằng migration V16 ở Bước 01. Campaign và dữ liệu Journey nghiệp vụ tiếp tục dùng các bảng hiện hành.
+- Đề xuất sửa có `journey_id` và revision bản nháp làm căn cứ kiểm tra. Đề xuất tạo mới phải xác định Campaign và các thông tin bắt buộc trước khi áp dụng.
+
+## Các bước triển khai
+
+| Bước | Mục tiêu và bàn giao |
+| --- | --- |
+| [01. Chuyển PoC và schema agent](07-agent-tool-calling/01-poc-and-agent-storage.md) | Chuẩn bị ba bảng agent và dọn phần sinh PoC. |
+| [02. Hợp đồng Journey, tool và prompt](07-agent-tool-calling/02-contract-tools-and-prompt.md) | Đặc tả graph đủ chi tiết, xây registry và tool đọc dữ liệu, kiểm tra và preview. |
+| [03. Hội thoại và giao tiếp DeepSeek](07-agent-tool-calling/03-conversation-and-model-loop.md) | API hội thoại, lưu lịch sử và điều phối nhiều vòng model/tool, tiếp tục sau khi người dùng trả lời. |
+| [04. Đề xuất và áp dụng Journey](07-agent-tool-calling/04-proposals-and-apply.md) | Lưu graph, xem diff, kiểm tra revision và áp dụng giao dịch nhất quán. |
+| [05. Giao diện trợ lý chung](07-agent-tool-calling/05-assistant-ui.md) | Hộp chat toàn hệ thống, chọn hội thoại, hiển thị đề xuất và kết nối canvas. |
+| [06. Nghiệm thu và hoàn tất chuyển đổi](07-agent-tool-calling/06-acceptance-and-cutover.md) | Chạy ca đầu cuối, hồi quy và kiểm tra nâng cấp. |
+
+Các bước triển khai theo thứ tự trong bảng.
+
+## Nghiệm thu
+
+Agent tự tra Segment và mẫu Email, hỏi giờ còn thiếu, tiếp tục sau khi người dùng trả lời, tạo graph, kiểm tra và trình bày diff. Người dùng áp dụng vào bản nháp rồi phát hành riêng. Trợ lý đọc tiến độ Journey khác trong cùng hội thoại. Kiểm tra graph sai, revision cũ, yêu cầu lặp, model/tool lỗi, restart và hai lượt đồng thời. Kiểm thử provider giả trước; chỉ smoke DeepSeek thật khi được cấu hình. Mỗi bước ghi tệp thực tế, API, kết quả kiểm thử và phần còn thiếu vào plan bước đó.

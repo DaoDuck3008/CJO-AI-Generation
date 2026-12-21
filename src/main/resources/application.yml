@@ -35,10 +35,6 @@ spring:
     baseline-version: 0
     clean-disabled: true
     validate-migration-naming: true
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    open-in-view: false
 
 management:
   endpoints:
@@ -62,11 +58,6 @@ cjo:
       bucket: ${CJO_R2_BUCKET:}
       access-key: ${CJO_R2_ACCESS_KEY_ID:}
       secret-key: ${CJO_R2_SECRET_ACCESS_KEY:}
-  generation:
-    deepseek:
-      api-key: ${DEEPSEEK_API_KEY:}
-      model: ${DEEPSEEK_MODEL:deepseek-v4-pro}
-      max-tokens: ${DEEPSEEK_MAX_TOKENS:2000}
 logging:
   pattern:
     level: "%5p [requestId=%X{requestId}]"

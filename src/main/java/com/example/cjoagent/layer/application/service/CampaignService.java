@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.cjoagent.layer.application.port.outbound.CampaignAndPromptRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.CampaignRepositoryPort;
 import com.example.cjoagent.layer.domain.model.Campaign;
 import com.example.cjoagent.layer.domain.model.PageQuery;
 import com.example.cjoagent.layer.domain.model.PageResult;
@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class CampaignService {
-    private final CampaignAndPromptRepositoryPort campaigns;
+    private final CampaignRepositoryPort campaigns;
 
     /** Trả danh sách Campaign theo tên và trang yêu cầu. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

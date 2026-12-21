@@ -16,9 +16,6 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import com.example.cjoagent.layer.application.port.inbound.CjoDraftUseCase.DraftException;
-import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase.ErrorReason;
-import com.example.cjoagent.layer.application.port.inbound.PromptVersionUseCase.PromptException;
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.application.service.JourneyRequestException;
@@ -36,15 +33,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      * tương ứng.
      */
     @ExceptionHandler({
-        DraftException.class,
-        PromptException.class,
         Invalid.class,
         ProfileService.Conflict.class,
         ProfileImports.DuplicateField.class,
         ProfileImports.Missing.class,
         ProfileIndex.Unavailable.class,
         SegmentService.NotFound.class,
-        QueueUnavailable.class,
         MultipartException.class
     })
     public ResponseEntity<Object> domain(Exception ex, WebRequest request) {
@@ -52,21 +46,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         String code;
         String detail = ex.getMessage();
         HttpHeaders headers = new HttpHeaders();
-        if (ex instanceof DraftException draft) {
-            status =
-                    switch (draft.reason()) {
-                        case NOT_FOUND -> HttpStatus.NOT_FOUND;
-                        case INVALID_INPUT -> HttpStatus.BAD_REQUEST;
-                        case NOT_CONFIRMABLE -> HttpStatus.CONFLICT;
-                    };
-            code = "DRAFT_" + draft.reason().name();
-        } else if (ex instanceof PromptException prompt) {
-            status =
-                    prompt.reason() == ErrorReason.NOT_FOUND
-                            ? HttpStatus.NOT_FOUND
-                            : HttpStatus.CONFLICT;
-            code = "PROMPT_" + prompt.reason().name();
-        } else if (ex instanceof Invalid) {
+        if (ex instanceof Invalid) {
             status = HttpStatus.BAD_REQUEST;
             code = "INVALID_PROFILE_INPUT";
         } else if (ex instanceof ProfileImports.DuplicateField) {
@@ -83,10 +63,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         } else if (ex instanceof ProfileService.Conflict) {
             status = HttpStatus.CONFLICT;
             code = "PROFILE_CONFLICT";
-        } else if (ex instanceof QueueUnavailable queue) {
-            status = HttpStatus.SERVICE_UNAVAILABLE;
-            code = "DRAFT_QUEUE_UNAVAILABLE";
-            headers.setLocation(queue.location);
         } else if (ex instanceof MultipartException) {
             status = HttpStatus.BAD_REQUEST;
             code = "INVALID_MULTIPART";
@@ -105,10 +81,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         }
         if (ex instanceof ProfileImports.DuplicateField) {
             problem.setProperty("field", "code");
-        }
-        if (ex instanceof QueueUnavailable queue) {
-            problem.setProperty("id", queue.id);
-            problem.setProperty("queued", false);
         }
         return handleExceptionInternal(ex, problem, headers, status, request);
     }
@@ -224,16 +196,5 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         responseHeaders.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
         responseHeaders.set(RequestIdFilter.HEADER, requestId.toString());
         return super.handleExceptionInternal(ex, problem, responseHeaders, status, request);
-    }
-
-    static final class QueueUnavailable extends RuntimeException {
-        private final UUID id;
-        private final URI location;
-
-        QueueUnavailable(UUID id, URI location) {
-            super("Bản nháp đã được tạo nhưng hàng đợi đang bận.");
-            this.id = id;
-            this.location = location;
-        }
     }
 }

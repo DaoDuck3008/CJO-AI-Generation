@@ -2,7 +2,7 @@
 
 ## Hạ tầng
 
-Phương án hiện tại gồm **Next.js + Spring Boot API/worker + MySQL + Elasticsearch + Redis + Cloudflare R2 + HTTPS công khai**. Tận dụng Spring Boot, MySQL và tích hợp DeepSeek của PoC. Mỗi môi trường là một workspace độc lập. Xác định cấu hình chạy local, migration MySQL, mapping Elasticsearch, secret theo môi trường, health check, nhật ký và chỉ số tác vụ quá hạn khi triển khai các phase tương ứng. Kafka là phương án mở rộng nếu xuất hiện nhu cầu luồng sự kiện nhiều bên sử dụng hoặc cần phát lại độc lập.
+Phương án hiện tại gồm **Next.js + Spring Boot API/worker + MySQL + Elasticsearch + Redis + Cloudflare R2 + HTTPS công khai**. Tận dụng Spring Boot và MySQL. Mỗi môi trường là một workspace độc lập. Xác định cấu hình chạy local, migration MySQL, mapping Elasticsearch, secret theo môi trường, health check, nhật ký và chỉ số tác vụ quá hạn khi triển khai các phase tương ứng. Kafka là phương án mở rộng nếu xuất hiện nhu cầu luồng sự kiện nhiều bên sử dụng hoặc cần phát lại độc lập.
 
 | Thành phần | Trách nhiệm |
 | --- | --- |
@@ -33,7 +33,7 @@ CSV, seed và biểu mẫu tạo từng hồ sơ dùng chung đường ghi trự
 
 ## Migration MySQL
 
-Dùng Flyway cho migration có phiên bản. Với DB PoC, xác minh schema thực tế và đường nâng cấp trên bản sao trước khi chuyển cơ chế khởi tạo. Bảo toàn campaign, prompt, bản nháp và node hiện có. Phase 02 thiết kế schema logic tổng thể và áp dụng migration nền cần cho đường nâng cấp PoC và smoke test. Tạo bảng nghiệp vụ theo phase triển khai tương ứng.
+Dùng Flyway cho migration có phiên bản. Với DB PoC, xác minh schema thực tế và đường nâng cấp trên bản sao trước khi chuyển cơ chế khởi tạo. Bảo toàn Campaign và Journey nghiệp vụ. V16 loại bỏ dữ liệu sinh PoC theo quyết định Phase 07. Phase 02 thiết kế schema logic tổng thể và áp dụng migration nền cần cho đường nâng cấp PoC và smoke test. Tạo bảng nghiệp vụ theo phase triển khai tương ứng.
 
 Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến theo từng phase. Các migration nền nằm trong `db/migration` và thay cơ chế SQL init cùng migration khi boot trước đây.
 
@@ -50,7 +50,7 @@ Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến 
 
 ## Tích hợp
 
-- **DeepSeek.** Dùng API Chat Completions và Spring RestClient hiện có. Backend khai báo `tools`, nhận `tool_calls`, kiểm tra quyền và tham số, gọi service Java đã đăng ký, nối message `tool` với `tool_call_id` tương ứng và gửi tiếp lịch sử trong request mới. Giới hạn số lượt và thời gian. Tách bản đề xuất của AI khỏi bản nháp được người dùng áp dụng và cấu hình đang phát hành.
+- **DeepSeek.** Trợ lý dùng chung toàn hệ thống và có thể làm việc với nhiều Journey trong một cuộc hội thoại. Dùng API Chat Completions và Spring RestClient. Backend khai báo `tools`, nhận `tool_calls`, kiểm tra quyền và tham số, gọi service Java đã đăng ký, nối message `tool` với `tool_call_id` tương ứng và gửi tiếp lịch sử trong request mới. Giới hạn số lượt và thời gian. Tách bản đề xuất của AI khỏi bản nháp được người dùng áp dụng và cấu hình đang phát hành.
 - **Email.** Dùng API gửi và webhook. Ưu tiên Resend Free nếu dùng được tên miền đã xác thực, giữ Brevo Free làm phương án dự phòng. Ứng dụng giữ sự kiện click từ link theo dõi của mình.
 - **ZNS.** Chọn tích hợp trực tiếp Zalo. Cần quyền OA và ứng dụng, credential, template đã duyệt và người nhận thử đủ điều kiện. Kiểm tra hợp đồng API và cách nhận hoặc truy vấn trạng thái trước khi triển khai.
 
@@ -62,7 +62,7 @@ Các đường dẫn sau tương đối từ thư mục cha chứa các repo CDP
 - Profile và metadata: `CustomerElasticsearchRepository.java` trong segmentation, `SegmentProfileElasticsearchRepository.java`, `CdpFieldEntity.java` và `EmailTemplateEntity.java` trong marketing orchestration.
 - Trong checkout CDP đã đối chiếu, `ActivationNodeExecutionService` chuyển hồ sơ từ lượt quét segment trong ES vào `ActivationNodeJourneyService`. CJO chốt ghi danh từ lượt quét ES, sau đó tra lại hồ sơ hiện hành khi đánh giá điều kiện hoặc chuẩn bị gửi.
 - Tích hợp kênh: `ConnectorHandlerFactory.java` và các handler tương ứng trong marketing orchestration. Đối chiếu adapter hiện có với hợp đồng của provider đã chọn.
-- Backend hiện có: `CjoDraftService.confirm()`, `DeepSeekCjoGenerator`, [migration nền PoC](../../src/main/resources/db/migration/V1__create_poc_schema.sql) và [catalog đọc tài nguyên MySQL](plans/03-data-and-channel-resources.md#kết-quả-bước-5).
+- Backend trợ lý dùng các bảng từ V15. V16 dọn schema sinh bản nháp PoC. Hợp đồng graph lấy từ Journey editor và validator hiện hành.
 
 ## Còn mở
 

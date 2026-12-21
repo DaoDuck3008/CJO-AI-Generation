@@ -2,16 +2,9 @@
 
 Mỗi môi trường có một workspace. Các tên dưới đây là tên logic để định hướng migration theo phase. Flyway nền tạo hoặc nâng cấp các bảng PoC. Phase 03–05 tạo các bảng tương ứng khi có chức năng sử dụng.
 
-## Bảng đã có trong PoC
+## Campaign và dữ liệu PoC
 
-| Bảng | Vai trò | Khóa và quan hệ |
-| --- | --- | --- |
-| `campaigns` | Nhóm hành trình theo campaign | ID là khóa chính. |
-| `prompt_versions` | Prompt có phiên bản cho agent | Tên phiên bản duy nhất. Bản đang được tham chiếu giữ nội dung để đọc lại. |
-| `activations` | Đề xuất AI và trạng thái bản nháp của PoC | Tham chiếu campaign và prompt. Payload, lỗi và usage được lưu cùng bản nháp. |
-| `activation_nodes` | Node đã xác nhận từ bản nháp PoC | Tham chiếu activation. Khóa ngoại tổng hợp bảo đảm node cha thuộc cùng activation. |
-
-Khi bổ sung editor ở Phase 04, dùng thao tác áp dụng và phát hành của CJO để đưa bản nháp vào mô hình hành trình. Trạng thái `CONFIRMED` của PoC biểu thị đã lưu node và vẫn cần bước phát hành để tạo cấu hình chạy.
+Bảng `campaigns` nhóm các Journey theo campaign. V16 xóa `activation_nodes`, `activations` và `prompt_versions` theo thứ tự khóa ngoại. V1 đến V3 còn trong lịch sử Flyway để hỗ trợ nâng cấp database cũ.
 
 ## Phase 03 · Hồ sơ, segment và tài nguyên gửi
 
@@ -49,6 +42,16 @@ Khi phát hành, ghi đè graph chạy và sao chép điều kiện Segment cùn
 | `journey_manual_executions` | Hành động chạy sớm hoặc tiếp tục, dấu phát hành, kỳ, thời điểm và trạng thái lần quét | Khóa Journey trước khi xếp yêu cầu. Frontend polling trạng thái theo ID thao tác. |
 
 V13 chuyển các dòng tiến độ, quyết định, snapshot lịch sử và lần gửi đã có trước khi bỏ bảng cũ. Một dòng `NOT_SENT` thể hiện khách có lượt đang chạy. Worker xác nhận trạng thái Journey và quyền xử lý trong MySQL.
+
+## Phase 07 · Dữ liệu trợ lý
+
+| Bảng | Dữ liệu chính | Bất biến |
+| --- | --- | --- |
+| `agent_conversations` | ID, tiêu đề, thời gian tạo và hoạt động gần nhất | Một hội thoại có thể đề cập nhiều Journey. Chỉ mục theo thời gian hoạt động và ID. |
+| `agent_messages` | ID, hội thoại, số thứ tự, vai trò, nội dung, JSON yêu cầu tool, ID lượt gọi tool, thời gian | Duy nhất theo hội thoại và số thứ tự. Khóa hội thoại khi cấp số. Vai trò quyết định các trường nội dung bắt buộc. |
+| `agent_proposals` | ID, hội thoại, campaign, Journey đích, revision gốc, loại tạo/sửa, JSON graph, trạng thái và thông tin áp dụng | Đề xuất tạo có campaign. Đề xuất sửa có Journey và revision. Khi áp dụng, ghi ID Journey kết quả và thời điểm trong cùng giao dịch ghi graph. |
+
+V15 bổ sung ba bảng. [Kế hoạch chuyển dữ liệu PoC](plans/07-agent-tool-calling/01-poc-and-agent-storage.md) mô tả bước kiểm kê và điều kiện chuyển đổi.
 
 ## Ràng buộc triển khai theo phase
 

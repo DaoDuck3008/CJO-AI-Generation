@@ -309,7 +309,8 @@ public class JourneyGraphValidator {
                 }
                 if (wait.unit() == null) {
                     report.required("configuration.unit", id);
-                } else if (!CjoNodeCatalog.WAIT_UNITS.contains(wait.unit())) {
+                } else if (!List.of("MINUTES", "HOURS", "DAYS", "WEEKS", "MONTHS")
+                        .contains(wait.unit())) {
                     report.error(
                             "WAIT_UNIT_INVALID",
                             "Đơn vị chờ không hợp lệ.",
