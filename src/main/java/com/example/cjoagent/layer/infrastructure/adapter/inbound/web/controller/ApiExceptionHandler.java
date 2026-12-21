@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.example.cjoagent.layer.application.agent.AgentRequestException;
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.application.service.JourneyRequestException;
@@ -83,6 +84,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setProperty("field", "code");
         }
         return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    /** Trả lỗi hội thoại theo hợp đồng ProblemDetail chung. */
+    @ExceptionHandler(AgentRequestException.class)
+    public ResponseEntity<Object> agent(AgentRequestException ex, WebRequest request) {
+        var status =
+                switch (ex.kind()) {
+                    case NOT_FOUND -> HttpStatus.NOT_FOUND;
+                    case CONFLICT -> HttpStatus.CONFLICT;
+                    case BAD_REQUEST -> HttpStatus.BAD_REQUEST;
+                };
+        var problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        problem.setProperty("code", ex.code());
+        return handleExceptionInternal(ex, problem, HttpHeaders.EMPTY, status, request);
     }
 
     /** Trả lỗi Campaign, Journey và lịch theo hợp đồng ProblemDetail chung. */

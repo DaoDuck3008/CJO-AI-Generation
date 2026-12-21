@@ -50,6 +50,56 @@ public class MySqlAgentRepository implements AgentRepositoryPort {
                 .findFirst();
     }
 
+    /** Tuần tự hóa bắt đầu lượt và ghi tin nhắn của một hội thoại. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockConversation(UUID id) {
+        return !jdbc.queryForList(
+                        "SELECT id FROM agent_conversations WHERE id = ? FOR UPDATE",
+                        String.class,
+                        id.toString())
+                .isEmpty();
+    }
+
+    @Override
+    public Optional<AgentMessage> findMessage(UUID id) {
+        return jdbc
+                .query(
+                        "SELECT * FROM agent_messages WHERE id = ?",
+                        this::readMessage,
+                        id.toString())
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public List<AgentMessage> listVisibleMessages(
+            UUID conversationId, long afterSequence, int limit) {
+        return jdbc.query(
+                """
+                SELECT * FROM agent_messages WHERE conversation_id = ? AND sequence_no > ?
+                    AND (role = 'USER' OR (role = 'ASSISTANT' AND tool_calls IS NULL))
+                ORDER BY sequence_no LIMIT ?
+                """,
+                this::readMessage,
+                conversationId.toString(),
+                afterSequence,
+                limit);
+    }
+
+    @Override
+    public List<AgentMessage> recentMessages(UUID conversationId, int limit) {
+        return jdbc.query(
+                        """
+                        SELECT * FROM agent_messages WHERE conversation_id = ?
+                        ORDER BY sequence_no DESC LIMIT ?
+                        """,
+                        this::readMessage,
+                        conversationId.toString(),
+                        limit)
+                .reversed();
+    }
+
     @Override
     public List<AgentConversation> listConversations(int offset, int limit) {
         return jdbc.query(
@@ -78,12 +128,7 @@ public class MySqlAgentRepository implements AgentRepositoryPort {
     @Transactional
     public AgentMessage appendMessage(UUID conversationId, AgentMessage.Entry entry) {
         String key = conversationId.toString();
-        var locked =
-                jdbc.queryForList(
-                        "SELECT id FROM agent_conversations WHERE id = ? FOR UPDATE",
-                        String.class,
-                        key);
-        if (locked.isEmpty()) {
+        if (!lockConversation(conversationId)) {
             throw new IllegalArgumentException("Không tìm thấy hội thoại để thêm tin nhắn.");
         }
         // Khóa đọc lấy số mới nhất kể cả khi transaction đã mở snapshot trước đó.

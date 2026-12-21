@@ -49,6 +49,7 @@ V13 chuyển các dòng tiến độ, quyết định, snapshot lịch sử và 
 | --- | --- | --- |
 | `agent_conversations` | ID, tiêu đề, thời gian tạo và hoạt động gần nhất | Một hội thoại có thể đề cập nhiều Journey. Chỉ mục theo thời gian hoạt động và ID. |
 | `agent_messages` | ID, hội thoại, số thứ tự, vai trò, nội dung, JSON yêu cầu tool, ID lượt gọi tool, thời gian | Duy nhất theo hội thoại và số thứ tự. Khóa hội thoại khi cấp số. Vai trò quyết định các trường nội dung bắt buộc. |
+| `agent_turns` | ID yêu cầu theo hội thoại, tin người dùng, ngữ cảnh trang, trạng thái, lease/token, tin trả lời và mã lỗi | V17 giới hạn một lượt PROCESSING trên mỗi hội thoại. Ghi lượt và tin người dùng cùng giao dịch. Worker kiểm tra token khi lưu kết quả. |
 | `agent_proposals` | ID, hội thoại, campaign, Journey đích, revision gốc, loại tạo/sửa, JSON graph, trạng thái và thông tin áp dụng | Đề xuất tạo có campaign. Đề xuất sửa có Journey và revision. Khi áp dụng, ghi ID Journey kết quả và thời điểm trong cùng giao dịch ghi graph. |
 
 V15 bổ sung ba bảng. [Kế hoạch chuyển dữ liệu PoC](plans/07-agent-tool-calling/01-poc-and-agent-storage.md) mô tả bước kiểm kê và điều kiện chuyển đổi.

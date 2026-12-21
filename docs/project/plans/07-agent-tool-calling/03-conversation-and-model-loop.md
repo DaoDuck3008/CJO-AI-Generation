@@ -1,6 +1,6 @@
 # Phase 07 · Bước 3 — Hội thoại và vòng gọi model
 
-**Trạng thái — Đề xuất.** [Tổng quan](../07-agent-tool-calling.md)
+**Trạng thái — Đang thực hiện.** [Tổng quan](../07-agent-tool-calling.md)
 
 ## Mục tiêu và API
 
@@ -13,6 +13,8 @@ Trợ lý trao đổi nhiều lượt và có thể gọi nhiều tool, kể c�
 | `GET /agent/conversations/{id}/messages` | Phân trang message theo sequence, trả nội dung và tham chiếu proposal có thể hiển thị. |
 | `POST /agent/conversations/{id}/messages` | Nhận `content`, `requestId`, optional `pageContext` với Journey đang mở; trả trạng thái lượt và ID để theo dõi. |
 | `GET /agent/conversations/{id}/turns/{requestId}` | Trả trạng thái PROCESSING/COMPLETED/FAILED và message cuối hoặc lỗi có thể thử lại. |
+| `GET /agent/conversations/{id}/turns` | Trả lượt gần nhất để tiếp tục polling sau reload. Trả HTTP 204 nếu chưa có lượt. |
+| `POST /agent/conversations/{id}/turns/{requestId}/retry` | Xếp lại lượt thất bại gần nhất với tin người dùng đã lưu. |
 
 Polling cho lượt đang chạy là lựa chọn triển khai ban đầu. Trạng thái được lưu bền, frontend đọc lại sau reload. `pageContext` là gợi ý; agent xác minh đối tượng bằng tool và hỏi lại khi tên hoặc ngữ cảnh mơ hồ. Không tự thay Journey đích vì người dùng điều hướng trang trong lúc lượt đang xử lý.
 
@@ -23,12 +25,20 @@ Polling cho lượt đang chạy là lựa chọn triển khai ban đầu. Trạ
 3. Gọi DeepSeek ngoài transaction, cấu hình timeout và giới hạn tổng lượt model, số tool, kích thước input/output. Lưu assistant message kể cả khi chứa nhiều `tool_calls`.
 4. Xác minh tên, arguments, schema và policy từng call. Chạy tool qua registry, lưu chính xác một kết quả cho mỗi `tool_call_id`, kể cả lỗi có cấu trúc; sau đó gọi model với lịch sử mới. Giới hạn lỗi sửa lặp, trả lỗi rõ ràng khi hết số vòng.
 5. Khi model trả text cuối, lưu message và trạng thái COMPLETED. Nếu model hỏi giờ bắt đầu, lưu câu hỏi như assistant message và hoàn tất lượt; lượt người dùng kế tiếp nối vào cùng conversation.
-6. Trạng thái PROCESSING có lease/token để xử lý restart và nhiều instance. Không gọi lại tool ghi proposal mù khi kết quả chưa rõ; định danh proposal theo request/tool call và dùng unique constraint. Lượt lỗi bảo toàn lịch sử hợp lệ và cho retry tường minh, tránh nhân đôi message.
+6. Khi transaction commit, backend dispatch lượt vừa gửi bằng executor. Nếu backend dừng, lượt không tự tiếp tục. Frontend có timeout và hiển thị lỗi cùng nút thử lại. Retry tạo token xử lý mới trên cùng lượt. Worker cũ mất quyền ghi kết quả khi token đã đổi.
 
 ## Context dài và lỗi
 
-Không cắt giữa một assistant `tool_calls` và các kết quả. Nếu vượt ngân sách, giữ chỉ dẫn, trao đổi gần nhất và tóm tắt có nguồn đã lưu; lấy lại contract khi cần và dữ liệu thực tế qua tool. Làm rõ dữ kiện đã cũ khi tiếp tục thay graph. Ghi log request/conversation, tên tool, thời gian, trạng thái và token usage nếu có; không log secret, nội dung nhạy cảm hay dữ liệu liên hệ.
+Repo giữ lịch sử đầy đủ. Backend chọn các lượt gần nhất theo nhóm bắt đầu bằng tin USER và giữ nguyên mọi cặp assistant/tool trong nhóm. Phiên bản này giới hạn lịch sử theo số message và ký tự. Nếu riêng lượt hiện tại vượt giới hạn, trả mã `AGENT_CONTEXT_LIMIT`. Khi tiếp tục sửa graph, agent tra lại hợp đồng và tài nguyên cần thiết.
 
 ## Tệp và kiểm chứng
 
 Dự kiến `AgentConversationController`, `AgentConversationService`, `AgentTurnService`, `AgentModelPort`, `DeepSeekAgentAdapter`, DTO và cấu hình giới hạn; tái sử dụng RestClient/config hiện có sau khi tách khỏi PoC. Adapter giả lập trả tool call xác định. Kiểm tra hai call trong một message, tham số sai, tool lỗi, hỏi rồi trả lời, timeout, restart, cùng request hai lần, hai lượt đồng thời, context dài và model trả JSON sai. Chạy `mvn verify`; ghi rõ smoke DeepSeek thật nếu có.
+
+## Triển khai
+
+- V17 tạo `agent_turns`. Khóa `(conversation_id, request_id)` chống trùng khi gửi lại. Khóa duy nhất của cột sinh theo trạng thái PROCESSING giới hạn một lượt đang hoạt động mỗi hội thoại. Cùng request ID khác nội dung/ngữ cảnh hoặc gửi lượt mới khi phiên đang bận trả HTTP 409.
+- `AgentTurnDispatcher` nhận sự kiện sau commit và chạy đúng lượt bằng executor bất đồng bộ. Worker giữ token và lease để ngăn worker cũ ghi sau khi người dùng thử lại. Cuộc gọi model và tool chạy ngoài giao dịch. Backend ghi assistant cùng toàn bộ kết quả tool trong một giao dịch.
+- Mỗi lần nhận việc có tối đa 8 request model và 4 tool call trên một phản hồi. Kết quả mỗi tool tối đa 24.000 ký tự, lịch sử đưa vào adapter tối đa 120.000 ký tự và xét tối đa 150 message gần nhất. Tin nhắn gửi từ API giới hạn 8.000 ký tự.
+- Client lấy đường dẫn từ header `Location` khi nhận HTTP 202 và polling cho tới COMPLETED hoặc FAILED. Khi vượt timeout frontend hiển thị lỗi và nút thử lại, gọi endpoint retry trên cùng request ID. Giá trị timeout và giao diện thuộc Bước 05. Danh sách hiển thị tin USER và câu trả lời ASSISTANT cuối. `pageContext.journeyId` là gợi ý về Journey đang mở.
+- Hai ca tích hợp tạm trên MySQL 8.4.13 và DeepSeek giả lập đã đạt. Flyway chạy tới V17 trên DB thử trống. Kiểm chứng qua MockMvc gồm gửi trùng, gửi lượt mới khi phiên bận, hai kết quả tool trong cùng lượt, tool lỗi tham số, hỏi rồi trả lời ở lượt sau, mô phỏng lease hết hạn và thử lại lượt lỗi. Một worker cũ với token hết hạn không gia hạn được lượt. Chưa gọi DeepSeek thật hoặc chạy migration trên database đang sử dụng.

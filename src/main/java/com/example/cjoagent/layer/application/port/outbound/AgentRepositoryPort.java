@@ -13,9 +13,17 @@ public interface AgentRepositoryPort {
 
     Optional<AgentConversation> findConversation(UUID id);
 
+    boolean lockConversation(UUID id);
+
     List<AgentConversation> listConversations(int offset, int limit);
 
     List<AgentMessage> listMessages(UUID conversationId, long afterSequence, int limit);
+
+    Optional<AgentMessage> findMessage(UUID id);
+
+    List<AgentMessage> listVisibleMessages(UUID conversationId, long afterSequence, int limit);
+
+    List<AgentMessage> recentMessages(UUID conversationId, int limit);
 
     AgentMessage appendMessage(UUID conversationId, AgentMessage.Entry entry);
 
