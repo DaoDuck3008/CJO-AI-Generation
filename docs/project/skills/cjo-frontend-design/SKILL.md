@@ -5,7 +5,7 @@ description: Plan, design, implement, and review frontend UI in cjo-ai-agent usi
 
 # Giao diện CJO
 
-Đọc [kế hoạch redesign](../../plans/frontend-redesign-cdp.md) và plan phase của màn đang làm. Nếu có thư mục `images/` ở root, mở ảnh theo nhóm được ghi trong plan. Dùng mô tả trong plan khi checkout thiếu ảnh. Lấy bố cục và hành vi làm tham chiếu. Dùng tên, màu token và nội dung riêng của ứng dụng CJO.
+Đọc [Design System CJO](../../design-system.md), [kế hoạch redesign](../../plans/frontend-redesign-cdp.md) và plan phase của màn đang làm. Nếu có thư mục `images/` ở root, mở ảnh theo nhóm được ghi trong plan. Dùng mô tả trong plan khi checkout thiếu ảnh. Lấy bố cục và hành vi làm tham chiếu. Dùng tên, màu token và nội dung riêng của ứng dụng CJO.
 
 ## Chọn mẫu màn hình
 
