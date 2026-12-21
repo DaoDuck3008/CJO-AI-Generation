@@ -179,10 +179,10 @@ export function CsvImport() {
         )}
         <Pagination
           page={current}
-          previous={current > 1 ? () => setPage(current - 1) : undefined}
-          next={
-            start + pageSize < total ? () => setPage(current + 1) : undefined
-          }
+          totalPages={Math.max(1, Math.ceil(total / pageSize))}
+          totalItems={total}
+          pageSize={pageSize}
+          onPageChange={setPage}
         />
       </section>
     </div>

@@ -1,9 +1,24 @@
 "use client";
+
+import {
+  Archive,
+  ArrowLeft,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Eye,
+  Filter,
+  RefreshCw,
+  RotateCcw,
+  SkipForward,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AdminPage } from "@/components/admin/AdminPage";
-import { secondary, panel } from "@/components/ui/styles";
+import { Pagination } from "@/components/admin/Pagination";
+import { Notice } from "@/components/ui/Notice";
+import { cell, input, panel, secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
 import { readJourneyProblem } from "@/lib/api/journeys";
 import {
@@ -13,6 +28,29 @@ import {
   type Page,
   type Run,
 } from "@/lib/api/journeyRuntime";
+
+function RunStateBadge({ state }: { state: string }) {
+  const styles: Record<string, { cls: string; icon: typeof CheckCircle2 }> = {
+    FINALIZED: { cls: "bg-success-soft text-success", icon: CheckCircle2 },
+    EVALUATING: { cls: "bg-primary-soft text-primary", icon: Clock },
+    RETRY_PENDING: { cls: "bg-warning-soft text-warning", icon: RotateCcw },
+    SKIPPED: { cls: "bg-danger-soft text-danger", icon: SkipForward },
+    CLOSED: { cls: "bg-neutral-soft text-neutral", icon: Archive },
+  };
+  const cfg = styles[state] ?? {
+    cls: "bg-neutral-soft text-neutral",
+    icon: Clock,
+  };
+  const Icon = cfg.icon;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.cls}`}
+    >
+      <Icon size={13} aria-hidden="true" />
+      {runtimeLabel(state)}
+    </span>
+  );
+}
 
 export function JourneyRunList({ id }: { id: string }) {
   const [state, setState] = useState("");
@@ -24,17 +62,32 @@ export function JourneyRunList({ id }: { id: string }) {
       apiRequest<Page<Run>>(`${journeyRuntimePath(id)}/runs?${params}`),
     refetchInterval: 5000,
   });
+
+  const currentPage = Math.floor(offset / 20) + 1;
+
   return (
-    <AdminPage title="Lịch sử kỳ chạy">
-      <div className={panel}>
-        <div className="mb-4 flex flex-wrap items-center gap-3">
+    <AdminPage
+      title="Lịch sử kỳ chạy"
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Link className={secondary} href={`/journeys/${id}`}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            Về chi tiết Journey
+          </Link>
           <Link className={secondary} href={`/journeys/${id}/published`}>
+            <Eye size={15} aria-hidden="true" />
             Cấu hình đã phát hành
           </Link>
-          <label className="flex items-center gap-2">
+        </div>
+      }
+    >
+      <section aria-label="Danh sách kỳ chạy" className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Filter size={15} className="text-muted" aria-hidden="true" />
             Trạng thái
             <select
-              className="rounded border border-line bg-surface px-2 py-1"
+              className={`${input} w-auto`}
               value={state}
               onChange={(e) => {
                 setState(e.target.value);
@@ -55,24 +108,46 @@ export function JourneyRunList({ id }: { id: string }) {
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            className={secondary}
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RefreshCw
+              size={14}
+              className={query.isFetching ? "animate-spin" : undefined}
+              aria-hidden="true"
+            />
+            Làm mới
+          </button>
         </div>
-        {query.isPending && <p>Đang tải kỳ chạy…</p>}
-        {query.error && (
-          <p role="alert">
-            {readJourneyProblem(query.error).message}{" "}
-            <button className={secondary} onClick={() => void query.refetch()}>
+
+        {query.isPending ? (
+          <p role="status" className="p-4 text-sm text-muted">
+            Đang tải kỳ chạy…
+          </p>
+        ) : query.error ? (
+          <div className="space-y-2 p-4">
+            <Notice>{readJourneyProblem(query.error).message}</Notice>
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
               Thử lại
             </button>
+          </div>
+        ) : query.data?.items.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted">
+            Chưa có kỳ chạy trong bộ lọc này.
           </p>
-        )}
-        {query.data?.items.length === 0 && (
-          <p>Chưa có kỳ chạy trong bộ lọc này.</p>
-        )}
-        {Boolean(query.data?.items.length) && (
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-line">
+                <tr>
                   {[
                     "Mốc lịch",
                     "Trạng thái",
@@ -81,7 +156,7 @@ export function JourneyRunList({ id }: { id: string }) {
                     "Bỏ qua",
                     "Lý do",
                   ].map((head) => (
-                    <th className="px-3 py-2" key={head}>
+                    <th className={cell} scope="col" key={head}>
                       {head}
                     </th>
                   ))}
@@ -89,48 +164,58 @@ export function JourneyRunList({ id }: { id: string }) {
               </thead>
               <tbody>
                 {query.data?.items.map((run) => (
-                  <tr key={run.id} className="border-b border-line">
-                    <td className="px-3 py-2">
+                  <tr key={run.id}>
+                    <td className={cell}>
                       <Link
-                        className="font-semibold underline"
+                        className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
                         href={`/journeys/${id}/runs/${run.id}`}
                       >
+                        <CalendarClock size={15} aria-hidden="true" />
                         {runtimeTime(run.scheduledAt)}
                       </Link>
                       {run.startedAt && (
-                        <p className="text-xs">
+                        <p className="mt-0.5 text-xs text-muted">
                           Bắt đầu {runtimeTime(run.startedAt)}
                         </p>
                       )}
                     </td>
-                    <td className="px-3 py-2">{runtimeLabel(run.state)}</td>
-                    <td className="px-3 py-2">{run.matched}</td>
-                    <td className="px-3 py-2">{run.enrolled}</td>
-                    <td className="px-3 py-2">{run.skipped}</td>
-                    <td className="px-3 py-2">{runtimeLabel(run.reason)}</td>
+                    <td className={cell}>
+                      <RunStateBadge state={run.state} />
+                    </td>
+                    <td className={`${cell} font-medium`}>{run.matched}</td>
+                    <td
+                      className={`${cell} font-medium ${run.enrolled > 0 ? "text-success" : "text-muted"}`}
+                    >
+                      {run.enrolled}
+                    </td>
+                    <td
+                      className={`${cell} font-medium ${run.skipped > 0 ? "text-warning" : "text-muted"}`}
+                    >
+                      {run.skipped}
+                    </td>
+                    <td className={`${cell} text-muted`}>
+                      {runtimeLabel(run.reason)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <div className="mt-3 flex gap-2">
-          <button
-            className={secondary}
-            disabled={!offset}
-            onClick={() => setOffset(Math.max(0, offset - 20))}
-          >
-            Trang trước
-          </button>
-          <button
-            className={secondary}
-            disabled={query.data?.nextOffset == null}
-            onClick={() => setOffset(query.data?.nextOffset ?? offset)}
-          >
-            Trang sau
-          </button>
-        </div>
-      </div>
+
+        <Pagination
+          page={currentPage}
+          first={offset > 0 ? () => setOffset(0) : undefined}
+          previous={
+            offset > 0 ? () => setOffset(Math.max(0, offset - 20)) : undefined
+          }
+          next={
+            query.data?.nextOffset != null
+              ? () => setOffset(query.data!.nextOffset!)
+              : undefined
+          }
+        />
+      </section>
     </AdminPage>
   );
 }

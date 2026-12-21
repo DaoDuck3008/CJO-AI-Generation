@@ -2,9 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Mail, MessageSquare, Plug, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Pagination } from "@/components/admin/Pagination";
+import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, secondary } from "@/components/ui/styles";
 import {
@@ -99,23 +100,14 @@ export function ResourceList({ resource }: { resource: Resource }) {
       <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
         <label className="grid min-w-48 flex-1 gap-1 text-sm">
           Tìm kiếm
-          <span className="relative block">
-            <Search
-              size={16}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
-            />
-            <input
-              type="search"
-              className={`${input} pl-9`}
-              placeholder="Tên hoặc mã"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-          </span>
+          <SearchField
+            placeholder="Tên hoặc mã"
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
         </label>
         <label className="grid gap-1 text-sm">
           {isConnection ? "Kênh" : "Kết nối"}
@@ -169,6 +161,22 @@ export function ResourceList({ resource }: { resource: Resource }) {
             <option value="name-desc">Tên Z–A</option>
           </select>
         </label>
+        {(search || filter || status || sort !== "newest") && (
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => {
+              setSearch("");
+              setFilter("");
+              setStatus("");
+              setSort("newest");
+              setPage(1);
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            Đặt lại
+          </button>
+        )}
       </div>
       {error ? (
         <div className="space-y-2 p-4">
@@ -212,34 +220,46 @@ export function ResourceList({ resource }: { resource: Resource }) {
                 </tr>
               </thead>
               <tbody>
-                {matches.slice(start, start + pageSize).map((row) => (
-                  <tr key={row.id}>
-                    <td className={cell}>
-                      <Link
-                        className="font-medium text-primary hover:underline"
-                        href={`${base}/${row.id}`}
-                      >
-                        {row.name}
-                      </Link>
-                    </td>
-                    <td className={cell}>{row.code}</td>
-                    {isConnection && <td className={cell}>{row.group}</td>}
-                    <td className={cell}>{row.description}</td>
-                    {resource === "zns" && (
-                      <td className={cell}>{row.extraCode}</td>
-                    )}
-                    {"version" in row && (
-                      <td className={cell}>{row.version}</td>
-                    )}
-                    <td className={cell}>
-                      {row.status ? (
-                        <ConnectionStatus status={row.status} />
-                      ) : (
-                        "—"
+                {matches.slice(start, start + pageSize).map((row) => {
+                  const RowIcon = isConnection
+                    ? Plug
+                    : resource === "zns"
+                      ? MessageSquare
+                      : Mail;
+                  return (
+                    <tr key={row.id}>
+                      <td className={cell}>
+                        <Link
+                          className="inline-flex items-center gap-2 font-medium text-primary hover:underline"
+                          href={`${base}/${row.id}`}
+                        >
+                          <RowIcon size={15} aria-hidden="true" />
+                          {row.name}
+                        </Link>
+                      </td>
+                      <td className={cell}>
+                        <span className="rounded bg-neutral-soft px-2 py-0.5 font-mono text-xs text-neutral">
+                          {row.code}
+                        </span>
+                      </td>
+                      {isConnection && <td className={cell}>{row.group}</td>}
+                      <td className={cell}>{row.description}</td>
+                      {resource === "zns" && (
+                        <td className={cell}>{row.extraCode}</td>
                       )}
-                    </td>
-                  </tr>
-                ))}
+                      {"version" in row && (
+                        <td className={cell}>{row.version}</td>
+                      )}
+                      <td className={cell}>
+                        {row.status ? (
+                          <ConnectionStatus status={row.status} />
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -247,10 +267,10 @@ export function ResourceList({ resource }: { resource: Resource }) {
       )}
       <Pagination
         page={currentPage}
-        previous={currentPage > 1 ? () => setPage(currentPage - 1) : undefined}
-        next={
-          currentPage < lastPage ? () => setPage(currentPage + 1) : undefined
-        }
+        totalPages={lastPage}
+        totalItems={matches.length}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </section>
   );

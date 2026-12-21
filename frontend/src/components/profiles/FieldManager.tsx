@@ -1,14 +1,39 @@
 "use client";
 
+import {
+  ArrowUpDown,
+  Calendar,
+  Clock,
+  Filter,
+  Hash,
+  Percent,
+  RotateCcw,
+  ToggleLeft,
+  Type,
+} from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
+import { Pagination } from "@/components/admin/Pagination";
+import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, secondary } from "@/components/ui/styles";
-
-import { Pagination } from "@/components/admin/Pagination";
+import {
+  fieldLabels,
+  problem,
+  profileApi,
+  type FieldType,
+} from "@/lib/api/profiles";
 
 const pageSize = 10;
+
+const typeStyle: Record<FieldType, { cls: string; icon: typeof Type }> = {
+  TEXT: { cls: "bg-neutral-soft text-neutral", icon: Type },
+  INTEGER: { cls: "bg-primary-soft text-primary", icon: Hash },
+  DECIMAL: { cls: "bg-primary-soft text-primary", icon: Percent },
+  BOOLEAN: { cls: "bg-check-soft text-check", icon: ToggleLeft },
+  DATE: { cls: "bg-success-soft text-success", icon: Calendar },
+  DATETIME: { cls: "bg-warning-soft text-warning", icon: Clock },
+};
 
 export function FieldManager() {
   const [search, setSearch] = useState("");
@@ -38,29 +63,29 @@ export function FieldManager() {
         : a.label.localeCompare(b.label, "vi");
       return (sort.endsWith("desc") ? -order : order) || a.id - b.id;
     });
-  const current = Math.min(
-    page,
-    Math.max(1, Math.ceil(visible.length / pageSize)),
-  );
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const current = Math.min(page, totalPages);
   const start = (current - 1) * pageSize;
+
   return (
     <section aria-label="Danh sách thuộc tính" className={panel}>
       <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
         <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
           Tìm thuộc tính
-          <input
-            type="search"
-            className={input}
+          <SearchField
             value={search}
             placeholder="Tên hoặc mã thuộc tính"
-            onChange={(event) => {
-              setSearch(event.target.value);
+            onChange={(value) => {
+              setSearch(value);
               setPage(1);
             }}
           />
         </label>
         <label className="grid gap-1 text-sm">
-          Kiểu dữ liệu
+          <span className="inline-flex items-center gap-1">
+            <Filter size={13} className="text-muted" aria-hidden="true" />
+            Kiểu dữ liệu
+          </span>
           <select
             className={input}
             value={type}
@@ -93,7 +118,10 @@ export function FieldManager() {
           </select>
         </label>
         <label className="grid gap-1 text-sm">
-          Sắp xếp
+          <span className="inline-flex items-center gap-1">
+            <ArrowUpDown size={13} className="text-muted" aria-hidden="true" />
+            Sắp xếp
+          </span>
           <select
             className={input}
             value={sort}
@@ -108,6 +136,22 @@ export function FieldManager() {
             <option value="code-desc">Mã Z–A</option>
           </select>
         </label>
+        {(search || type || required || sort !== "name-asc") && (
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => {
+              setSearch("");
+              setType("");
+              setRequired("");
+              setSort("name-asc");
+              setPage(1);
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            Đặt lại
+          </button>
+        )}
       </div>
       {fields.isError && (
         <div className="space-y-2 p-4">
@@ -138,26 +182,49 @@ export function FieldManager() {
               </tr>
             </thead>
             <tbody>
-              {visible.slice(start, start + pageSize).map((field) => (
-                <tr key={field.id}>
-                  <td className={cell + " font-mono text-xs"}>{field.code}</td>
-                  <td className={cell}>{field.label}</td>
-                  <td className={cell}>{fieldLabels[field.type]}</td>
-                  <td className={cell}>{field.required ? "Có" : "Không"}</td>
-                </tr>
-              ))}
+              {visible.slice(start, start + pageSize).map((field) => {
+                const style = typeStyle[field.type];
+                const Icon = style.icon;
+                return (
+                  <tr key={field.id}>
+                    <td className={cell}>
+                      <span className="rounded bg-neutral-soft px-2 py-0.5 font-mono text-xs text-neutral">
+                        {field.code}
+                      </span>
+                    </td>
+                    <td className={`${cell} font-medium`}>{field.label}</td>
+                    <td className={cell}>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${style.cls}`}
+                      >
+                        <Icon size={12} aria-hidden="true" />
+                        {fieldLabels[field.type]}
+                      </span>
+                    </td>
+                    <td className={cell}>
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          field.required
+                            ? "bg-warning-soft text-warning"
+                            : "bg-neutral-soft text-neutral"
+                        }`}
+                      >
+                        {field.required ? "Bắt buộc" : "Tùy chọn"}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
       <Pagination
         page={current}
-        previous={current > 1 ? () => setPage(current - 1) : undefined}
-        next={
-          start + pageSize < visible.length
-            ? () => setPage(current + 1)
-            : undefined
-        }
+        totalPages={totalPages}
+        totalItems={visible.length}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </section>
   );

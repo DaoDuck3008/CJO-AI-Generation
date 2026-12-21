@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Plus, Search, SlidersHorizontal, Upload } from "lucide-react";
+import {
+  Plus,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Upload,
+  User,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -13,6 +20,7 @@ import {
 import { AdminPage } from "@/components/admin/AdminPage";
 import { Drawer } from "@/components/admin/Drawer";
 import { Pagination } from "@/components/admin/Pagination";
+import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
 
@@ -77,16 +85,15 @@ export function ProfileList() {
         >
           <label className="grid min-w-0 flex-[1_1_16rem] gap-1 text-sm">
             Tìm hồ sơ
-            <input
-              type="search"
-              className={input}
+            <SearchField
               maxLength={255}
               value={search}
               placeholder="Mã, họ tên, email hoặc điện thoại"
-              onChange={(event) => {
-                setSearch(event.target.value);
-                if (!event.target.value) apply({ q: "" });
+              onChange={(value) => {
+                setSearch(value);
+                if (!value) apply({ q: "" });
               }}
+              onClear={() => apply({ q: "" })}
             />
           </label>
           <button type="submit" className={secondary}>
@@ -123,6 +130,22 @@ export function ProfileList() {
               <option value="EXTERNAL_DESC">Mã hồ sơ Z–A</option>
             </select>
           </label>
+          {(filters.q ||
+            filters.contact !== "ALL" ||
+            filters.sort !== "EXTERNAL_ASC") && (
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => {
+                setSearch("");
+                setFilters({ q: "", contact: "ALL", sort: "EXTERNAL_ASC" });
+                setCursors([]);
+              }}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Đặt lại
+            </button>
+          )}
         </form>
         {page.isPending && (
           <p role="status" className="p-4 text-muted">
@@ -169,8 +192,13 @@ export function ProfileList() {
                       <button
                         type="button"
                         onClick={() => setSelection(profile.id)}
-                        className="break-all text-left font-medium text-primary hover:underline"
+                        className="inline-flex items-center gap-1.5 break-all text-left font-medium text-primary hover:underline"
                       >
+                        <User
+                          size={14}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
                         {profile.externalId}
                       </button>
                     </td>
@@ -187,6 +215,7 @@ export function ProfileList() {
         )}
         <Pagination
           page={cursors.length + 1}
+          first={cursors.length ? () => setCursors([]) : undefined}
           previous={
             cursors.length ? () => setCursors(cursors.slice(0, -1)) : undefined
           }

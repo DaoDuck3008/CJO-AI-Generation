@@ -1,5 +1,20 @@
 "use client";
 
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  ExternalLink,
+  FolderCheck,
+  FolderPlus,
+  Layers3,
+  Megaphone,
+  Plus,
+  Route,
+  Save,
+  Search,
+} from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -295,31 +310,57 @@ export function JourneyWizard({
                     type="button"
                     aria-pressed={campaignMode === "existing"}
                     onClick={() => setCampaignMode("existing")}
-                    className={`rounded-panel border p-3.5 text-left ${
+                    className={`flex items-start gap-3 rounded-panel border p-3.5 text-left ${
                       campaignMode === "existing"
-                        ? "border-primary bg-selected"
+                        ? "border-primary bg-primary-soft"
                         : "border-line bg-surface hover:bg-canvas"
                     }`}
                   >
-                    <p className="text-sm font-semibold">Campaign có sẵn</p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      Gắn Journey vào một Campaign đã tạo.
-                    </p>
+                    <span
+                      className={`grid size-9 shrink-0 place-items-center rounded-control ${
+                        campaignMode === "existing"
+                          ? "bg-primary text-white"
+                          : "bg-neutral-soft text-neutral"
+                      }`}
+                    >
+                      <FolderCheck size={18} aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">
+                        Campaign có sẵn
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">
+                        Gắn Journey vào một Campaign đã tạo.
+                      </span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     aria-pressed={campaignMode === "new"}
                     onClick={() => setCampaignMode("new")}
-                    className={`rounded-panel border p-3.5 text-left ${
+                    className={`flex items-start gap-3 rounded-panel border p-3.5 text-left ${
                       campaignMode === "new"
-                        ? "border-primary bg-selected"
+                        ? "border-primary bg-primary-soft"
                         : "border-line bg-surface hover:bg-canvas"
                     }`}
                   >
-                    <p className="text-sm font-semibold">Tạo Campaign mới</p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      Tạo Campaign và Journey trong cùng một lần lưu.
-                    </p>
+                    <span
+                      className={`grid size-9 shrink-0 place-items-center rounded-control ${
+                        campaignMode === "new"
+                          ? "bg-primary text-white"
+                          : "bg-neutral-soft text-neutral"
+                      }`}
+                    >
+                      <FolderPlus size={18} aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">
+                        Tạo Campaign mới
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">
+                        Tạo Campaign và Journey trong cùng một lần lưu.
+                      </span>
+                    </span>
                   </button>
                 </div>
 
@@ -327,15 +368,22 @@ export function JourneyWizard({
                   <div className="space-y-3">
                     <label className="grid gap-1 text-sm font-medium">
                       Tìm Campaign
-                      <input
-                        type="search"
-                        className={input}
-                        placeholder="Nhập tên Campaign..."
-                        value={campaignSearch}
-                        onChange={(event) =>
-                          setCampaignSearch(event.target.value)
-                        }
-                      />
+                      <div className="relative">
+                        <Search
+                          size={15}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+                        />
+                        <input
+                          type="search"
+                          className={`${input} pl-9`}
+                          placeholder="Nhập tên Campaign..."
+                          value={campaignSearch}
+                          onChange={(event) =>
+                            setCampaignSearch(event.target.value)
+                          }
+                        />
+                      </div>
                     </label>
                     {campaigns.isPending ? (
                       <p role="status" className="text-sm text-muted">
@@ -447,19 +495,28 @@ export function JourneyWizard({
                     target="_blank"
                     className={secondary}
                   >
-                    + Tạo Segment mới
+                    <Plus size={15} aria-hidden="true" />
+                    Tạo Segment mới
+                    <ExternalLink size={13} aria-hidden="true" />
                   </Link>
                 </div>
 
                 <label className="grid gap-1 text-sm font-medium">
                   Tìm theo tên Segment
-                  <input
-                    type="search"
-                    className={input}
-                    placeholder="Nhập tên Segment..."
-                    value={segmentSearch}
-                    onChange={(event) => setSegmentSearch(event.target.value)}
-                  />
+                  <div className="relative">
+                    <Search
+                      size={15}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+                    />
+                    <input
+                      type="search"
+                      className={`${input} pl-9`}
+                      placeholder="Nhập tên Segment..."
+                      value={segmentSearch}
+                      onChange={(event) => setSegmentSearch(event.target.value)}
+                    />
+                  </div>
                 </label>
 
                 {segments.isPending ? (
@@ -492,7 +549,7 @@ export function JourneyWizard({
                           <label
                             className={`flex cursor-pointer items-start gap-3 rounded-panel border p-3 transition-colors ${
                               checked
-                                ? "border-primary bg-selected"
+                                ? "border-primary bg-primary-soft"
                                 : "border-line bg-surface hover:bg-canvas"
                             }`}
                           >
@@ -590,8 +647,9 @@ export function JourneyWizard({
                       {selectedSegments.map((seg) => (
                         <span
                           key={seg.id}
-                          className="rounded-pill bg-info-soft px-2.5 py-0.5 text-xs font-medium text-primary"
+                          className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary"
                         >
+                          <Layers3 size={12} aria-hidden="true" />
                           {seg.name}
                         </span>
                       ))}
@@ -656,10 +714,12 @@ export function JourneyWizard({
                   className={secondary}
                   onClick={() => moveStep(step - 1)}
                 >
+                  <ArrowLeft size={16} aria-hidden="true" />
                   Quay lại
                 </button>
               ) : (
                 <Link className={secondary} href="/campaigns">
+                  <ArrowLeft size={16} aria-hidden="true" />
                   Hủy
                 </Link>
               )}
@@ -667,9 +727,13 @@ export function JourneyWizard({
               {step < 4 ? (
                 <button type="submit" className={primary}>
                   {resolvingTime ? "Đang kiểm tra giờ…" : "Tiếp theo"}
+                  {!resolvingTime && (
+                    <ArrowRight size={16} aria-hidden="true" />
+                  )}
                 </button>
               ) : (
                 <button type="submit" className={primary}>
+                  <Save size={16} aria-hidden="true" />
                   {createJourney.isPending ? "Đang lưu…" : "Lưu bản nháp"}
                 </button>
               )}
@@ -681,47 +745,112 @@ export function JourneyWizard({
           aria-label="Tóm tắt thiết lập"
           className={`${panel} space-y-3 p-4 text-sm`}
         >
-          <h3 className="font-semibold">Tóm tắt cấu hình</h3>
-          <div className="space-y-2 text-xs">
-            <div>
-              <p className="text-muted">Campaign</p>
-              <p className="font-medium text-foreground">
-                {campaignMode === "existing"
-                  ? (selectedCampaign?.name ?? "Chưa chọn")
-                  : newCampaignName.trim() || "Chưa nhập"}
-              </p>
-            </div>
-            <div>
-              <p className="text-muted">Journey</p>
-              <p className="font-medium text-foreground">
-                {journeyName.trim() || "Chưa nhập"}
-              </p>
-            </div>
-            <div>
-              <p className="text-muted">Segment đã chọn</p>
-              {selectedSegments.length === 0 ? (
-                <p className="text-muted">Chưa chọn Segment nào</p>
-              ) : (
-                <ul className="mt-1 space-y-1">
-                  {selectedSegments.map((seg) => (
-                    <li
-                      key={seg.id}
-                      className="rounded bg-canvas px-2 py-1 font-medium text-foreground"
-                    >
-                      {seg.name}
-                    </li>
-                  ))}
-                </ul>
+          <h3 className="flex items-center gap-2 font-semibold">
+            <CheckCircle2
+              size={16}
+              className="text-primary"
+              aria-hidden="true"
+            />
+            Tóm tắt cấu hình
+          </h3>
+          <div className="space-y-3 text-xs">
+            <div className="flex items-start gap-2">
+              <Megaphone
+                size={15}
+                className="mt-0.5 shrink-0 text-muted"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-muted">Campaign</p>
+                <p className="font-medium text-foreground">
+                  {campaignMode === "existing"
+                    ? (selectedCampaign?.name ?? "Chưa chọn")
+                    : newCampaignName.trim() || "Chưa nhập"}
+                </p>
+              </div>
+              {step > 0 && (
+                <CheckCircle2
+                  size={14}
+                  className="mt-0.5 shrink-0 text-success"
+                  aria-hidden="true"
+                />
               )}
             </div>
-            <div>
-              <p className="text-muted">Lịch và múi giờ</p>
-              <p className="font-medium text-foreground">
-                {schedule.starterType === "SCHEDULED"
-                  ? "Một lần theo lịch"
-                  : `Định kỳ (${schedule.recurringSchedules.length} mốc)`}{" "}
-                · {schedule.timeZone}
-              </p>
+            <div className="flex items-start gap-2">
+              <Route
+                size={15}
+                className="mt-0.5 shrink-0 text-muted"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-muted">Journey</p>
+                <p className="font-medium text-foreground">
+                  {journeyName.trim() || "Chưa nhập"}
+                </p>
+              </div>
+              {step > 1 && (
+                <CheckCircle2
+                  size={14}
+                  className="mt-0.5 shrink-0 text-success"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            <div className="flex items-start gap-2">
+              <Layers3
+                size={15}
+                className="mt-0.5 shrink-0 text-muted"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-muted">
+                  Segment đã chọn ({selectedSegments.length})
+                </p>
+                {selectedSegments.length === 0 ? (
+                  <p className="text-muted">Chưa chọn Segment nào</p>
+                ) : (
+                  <ul className="mt-1 space-y-1">
+                    {selectedSegments.map((seg) => (
+                      <li
+                        key={seg.id}
+                        className="rounded bg-primary-soft px-2 py-1 font-medium text-primary"
+                      >
+                        {seg.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {step > 2 && (
+                <CheckCircle2
+                  size={14}
+                  className="mt-0.5 shrink-0 text-success"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            <div className="flex items-start gap-2">
+              <CalendarClock
+                size={15}
+                className="mt-0.5 shrink-0 text-muted"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-muted">Lịch và múi giờ</p>
+                <p className="font-medium text-foreground">
+                  {schedule.starterType === "SCHEDULED"
+                    ? "Một lần theo lịch"
+                    : `Định kỳ (${schedule.recurringSchedules.length} mốc)`}{" "}
+                  · {schedule.timeZone}
+                </p>
+              </div>
+              {step > 3 && (
+                <CheckCircle2
+                  size={14}
+                  className="mt-0.5 shrink-0 text-success"
+                  aria-hidden="true"
+                />
+              )}
             </div>
           </div>
         </aside>

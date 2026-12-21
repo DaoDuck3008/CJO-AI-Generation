@@ -48,7 +48,7 @@ management:
 
 cjo:
   runtime:
-    enabled: ${CJO_RUNTIME_ENABLED:false}
+    enabled: true
     cron: "${CJO_RUNTIME_CRON:0 0 * * * *}"
     task-lease: ${CJO_TASK_LEASE:PT30S}
     catch-up-window: ${CJO_CATCH_UP_WINDOW:PT3H}
@@ -70,6 +70,12 @@ cjo:
 logging:
   pattern:
     level: "%5p [requestId=%X{requestId}]"
+
+resend:
+  enabled: true
+  api-key:
+  from:
+  allowed_recipients:
 
 ---
 spring:

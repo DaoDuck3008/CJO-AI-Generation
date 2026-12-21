@@ -1,5 +1,15 @@
 "use client";
 
+import {
+  ArrowUpDown,
+  Megaphone,
+  Plus,
+  RotateCcw,
+  Route,
+  Save,
+  Search,
+  X,
+} from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -7,6 +17,7 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { Pagination } from "@/components/admin/Pagination";
+import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
 import { campaignsApi, readJourneyProblem } from "@/lib/api/journeys";
@@ -91,10 +102,16 @@ export function CampaignList() {
               setCreateError(null);
             }}
           >
-            {creating ? "Đóng form" : "+ Tạo Campaign"}
+            {creating ? (
+              <X size={15} aria-hidden="true" />
+            ) : (
+              <Plus size={15} aria-hidden="true" />
+            )}
+            {creating ? "Đóng form" : "Tạo Campaign"}
           </button>
           <Link href="/journeys/new" className={primary}>
-            + Tạo Journey mới
+            <Route size={15} aria-hidden="true" />
+            Tạo Journey mới
           </Link>
         </div>
       }
@@ -124,6 +141,7 @@ export function CampaignList() {
             />
           </label>
           <button type="submit" className={primary} disabled={create.isPending}>
+            <Save size={15} aria-hidden="true" />
             {create.isPending ? "Đang tạo…" : "Lưu Campaign"}
           </button>
           {createError && (
@@ -144,16 +162,22 @@ export function CampaignList() {
         >
           <label className="grid min-w-60 flex-1 gap-1 text-sm">
             Tìm Campaign
-            <input
-              type="search"
-              className={input}
-              placeholder="Tên Campaign"
+            <SearchField
               value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Tên Campaign"
+              onChange={setSearchInput}
+              onClear={() => setParams({ q: "", page: 1 })}
             />
           </label>
           <label className="grid gap-1 text-sm">
-            Sắp xếp
+            <span className="inline-flex items-center gap-1">
+              <ArrowUpDown
+                size={13}
+                className="text-muted"
+                aria-hidden="true"
+              />
+              Sắp xếp
+            </span>
             <select
               className={input}
               value={sort}
@@ -166,8 +190,22 @@ export function CampaignList() {
             </select>
           </label>
           <button type="submit" className={secondary}>
+            <Search size={15} aria-hidden="true" />
             Tìm
           </button>
+          {(q || sort !== "name_asc") && (
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => {
+                setSearchInput("");
+                setParams({ q: "", sort: "name_asc", page: 1 });
+              }}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Đặt lại
+            </button>
+          )}
         </form>
 
         {list.isPending ? (
@@ -213,20 +251,24 @@ export function CampaignList() {
                     <td className={cell}>
                       <Link
                         href={`/campaigns/${campaign.id}`}
-                        className="font-medium text-primary hover:underline"
+                        className="inline-flex items-center gap-2 font-medium text-primary hover:underline"
                       >
+                        <Megaphone size={15} aria-hidden="true" />
                         {campaign.name}
                       </Link>
                     </td>
-                    <td className={`${cell} font-mono text-xs text-muted`}>
-                      {campaign.id}
+                    <td className={cell}>
+                      <span className="rounded bg-neutral-soft px-2 py-0.5 font-mono text-xs text-neutral">
+                        {campaign.id}
+                      </span>
                     </td>
                     <td className={cell}>
                       <Link
                         href={`/journeys/new?campaignId=${campaign.id}`}
-                        className="text-sm font-medium text-primary hover:underline"
+                        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                       >
-                        + Tạo Journey
+                        <Plus size={14} aria-hidden="true" />
+                        Tạo Journey
                       </Link>
                     </td>
                   </tr>
@@ -238,10 +280,10 @@ export function CampaignList() {
 
         <Pagination
           page={page}
-          previous={page > 1 ? () => setParams({ page: page - 1 }) : undefined}
-          next={
-            page < totalPages ? () => setParams({ page: page + 1 }) : undefined
-          }
+          totalPages={totalPages}
+          totalItems={list.data?.totalItems}
+          pageSize={pageSize}
+          onPageChange={(nextPage) => setParams({ page: nextPage })}
         />
       </section>
     </AdminPage>

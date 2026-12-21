@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Globe, Plus, Repeat, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import {
   recurringFrequencies,
@@ -255,15 +255,18 @@ export function JourneyScheduleFields({
               type: "SCHEDULED",
               title: "Chạy một lần theo lịch",
               desc: "Khởi chạy hành trình tại một thời điểm cụ thể.",
+              icon: CalendarClock,
             },
             {
               type: "RECURRING",
               title: "Chạy định kỳ",
               desc: "Lặp lại theo ngày, tuần hoặc tháng với một hay nhiều mốc.",
+              icon: Repeat,
             },
           ] as const
         ).map((option) => {
           const selected = value.starterType === option.type;
+          const Icon = option.icon;
           return (
             <button
               key={option.type}
@@ -271,23 +274,39 @@ export function JourneyScheduleFields({
               disabled={disabled}
               aria-pressed={selected}
               onClick={() => onChange({ ...value, starterType: option.type })}
-              className={`rounded-panel border p-4 text-left transition-colors ${
+              className={`flex items-start gap-3 rounded-panel border p-4 text-left transition-colors ${
                 selected
-                  ? "border-primary bg-selected"
+                  ? "border-primary bg-primary-soft"
                   : "border-line bg-surface hover:bg-canvas"
               }`}
             >
-              <p className="text-sm font-semibold text-foreground">
-                {option.title}
-              </p>
-              <p className="mt-1 text-xs text-muted">{option.desc}</p>
+              <span
+                className={`grid size-9 shrink-0 place-items-center rounded-control ${
+                  selected
+                    ? "bg-primary text-white"
+                    : "bg-neutral-soft text-neutral"
+                }`}
+              >
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">
+                  {option.title}
+                </span>
+                <span className="mt-1 block text-xs text-muted">
+                  {option.desc}
+                </span>
+              </span>
             </button>
           );
         })}
       </div>
 
       <label className="grid gap-1 text-sm font-medium">
-        Múi giờ Journey (IANA)
+        <span className="flex items-center gap-1.5">
+          <Globe size={15} className="text-muted" aria-hidden="true" />
+          Múi giờ Journey (IANA)
+        </span>
         <select
           className={input}
           disabled={disabled}
@@ -448,7 +467,7 @@ export function JourneyScheduleFields({
                   </label>
                   <button
                     type="button"
-                    className={secondary}
+                    className={`${secondary} hover:border-danger hover:text-danger`}
                     disabled={disabled || value.recurringSchedules.length <= 1}
                     aria-label={`Xóa mốc lặp ${index + 1}`}
                     onClick={() =>

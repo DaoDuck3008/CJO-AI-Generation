@@ -195,6 +195,7 @@ export function ImportDetail({ id }: ImportDetailProps) {
         )}
         <Pagination
           page={cursors.length + 1}
+          first={cursors.length > 0 ? () => setCursors([]) : undefined}
           previous={
             cursors.length > 0
               ? () => setCursors(cursors.slice(0, -1))

@@ -1,8 +1,11 @@
 "use client";
+
+import { Activity, History, Pause, Play, Square } from "lucide-react";
 import Link from "next/link";
-import { JourneyManualExecution } from "./JourneyManualExecution";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { JourneyManualExecution } from "./JourneyManualExecution";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { Notice } from "@/components/ui/Notice";
 import { secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
 import { readJourneyProblem } from "@/lib/api/journeys";
@@ -14,17 +17,52 @@ import {
   type RuntimeState,
 } from "@/lib/api/journeyRuntime";
 
-const labels: Record<RuntimeAction, [string, string]> = {
-  PAUSE: [
-    "Tạm dừng",
-    "Tạm ngừng ghi danh và xử lý bước mới. Hạn chờ của khách được giữ nguyên.",
-  ],
-  RESUME: ["Tiếp tục", "Cho phép worker xử lý các bước đã đến hạn."],
-  STOP: [
-    "Dừng hẳn",
-    "Đóng ghi danh, kết thúc các lượt hoạt động và thu hồi quyền xử lý bước.",
-  ],
+const actionMeta: Record<
+  RuntimeAction,
+  {
+    label: string;
+    message: string;
+    cls: string;
+    icon: typeof Play;
+  }
+> = {
+  PAUSE: {
+    label: "Tạm dừng",
+    message:
+      "Tạm ngừng ghi danh và xử lý bước mới. Hạn chờ của khách được giữ nguyên.",
+    cls: "inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-warning/30 bg-warning-soft px-3 text-sm font-medium text-warning hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
+    icon: Pause,
+  },
+  RESUME: {
+    label: "Tiếp tục",
+    message: "Cho phép worker xử lý các bước đã đến hạn.",
+    cls: "inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-success/30 bg-success-soft px-3 text-sm font-medium text-success hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
+    icon: Play,
+  },
+  STOP: {
+    label: "Dừng hẳn",
+    message:
+      "Đóng ghi danh, kết thúc các lượt hoạt động và thu hồi quyền xử lý bước.",
+    cls: "inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-danger/30 bg-danger-soft px-3 text-sm font-medium text-danger hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
+    icon: Square,
+  },
 };
+
+function runtimeBadgeClass(status: string) {
+  switch (status) {
+    case "RUNNING":
+    case "OPEN":
+      return "bg-success-soft text-success";
+    case "PAUSED":
+      return "bg-warning-soft text-warning";
+    case "STOPPED":
+    case "CLOSED":
+      return "bg-danger-soft text-danger";
+    default:
+      return "bg-neutral-soft text-neutral";
+  }
+}
+
 export function JourneyRuntimeActions({ id }: { id: string }) {
   const client = useQueryClient();
   const confirm = useConfirm();
@@ -49,52 +87,71 @@ export function JourneyRuntimeActions({ id }: { id: string }) {
       }),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
+
   return (
-    <div className="space-y-2 border-b border-line pb-3">
+    <div className="space-y-4">
       <JourneyManualExecution
         id={id}
         enabled={Boolean(status.data?.simulation)}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/journeys/${id}/runs`} className={secondary}>
-          Lịch sử kỳ chạy
-        </Link>
-        {status.data && (
-          <p className="text-sm">
-            Trạng thái · {runtimeLabel(status.data.status)}
-          </p>
-        )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {status.data && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${runtimeBadgeClass(status.data.status)}`}
+            >
+              <Activity size={13} aria-hidden="true" />
+              Trạng thái: {runtimeLabel(status.data.status)}
+            </span>
+          )}
+          <Link href={`/journeys/${id}/runs`} className={secondary}>
+            <History size={15} aria-hidden="true" />
+            Lịch sử kỳ chạy
+          </Link>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {status.data?.availableActions.map((action) => {
+            const meta = actionMeta[action];
+            const Icon = meta.icon;
+            return (
+              <button
+                key={action}
+                type="button"
+                className={meta.cls}
+                disabled={change.isPending}
+                onClick={async () => {
+                  const state = status.data;
+                  if (
+                    state &&
+                    (await confirm({
+                      title: meta.label,
+                      message: meta.message,
+                      status: action === "STOP" ? "error" : "alert",
+                      confirmLabel: meta.label,
+                    }))
+                  )
+                    change.mutate({ action, state });
+                }}
+              >
+                <Icon size={14} aria-hidden="true" />
+                {meta.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {status.data?.availableActions.map((action) => (
-          <button
-            key={action}
-            type="button"
-            className={secondary}
-            disabled={change.isPending}
-            onClick={async () => {
-              const state = status.data;
-              if (
-                state &&
-                (await confirm({
-                  title: labels[action][0],
-                  message: labels[action][1],
-                  status: action === "STOP" ? "error" : "alert",
-                  confirmLabel: labels[action][0],
-                }))
-              )
-                change.mutate({ action, state });
-            }}
-          >
-            {labels[action][0]}
-          </button>
-        ))}
-      </div>
-      {status.isPending && <p>Đang tải trạng thái thực thi…</p>}
-      {(status.error || change.error) && (
-        <p role="alert">
-          {readJourneyProblem(status.error || change.error).message}
+
+      {status.isPending && (
+        <p role="status" className="text-sm text-muted">
+          Đang tải trạng thái thực thi…
         </p>
+      )}
+      {(status.error || change.error) && (
+        <Notice>
+          {readJourneyProblem(status.error || change.error).message}
+        </Notice>
       )}
     </div>
   );

@@ -1,5 +1,19 @@
 "use client";
 
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Calendar,
+  Check,
+  CheckCircle2,
+  CircleDashed,
+  Clock,
+  Eye,
+  FileEdit,
+  History,
+  RefreshCw,
+  Save,
+} from "lucide-react";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -301,23 +315,30 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
   }
 
   const status = (
-    <div className={"mr-auto flex flex-wrap items-center gap-2 text-sm"}>
+    <div className="mr-auto flex flex-wrap items-center gap-2 text-sm">
       <span
-        className={` rounded-lg px-2.5 py-0.5 text-xs font-medium ${
+        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
           journey.data.hasPublished
             ? "bg-success-soft text-success"
             : "bg-neutral-soft text-neutral"
         }`}
       >
+        {journey.data.hasPublished ? (
+          <CheckCircle2 size={13} aria-hidden="true" />
+        ) : (
+          <CircleDashed size={13} aria-hidden="true" />
+        )}
         {journey.data.hasPublished ? "Đã phát hành" : "Chưa phát hành"}
       </span>
       {journey.data.hasDraft && (
-        <span className=" rounded-xl bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
+          <FileEdit size={13} aria-hidden="true" />
           Bản nháp v{localRevision}
         </span>
       )}
-      <span className="text-muted">
-        Cập nhật lần cuối:{" "}
+      <span className="inline-flex items-center gap-1 text-xs text-muted">
+        <Clock size={13} aria-hidden="true" />
+        Cập nhật:{" "}
         {formatInstantInTimeZone(
           draft.data?.updatedAt ?? journey.data.updatedAt,
           localGraph?.timeZone ?? "Asia/Ho_Chi_Minh",
@@ -328,9 +349,10 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
   const conflict = conflictState && (
     <section
       role="alert"
-      className="order-first max-h-40 w-full space-y-3 overflow-auto rounded-panel border border-danger bg-danger-soft p-3 text-sm"
+      className="order-first max-h-48 w-full space-y-3 overflow-auto rounded-panel border border-danger border-l-4 bg-danger-soft p-4 text-sm"
     >
-      <p className="font-semibold text-danger">
+      <p className="flex items-center gap-2 font-semibold text-danger">
+        <AlertTriangle size={16} aria-hidden="true" />
         Xung đột phiên bản bản nháp
         {conflictState.currentRevision !== undefined
           ? ` (trên server là v${conflictState.currentRevision}, bạn đang sửa từ v${localRevision})`
@@ -347,6 +369,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
           disabled={loadLatestForCompare.isPending}
           onClick={() => loadLatestForCompare.mutate()}
         >
+          <RefreshCw size={14} aria-hidden="true" />
           {loadLatestForCompare.isPending
             ? "Đang tải bản mới…"
             : "Tải bản mới để đối chiếu"}
@@ -354,7 +377,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
         {conflictState.latestDraft && (
           <button
             type="button"
-            className={primary}
+            className="inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-danger bg-danger px-3 text-sm font-medium text-white hover:opacity-90"
             onClick={handleConfirmDiscardLocal}
           >
             Bỏ thay đổi local và dùng bản v{conflictState.latestDraft.revision}
@@ -382,15 +405,18 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
   );
   const back = (
     <Link href={`/campaigns/${journey.data.campaignId}`} className={secondary}>
+      <ArrowLeft size={15} aria-hidden="true" />
       Về Campaign
     </Link>
   );
   const publishedLink = journey.data.hasPublished && (
     <>
       <Link className={secondary} href={`/journeys/${journeyId}/published`}>
-        Xem cấu hình đã phát hành
+        <Eye size={15} aria-hidden="true" />
+        Cấu hình đã phát hành
       </Link>
       <Link className={secondary} href={`/journeys/${journeyId}/runs`}>
+        <History size={15} aria-hidden="true" />
         Lịch sử kỳ chạy
       </Link>
     </>
@@ -404,6 +430,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
         disabled={saveDraft.isPending}
         onClick={() => void handleSave()}
       >
+        <Save size={15} aria-hidden="true" />
         {saveDraft.isPending ? "Đang lưu…" : "Lưu nháp"}
       </button>
     );
@@ -470,6 +497,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
                 disabled={schedulePreview.isPending}
                 onClick={() => schedulePreview.mutate()}
               >
+                <Calendar size={15} aria-hidden="true" />
                 {schedulePreview.isPending
                   ? "Đang tính lịch…"
                   : "Xem các kỳ sắp tới"}
@@ -480,27 +508,43 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
                 disabled={!scheduleChanged || saveDraft.isPending}
                 onClick={() => void handleSave(true)}
               >
+                <Check size={15} aria-hidden="true" />
                 Áp dụng lịch vào sơ đồ
               </button>
             </div>
 
             {schedulePreview.error && (
-              <p role="alert">
+              <Notice>
                 {readJourneyProblem(schedulePreview.error).message}
-              </p>
+              </Notice>
             )}
             {schedulePreview.data && (
-              <ul className="space-y-1" aria-label="Các kỳ sắp tới">
+              <ul
+                className="space-y-1.5 rounded-panel border border-line bg-surface-subtle p-3 text-xs"
+                aria-label="Các kỳ sắp tới"
+              >
                 {schedulePreview.data.length === 0 && (
-                  <li>Không còn kỳ sắp tới.</li>
+                  <li className="text-muted">Không còn kỳ sắp tới.</li>
                 )}
                 {schedulePreview.data.map((occurrence) => (
-                  <li key={occurrence.utcIso}>
-                    {formatInstantInTimeZone(
-                      occurrence.utcIso,
-                      schedule.timeZone,
-                    )}{" "}
-                    ({occurrence.offset})
+                  <li
+                    key={occurrence.utcIso}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Calendar
+                        size={13}
+                        className="text-primary"
+                        aria-hidden="true"
+                      />
+                      {formatInstantInTimeZone(
+                        occurrence.utcIso,
+                        schedule.timeZone,
+                      )}
+                    </span>
+                    <span className="rounded bg-neutral-soft px-1.5 py-0.5 text-neutral">
+                      {occurrence.offset}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -513,10 +557,30 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
 
   return (
     <div className="p-4 lg:p-6">
-      <AdminPage title={journey.data.name} actions={back}>
-        <div className={`${panel} flex flex-wrap gap-3 p-4`}>
+      <AdminPage
+        title={journey.data.name}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {back}
+            {!journey.data.hasDraft && (
+              <button
+                type="button"
+                className={primary}
+                disabled={openDraft.isPending}
+                onClick={() => openDraft.mutate()}
+              >
+                <FileEdit size={15} aria-hidden="true" />
+                {openDraft.isPending ? "Đang mở bản nháp…" : "Mở bản nháp"}
+              </button>
+            )}
+          </div>
+        }
+      >
+        <div
+          className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}
+        >
           {status}
-          {publishedLink}
+          <div className="flex flex-wrap gap-2">{publishedLink}</div>
         </div>
         {journey.data.hasDraft ? (
           draft.error ? (
@@ -527,14 +591,16 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
             </p>
           )
         ) : (
-          <button
-            type="button"
-            className={primary}
-            disabled={openDraft.isPending}
-            onClick={() => openDraft.mutate()}
-          >
-            {openDraft.isPending ? "Đang mở bản nháp…" : "Mở bản nháp"}
-          </button>
+          <div className={`${panel} space-y-2 p-5 text-sm`}>
+            <p className="font-semibold text-foreground">
+              Journey hiện đang chạy theo cấu hình đã phát hành
+            </p>
+            <p className="text-muted">
+              Chưa có bản nháp chỉnh sửa. Bấm <strong>Mở bản nháp</strong> để
+              tạo bản sao chỉnh sửa từ cấu hình hiện hành, hoặc xem cấu hình và
+              lịch sử kỳ chạy ở các nút phía trên.
+            </p>
+          </div>
         )}
       </AdminPage>
     </div>

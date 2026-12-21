@@ -1,5 +1,20 @@
 "use client";
 
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  CheckCircle2,
+  CircleDashed,
+  FileEdit,
+  Filter,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Route,
+  Save,
+  Search,
+  X,
+} from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -7,6 +22,7 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { Pagination } from "@/components/admin/Pagination";
+import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
 import { campaignsApi, readJourneyProblem } from "@/lib/api/journeys";
@@ -142,6 +158,10 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
       title={campaign.data.name}
       actions={
         <div className="flex flex-wrap gap-2">
+          <Link href="/campaigns" className={secondary}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            Về Campaign
+          </Link>
           <button
             type="button"
             className={secondary}
@@ -151,13 +171,19 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
               setEditingName((v) => !v);
             }}
           >
+            {editingName ? (
+              <X size={15} aria-hidden="true" />
+            ) : (
+              <Pencil size={14} aria-hidden="true" />
+            )}
             {editingName ? "Hủy đổi tên" : "Đổi tên Campaign"}
           </button>
           <Link
             href={`/journeys/new?campaignId=${campaign.data.id}`}
             className={primary}
           >
-            + Tạo Journey mới
+            <Plus size={15} aria-hidden="true" />
+            Tạo Journey mới
           </Link>
         </div>
       }
@@ -185,6 +211,7 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             />
           </label>
           <button type="submit" className={primary} disabled={rename.isPending}>
+            <Save size={15} aria-hidden="true" />
             {rename.isPending ? "Đang lưu…" : "Lưu tên"}
           </button>
           {renameError && (
@@ -205,16 +232,18 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
         >
           <label className="grid min-w-56 flex-1 gap-1 text-sm">
             Tìm Journey
-            <input
-              type="search"
-              className={input}
-              placeholder="Tên Journey"
+            <SearchField
               value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Tên Journey"
+              onChange={setSearchInput}
+              onClear={() => setParams({ q: "", page: 1 })}
             />
           </label>
           <label className="grid gap-1 text-sm">
-            Trạng thái phát hành
+            <span className="inline-flex items-center gap-1">
+              <Filter size={13} className="text-muted" aria-hidden="true" />
+              Trạng thái phát hành
+            </span>
             <select
               className={input}
               value={published}
@@ -228,7 +257,14 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             </select>
           </label>
           <label className="grid gap-1 text-sm">
-            Sắp xếp
+            <span className="inline-flex items-center gap-1">
+              <ArrowUpDown
+                size={13}
+                className="text-muted"
+                aria-hidden="true"
+              />
+              Sắp xếp
+            </span>
             <select
               className={input}
               value={sort}
@@ -242,8 +278,27 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             </select>
           </label>
           <button type="submit" className={secondary}>
+            <Search size={15} aria-hidden="true" />
             Tìm
           </button>
+          {(q || published !== "all" || sort !== "updated_desc") && (
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => {
+                setSearchInput("");
+                setParams({
+                  q: "",
+                  published: "all",
+                  sort: "updated_desc",
+                  page: 1,
+                });
+              }}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Đặt lại
+            </button>
+          )}
         </form>
 
         {journeys.isPending ? (
@@ -292,32 +347,43 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
                     <td className={cell}>
                       <Link
                         href={`/journeys/${journey.id}`}
-                        className="font-medium text-primary hover:underline"
+                        className="inline-flex items-center gap-2 font-medium text-primary hover:underline"
                       >
+                        <Route size={15} aria-hidden="true" />
                         {journey.name}
                       </Link>
                     </td>
                     <td className={cell}>
                       <div className="flex flex-wrap gap-1.5">
                         <span
-                          className={`rounded-pill px-2.5 py-0.5 text-xs font-medium ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                             journey.hasPublished
                               ? "bg-success-soft text-success"
                               : "bg-neutral-soft text-neutral"
                           }`}
                         >
+                          {journey.hasPublished ? (
+                            <CheckCircle2 size={12} aria-hidden="true" />
+                          ) : (
+                            <CircleDashed size={12} aria-hidden="true" />
+                          )}
                           {journey.hasPublished
                             ? "Đã phát hành"
                             : "Chưa phát hành"}
                         </span>
                         {journey.hasDraft && (
-                          <span className="rounded-pill bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
+                            <FileEdit size={12} aria-hidden="true" />
                             Có bản nháp
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className={cell}>v{journey.draftRevision}</td>
+                    <td className={cell}>
+                      <span className="rounded bg-neutral-soft px-2 py-0.5 text-xs font-medium text-neutral">
+                        v{journey.draftRevision}
+                      </span>
+                    </td>
                     <td className={`${cell} text-muted`}>
                       {new Date(journey.updatedAt).toLocaleString("vi-VN")}
                     </td>
@@ -330,10 +396,10 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
 
         <Pagination
           page={page}
-          previous={page > 1 ? () => setParams({ page: page - 1 }) : undefined}
-          next={
-            page < totalPages ? () => setParams({ page: page + 1 }) : undefined
-          }
+          totalPages={totalPages}
+          totalItems={journeys.data?.totalItems}
+          pageSize={pageSize}
+          onPageChange={(nextPage) => setParams({ page: nextPage })}
         />
       </section>
     </AdminPage>

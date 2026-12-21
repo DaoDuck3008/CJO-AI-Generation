@@ -1,9 +1,18 @@
 "use client";
 
+import {
+  CalendarClock,
+  CheckCircle2,
+  ExternalLink,
+  FastForward,
+  Loader2,
+  Play,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { Notice } from "@/components/ui/Notice";
 import { primary, secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
 import { readJourneyProblem } from "@/lib/api/journeys";
@@ -85,11 +94,13 @@ export function JourneyManualExecution({
   if (!enabled) return null;
   const current = view.data;
   const running = busy(execution?.state) || start.isPending;
-  const label =
-    running || current?.action === "CONTINUE" ? "Tiếp tục" : "Bắt đầu ngay";
+  const isContinue = running || current?.action === "CONTINUE";
+  const label = isContinue ? "Tiếp tục" : "Bắt đầu ngay";
+  const ActionIcon = running ? Loader2 : isContinue ? FastForward : Play;
   const error = start.error || view.error || poll.error;
+
   return (
-    <div className="space-y-2 border-b border-line pb-3">
+    <div className="space-y-2 border-b border-line pb-4">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -112,32 +123,57 @@ export function JourneyManualExecution({
               start.mutate(current);
           }}
         >
+          <ActionIcon
+            size={15}
+            className={running ? "animate-spin" : undefined}
+            aria-hidden="true"
+          />
           {label}
         </button>
         {!running && current?.scheduledAt && (
-          <span className="text-sm">Kỳ {runtimeTime(current.scheduledAt)}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary">
+            <CalendarClock size={13} aria-hidden="true" />
+            Kỳ {runtimeTime(current.scheduledAt)}
+          </span>
         )}
         {execution?.runId && (
           <Link
             className={secondary}
             href={`/journeys/${id}/runs/${execution.runId}`}
           >
+            <ExternalLink size={14} aria-hidden="true" />
             Xem kỳ chạy
           </Link>
         )}
       </div>
-      <div role="status" className="text-sm">
+
+      <div role="status" className="text-xs text-muted">
         {view.isPending && "Đang kiểm tra kỳ chạy…"}
-        {execution?.state === "QUEUED" &&
-          "Đã nhận yêu cầu, đang chờ bộ thực thi."}
-        {execution?.state === "RUNNING" && "Đang quét Journey…"}
-        {execution?.state === "COMPLETED" && "Đã quét xong."}
+        {execution?.state === "QUEUED" && (
+          <span className="inline-flex items-center gap-1.5 text-warning">
+            <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+            Đã nhận yêu cầu, đang chờ bộ thực thi.
+          </span>
+        )}
+        {execution?.state === "RUNNING" && (
+          <span className="inline-flex items-center gap-1.5 text-primary">
+            <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+            Đang quét Journey…
+          </span>
+        )}
+        {execution?.state === "COMPLETED" && (
+          <span className="inline-flex items-center gap-1.5 text-success">
+            <CheckCircle2 size={13} aria-hidden="true" />
+            Đã quét xong.
+          </span>
+        )}
       </div>
-      {error && <p role="alert">{readJourneyProblem(error).message}</p>}
+
+      {error && <Notice>{readJourneyProblem(error).message}</Notice>}
       {execution?.state === "FAILED" && (
-        <p role="alert">
+        <Notice>
           {failures[execution.errorCode ?? ""] ?? failures.EXECUTION_FAILED}
-        </p>
+        </Notice>
       )}
     </div>
   );
