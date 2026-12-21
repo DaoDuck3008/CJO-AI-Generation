@@ -32,6 +32,27 @@ public class MySqlJourneyRepository implements JourneyRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
+    /** Tìm Journey trên toàn bộ Campaign theo tên và phân trang sau khi lọc. */
+    @Override
+    public PageResult<Journey> search(PageQuery page) {
+        String where = " WHERE LOCATE(?, name) > 0";
+        long total =
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM journeys" + where, Long.class, page.text());
+        var items =
+                jdbc.query(
+                        SELECT
+                                + where
+                                + " ORDER BY updated_at "
+                                + page.direction().name()
+                                + ", id ASC LIMIT ? OFFSET ?",
+                        (row, index) -> read(row),
+                        page.text(),
+                        page.pageSize(),
+                        page.offset());
+        return new PageResult<>(items, page.page(), page.pageSize(), total);
+    }
+
     /** Lọc cả tập Journey theo Campaign rồi mới áp dụng phân trang. */
     @Override
     public PageResult<Journey> listByCampaign(

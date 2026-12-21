@@ -28,6 +28,8 @@ public interface JourneyRepositoryPort {
     PageResult<Journey> listByCampaign(
             UUID campaignId, PageQuery page, Sort sort, PublicationFilter filter);
 
+    PageResult<Journey> search(PageQuery page);
+
     Optional<Journey> find(UUID id);
 
     Optional<Journey> lock(UUID id);

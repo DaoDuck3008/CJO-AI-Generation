@@ -50,6 +50,11 @@ public class JourneyPublicationService {
     public record MessagePreview(
             ChannelResources.Channel channel, ChannelResources.Preview content) {}
 
+    /** Đếm hồ sơ duy nhất khớp các Segment của một graph đề xuất chưa lưu. */
+    public long previewAudienceTotal(JourneyGraph graph) {
+        return index.matchAny(encode(expressions(graph)), null, 1).total();
+    }
+
     public Audience previewAudience(UUID id, long revision, String cursor, String key, int limit) {
         if (limit < 1 || limit > 100 || cursor != null && !cursor.matches("[a-f0-9]{64}")) {
             throw JourneyRequestException.invalid("cursor", "Tham số phân trang không hợp lệ.");

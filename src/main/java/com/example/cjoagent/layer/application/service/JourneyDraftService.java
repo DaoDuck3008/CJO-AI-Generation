@@ -52,6 +52,11 @@ public class JourneyDraftService {
         return journeys.find(id).orElseThrow(JourneyDraftService::missingJourney);
     }
 
+    /** Tìm Journey theo tên trên toàn bộ Campaign. */
+    public PageResult<Journey> search(PageQuery page) {
+        return journeys.search(page);
+    }
+
     /** Tạo Journey và Campaign mới nếu cần, rồi ghi bản nháp và audit cùng giao dịch. */
     @Transactional
     public Creation createFromWizard(
