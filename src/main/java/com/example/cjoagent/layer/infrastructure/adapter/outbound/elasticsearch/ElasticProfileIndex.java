@@ -169,6 +169,32 @@ public class ElasticProfileIndex implements ProfileIndex {
         }
     }
 
+    /** Xóa phiên bản đã đọc và chờ refresh để danh sách và Segment thấy kết quả. */
+    @Override
+    public boolean delete(Document previous) {
+        try {
+            var result =
+                    client.delete()
+                            .uri(
+                                    "/{index}/_doc/{id}?refresh=wait_for&if_seq_no={seq}&if_primary_term={term}",
+                                    index,
+                                    previous.id(),
+                                    previous.sequence(),
+                                    previous.primaryTerm())
+                            .retrieve()
+                            .body(JsonNode.class);
+            requireComplete(result);
+            return true;
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == 409) {
+                return false;
+            }
+            throw unavailable(ex);
+        } catch (RestClientException ex) {
+            throw unavailable(ex);
+        }
+    }
+
     /** Refresh và xác minh dấu thao tác tra cứu được trước khi worker ghi thành công cho dòng CSV. */
     @Override
     public void verifyVisible(String id, String operation) {

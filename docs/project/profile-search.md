@@ -4,7 +4,8 @@ Thiết kế của [Phase 02](plans/02-foundation-and-storage.md). Phase 03 tri�
 
 ## Một đường ghi hồ sơ
 
-- Biểu mẫu **Thêm hồ sơ** tạo từng hồ sơ qua cùng module ghi vào ES và dùng cùng quy tắc chuẩn hóa `external_id`, CDPField và xác nhận khả năng tìm kiếm. Gửi lại thao tác phải giữ nguyên định danh. Nếu mã đã thuộc về hồ sơ hiện có, báo trùng mã và giữ dữ liệu hồ sơ đó. R2 chỉ lưu tệp CSV gốc.
+- Biểu mẫu **Thêm hồ sơ** yêu cầu họ tên và email, sinh UUID làm `external_id` cho lần tạo và giữ mã khi thử lại từ cùng biểu mẫu. Thuộc tính bổ sung được chọn từ CDPField và dùng cùng quy tắc kiểu, trường bắt buộc và khả năng tìm kiếm như đường ghi hiện có. Nếu mã đã thuộc về hồ sơ hiện có, báo trùng mã và giữ dữ liệu hồ sơ đó. R2 chỉ lưu tệp CSV gốc.
+- Trang **Chỉnh sửa hồ sơ** gửi các thuộc tính thay đổi, giữ nguyên `external_id`. Bỏ một thuộc tính tùy chọn sẽ xóa giá trị của thuộc tính đó. Hồ sơ cũ từ CSV hoặc seed có thể để trống email khi chỉnh sửa. Xóa vĩnh viễn loại bỏ tài liệu ES và giữ dữ liệu lịch sử đã ghi ở MySQL hoặc tệp CSV gốc. Sửa và xóa dùng cùng khóa với đợt nhập hồ sơ và điều kiện phiên bản của ES, rồi đợi refresh trước khi báo thành công.
 
 - CSV và seed là hai nguồn nạp hồ sơ mẫu khi CJO chưa kết nối CDP. Chúng đi qua cùng module nạp hồ sơ. Nguồn CSV cung cấp tệp bất biến trong R2 và bước xem trước/xác nhận. Nguồn seed cung cấp fixture có phiên bản, được nạp tường minh và ghi nhận theo phiên bản để chạy lại an toàn. Seed dùng cùng quy tắc kiểu và cập nhật; dữ liệu seed giữ trong fixture.
 - Module nạp nhận đợt đã xác nhận cùng các dòng có định danh ổn định, trả kết quả từng dòng và tự xử lý lỗi tạm thời hoặc lần ghi chưa rõ kết quả. Nó giữ logic hợp nhất thuộc tính, dấu lần ghi và phục hồi bên trong. Module đọc cung cấp tra hồ sơ hiện hành theo ID và duyệt hồ sơ khớp biểu thức segment. Adapter ES xử lý ghi có điều kiện, làm mới khả năng tìm kiếm và phân trang. Adapter thử thực hiện cùng hợp đồng. UI, seed và scheduler dùng các thao tác nghiệp vụ tương ứng.
@@ -59,6 +60,8 @@ Các đường dẫn dưới đây tính từ `/api/v1/profiles`. Lỗi dùng Pr
 | `GET /`, `GET /{id}` | Danh sách trả `items` và `nextCursor`, nhận `after` và `limit` từ 1 đến 100. Có thể tìm bằng `q` theo mã, họ tên, email hoặc điện thoại và lọc bằng `contact`. Chi tiết đọc từ ES theo ID SHA-256 của external_id. |
 | `GET /fields`, `POST /fields` | Liệt kê hoặc thêm CDPField bằng `code`, `label`, `type`, `required`. Thêm field bắt buộc khi kho hồ sơ trống. Kiểu được giữ ổn định theo ID. |
 | `POST /` | Tạo từng hồ sơ bằng `externalId` và `attributes` ánh xạ mã field sang chuỗi. Mã đã tồn tại trả lỗi tại `external_id`. |
+| `PATCH /{id}` | Nhận `{ attributes }` với các giá trị theo mã CDPField. Ô trống xóa giá trị tùy chọn. Trả hồ sơ đã cập nhật. |
+| `DELETE /{id}` | Xóa tài liệu hồ sơ khỏi ES và trả HTTP 204. |
 | `POST /imports`, `GET /imports/example` | Nhận multipart `file`, tối đa 5 MiB, 10.000 dòng dữ liệu, UTF-8. Trả đợt `PREVIEW` và cột nhận diện hoặc bị bỏ qua. Dòng đánh số theo record CSV, tiêu đề là dòng 1. |
 | `GET /imports`, `GET /imports/{id}`, `GET /imports/{id}/rows?after=0` | Danh sách 30 đợt gần nhất, trạng thái và kết quả từng dòng. Kết quả phân trang theo số dòng. Bản xem trước đọc và giải mã giá trị từ tệp gốc. |
 | `POST /imports/{id}/confirm`, `POST /imports/seed` | Xác nhận hoặc yêu cầu nạp fixture `profiles-v1`. Worker ghi tuần tự theo thời điểm xác nhận. API trả đợt để giao diện theo dõi. Gọi lại cùng phiên bản seed dùng lại đợt đã tạo. |

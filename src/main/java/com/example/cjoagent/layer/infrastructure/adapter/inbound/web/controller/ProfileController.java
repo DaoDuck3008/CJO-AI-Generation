@@ -9,7 +9,9 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -83,6 +85,24 @@ public class ProfileController {
         var result = profiles.create(request.externalId(), request.attributes());
         LocalOperationLog.completed("create", "profile", result.id());
         return result;
+    }
+
+    /** Cập nhật các thuộc tính được gửi theo ID hồ sơ hiện có. */
+    @PatchMapping("/{id}")
+    public ProfileService.Profile update(
+            @PathVariable String id, @RequestBody UpdateProfile request) {
+        var result = profiles.update(profileId(id), request.attributes());
+        LocalOperationLog.completed("update", "profile", result.id());
+        return result;
+    }
+
+    /** Xóa vĩnh viễn tài liệu hồ sơ khỏi chỉ mục đang phục vụ. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable String id) {
+        var validatedId = profileId(id);
+        profiles.delete(validatedId);
+        LocalOperationLog.completed("delete", "profile", validatedId);
     }
 
     /** Trả danh mục thuộc tính đang dùng cho biểu mẫu và bộ lọc. */
@@ -168,6 +188,8 @@ public class ProfileController {
     }
 
     public record CreateProfile(String externalId, Map<String, String> attributes) {}
+
+    public record UpdateProfile(Map<String, String> attributes) {}
 
     public record CreateField(String code, String label, CdpField.Type type, boolean required) {}
 }

@@ -26,7 +26,11 @@ export function AdminHeader({ journeyId }: { journeyId?: string }) {
     resource === "email" || resource === "zns" || resource === "connections"
       ? resourceLabels[resource]
       : undefined;
-  const profilePage = pathname.endsWith("/new") ? "Tạo mới" : "Đợt nhập";
+  const profilePage = pathname.endsWith("/new")
+    ? "Tạo mới"
+    : effectiveSection?.href === "/profiles"
+      ? "Chỉnh sửa hồ sơ"
+      : "Đợt nhập";
   const page = isJourneyRoute
     ? pathname.endsWith("/new")
       ? "Tạo Journey"

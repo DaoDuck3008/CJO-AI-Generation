@@ -16,6 +16,8 @@ public interface ProfileIndex {
 
     boolean write(Document document, Document previous);
 
+    boolean delete(Document previous);
+
     void verifyVisible(String id, String operation);
 
     List<Document> list(String after, int size);

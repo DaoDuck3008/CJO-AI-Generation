@@ -1,39 +1,16 @@
 "use client";
 
-import {
-  ArrowUpDown,
-  Calendar,
-  Clock,
-  Filter,
-  Hash,
-  Percent,
-  RotateCcw,
-  ToggleLeft,
-  Type,
-} from "lucide-react";
+import { ArrowUpDown, Filter, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Pagination } from "@/components/admin/Pagination";
 import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, secondary } from "@/components/ui/styles";
-import {
-  fieldLabels,
-  problem,
-  profileApi,
-  type FieldType,
-} from "@/lib/api/profiles";
+import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
+import { FieldTypeBadge } from "./FieldTypeBadge";
 
 const pageSize = 10;
-
-const typeStyle: Record<FieldType, { cls: string; icon: typeof Type }> = {
-  TEXT: { cls: "bg-neutral-soft text-neutral", icon: Type },
-  INTEGER: { cls: "bg-primary-soft text-primary", icon: Hash },
-  DECIMAL: { cls: "bg-primary-soft text-primary", icon: Percent },
-  BOOLEAN: { cls: "bg-check-soft text-check", icon: ToggleLeft },
-  DATE: { cls: "bg-success-soft text-success", icon: Calendar },
-  DATETIME: { cls: "bg-warning-soft text-warning", icon: Clock },
-};
 
 export function FieldManager() {
   const [search, setSearch] = useState("");
@@ -182,39 +159,30 @@ export function FieldManager() {
               </tr>
             </thead>
             <tbody>
-              {visible.slice(start, start + pageSize).map((field) => {
-                const style = typeStyle[field.type];
-                const Icon = style.icon;
-                return (
-                  <tr key={field.id}>
-                    <td className={cell}>
-                      <span className="rounded bg-neutral-soft px-2 py-0.5 font-mono text-xs text-neutral">
-                        {field.code}
-                      </span>
-                    </td>
-                    <td className={`${cell} font-medium`}>{field.label}</td>
-                    <td className={cell}>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${style.cls}`}
-                      >
-                        <Icon size={12} aria-hidden="true" />
-                        {fieldLabels[field.type]}
-                      </span>
-                    </td>
-                    <td className={cell}>
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          field.required
-                            ? "bg-warning-soft text-warning"
-                            : "bg-neutral-soft text-neutral"
-                        }`}
-                      >
-                        {field.required ? "Bắt buộc" : "Tùy chọn"}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
+              {visible.slice(start, start + pageSize).map((field) => (
+                <tr key={field.id}>
+                  <td className={cell}>
+                    <span className="rounded bg-neutral-soft px-2 py-0.5 font-mono text-xs text-neutral">
+                      {field.code}
+                    </span>
+                  </td>
+                  <td className={`${cell} font-medium`}>{field.label}</td>
+                  <td className={cell}>
+                    <FieldTypeBadge type={field.type} />
+                  </td>
+                  <td className={cell}>
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        field.required
+                          ? "bg-warning-soft text-warning"
+                          : "bg-neutral-soft text-neutral"
+                      }`}
+                    >
+                      {field.required ? "Bắt buộc" : "Tùy chọn"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

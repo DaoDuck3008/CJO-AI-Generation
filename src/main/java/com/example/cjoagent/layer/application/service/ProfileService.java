@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Service;
 
@@ -74,39 +75,81 @@ public class ProfileService {
     public Profile create(String rawId, Map<String, String> rawValues) {
         var externalId = ProfileValues.externalId(rawId);
         var profileId = ProfileValues.id(externalId);
-        if (rawValues == null) {
-            throw new Invalid("attributes", "Cần gửi thuộc tính hồ sơ.");
-        }
+        return manualWrite(
+                work -> {
+                    var fields = fields();
+                    var patch = attributePatch(rawValues, fields);
+                    index.ensureMapping(repository.fields(false));
+                    if (index.find(profileId).isPresent()) {
+                        throw duplicate();
+                    }
+                    var operation = "manual:" + UUID.randomUUID();
+                    return profile(
+                            write(work, profileId, externalId, operation, patch, fields, null),
+                            fields);
+                });
+    }
+
+    /** Cập nhật các thuộc tính đã gửi, giữ mã hồ sơ và các thuộc tính không có trong yêu cầu. */
+    public Profile update(String id, Map<String, String> rawValues) {
+        return manualWrite(
+                work -> {
+                    var activeFields = fields();
+                    var allFields = repository.fields(false);
+                    var patch = attributePatch(rawValues, activeFields);
+                    index.ensureMapping(allFields);
+                    var previous = index.find(id).orElseThrow(ProfileImports.Missing::new);
+                    var operation = "manual:" + UUID.randomUUID();
+                    return profile(
+                            write(
+                                    work,
+                                    id,
+                                    previous.externalId(),
+                                    operation,
+                                    patch,
+                                    activeFields,
+                                    previous),
+                            allFields);
+                });
+    }
+
+    /** Xóa tài liệu hồ sơ khỏi ES mà không xen vào đợt nhập chưa hoàn tất. */
+    public void delete(String id) {
+        manualWrite(
+                work -> {
+                    index.ensureMapping(repository.fields(false));
+                    var previous = index.find(id).orElseThrow(ProfileImports.Missing::new);
+                    requireLock(work);
+                    if (!index.delete(previous)) {
+                        throw changed();
+                    }
+                    return true;
+                });
+    }
+
+    private <T> T manualWrite(Function<Work, T> action) {
         return repository
                 .locked(
                         work -> {
                             if (work.oldestConfirmed().isPresent()) {
                                 throw busy();
                             }
-                            var fields = fields();
-                            for (String code : rawValues.keySet()) {
-                                if (fields.stream().noneMatch(field -> field.code().equals(code))) {
-                                    throw new Invalid(code, "Thuộc tính không có trong CDPField.");
-                                }
-                            }
-                            var patch = ProfileValues.patch(rawValues, fields);
-                            index.ensureMapping(repository.fields(false));
-                            if (index.find(profileId).isPresent()) {
-                                throw duplicate();
-                            }
-                            var operation = "manual:" + UUID.randomUUID();
-                            return profile(
-                                    write(
-                                            work,
-                                            profileId,
-                                            externalId,
-                                            operation,
-                                            patch,
-                                            fields,
-                                            null),
-                                    fields);
+                            return action.apply(work);
                         })
                 .orElseThrow(ProfileService::busy);
+    }
+
+    private Map<String, Object> attributePatch(
+            Map<String, String> rawValues, List<CdpField> fields) {
+        if (rawValues == null) {
+            throw new Invalid("attributes", "Cần gửi thuộc tính hồ sơ.");
+        }
+        for (String code : rawValues.keySet()) {
+            if (fields.stream().noneMatch(field -> field.code().equals(code))) {
+                throw new Invalid(code, "Thuộc tính không có trong CDPField.");
+            }
+        }
+        return ProfileValues.patch(rawValues, fields);
     }
 
     /** Đọc một trang theo ID tài liệu ES cho hợp đồng danh sách dùng cursor cũ. */
@@ -198,16 +241,24 @@ public class ProfileService {
                 });
         ProfileValues.requireFields(merged, fields);
         var document = new Document(id, externalId, merged, operation, 0, 0);
-        if (!work.ownsLock()) {
-            throw new ProfileIndex.Unavailable("Đã mất quyền xử lý hồ sơ.");
-        }
+        requireLock(work);
         if (!index.write(document, previous)) {
             if (operation.startsWith("manual:")) {
-                throw duplicate();
+                throw previous == null ? duplicate() : changed();
             }
             throw new ProfileIndex.Unavailable("Cần đối soát phiên bản hồ sơ trước khi ghi tiếp.");
         }
         return document;
+    }
+
+    private static void requireLock(Work work) {
+        if (!work.ownsLock()) {
+            throw new ProfileIndex.Unavailable("Đã mất quyền xử lý hồ sơ.");
+        }
+    }
+
+    private static Conflict changed() {
+        return new Conflict("Hồ sơ đã thay đổi. Hãy tải lại và thử lại.");
     }
 
     private static Profile profile(Document document, List<CdpField> fields) {

@@ -2,19 +2,23 @@
 
 import Link from "next/link";
 import {
+  Pencil,
   Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Trash2,
   Upload,
   User,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "react-toastify";
 import {
   display,
   problem,
   profileApi,
+  type Profile,
   type ProfileSearch,
 } from "@/lib/api/profiles";
 import { AdminPage } from "@/components/admin/AdminPage";
@@ -22,9 +26,12 @@ import { Drawer } from "@/components/admin/Drawer";
 import { Pagination } from "@/components/admin/Pagination";
 import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
 
 export function ProfileList() {
+  const cache = useQueryClient();
+  const confirm = useConfirm();
   const [cursors, setCursors] = useState<string[]>([]);
   const [selection, setSelection] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -54,6 +61,29 @@ export function ProfileList() {
   });
 
   const nextCursor = page.data?.nextCursor;
+  const removal = useMutation({
+    mutationFn: profileApi.remove,
+    onSuccess: (_, id) => {
+      setSelection((current) => (current === id ? null : current));
+      cache.removeQueries({ queryKey: ["profile", id], exact: true });
+      if (page.data?.items.length === 1 && page.data.items[0].id === id) {
+        setCursors((current) => current.slice(0, -1));
+      }
+      void cache.invalidateQueries({ queryKey: ["profiles"] });
+      toast.success("Đã xóa hồ sơ.");
+    },
+    onError: (error) => toast.error(problem(error).message),
+  });
+
+  async function removeProfile(profile: Profile) {
+    const accepted = await confirm({
+      title: "Xóa vĩnh viễn hồ sơ?",
+      message: `Hồ sơ “${profile.externalId}” sẽ bị xóa khỏi kho hồ sơ. Bạn không thể hoàn tác thao tác này.`,
+      status: "error",
+      confirmLabel: "Xóa hồ sơ",
+    });
+    if (accepted) removal.mutate(profile.id);
+  }
 
   return (
     <AdminPage
@@ -183,6 +213,9 @@ export function ProfileList() {
                       </th>
                     ),
                   )}
+                  <th scope="col" className={cell}>
+                    Thao tác
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -207,6 +240,28 @@ export function ProfileList() {
                         {display(profile.attributes[code])}
                       </td>
                     ))}
+                    <td className={cell}>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          className={secondary}
+                          href={`/profiles/${profile.id}`}
+                          title="Chỉnh sửa hồ sơ"
+                          aria-label={`Chỉnh sửa hồ sơ ${profile.externalId}`}
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                        </Link>
+                        <button
+                          type="button"
+                          className={`${secondary} border-danger/30 bg-danger-soft text-danger`}
+                          title="Xóa hồ sơ"
+                          aria-label={`Xóa hồ sơ ${profile.externalId}`}
+                          disabled={removal.isPending}
+                          onClick={() => void removeProfile(profile)}
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

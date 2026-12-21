@@ -6,7 +6,7 @@
 
 - Nạp hồ sơ mẫu bằng seed hoặc tải **lên** CSV khi chưa kết nối CDP. Cả hai nguồn ghi vào Elasticsearch. CSV có bước xem trước và báo lỗi theo dòng, bắt buộc có `external_id`. Nhập lại cùng mã thì cập nhật hồ sơ hiện có. Có thể cấu hình segment theo thuộc tính và xem danh sách khớp. Khi nghiệm thu thật, Segment chỉ gồm hồ sơ của người thử được phép nhận.
 - Sau khi xác nhận CSV, nhập dòng hợp lệ và báo lỗi cho mọi dòng dùng chung `external_id` trong tệp hoặc có dữ liệu sai. Xác nhận lại cùng đợt bỏ qua dòng đã ghi thành công. Khi cập nhật hồ sơ, cột vắng giữ nguyên giá trị. Ô trống xóa giá trị tùy chọn hoặc báo lỗi dòng nếu field bắt buộc.
-- Người vận hành có thể tạo từng hồ sơ trên trang Hồ sơ. Biểu mẫu yêu cầu `external_id` và kiểm tra kiểu, trường bắt buộc theo CDPField trước khi ghi vào Elasticsearch.
+- Người vận hành có thể tạo, sửa và xóa vĩnh viễn từng hồ sơ từ trang Hồ sơ. Khi tạo thủ công, biểu mẫu yêu cầu họ tên và email, tự sinh `external_id` và cho chọn thuộc tính bổ sung từ CDPField. Giá trị được kiểm tra theo kiểu và các ràng buộc của CDPField trước khi ghi vào Elasticsearch.
 - Quản lý campaign, hành trình, lịch, kết nối gửi, template Email/ZNS và ánh xạ biến. Có kiểm tra cấu hình, xem trước và gửi thử.
 - UI Next.js có canvas kéo thả, nối nhánh và chỉnh cấu hình theo node. Có giao diện quản lý dữ liệu, tài nguyên gửi, phát hành và theo dõi.
 - CJO bỏ chức năng đăng nhập và quản lý tài khoản trong phạm vi dự án. Người vận hành dùng giao diện trên máy local để chỉnh sửa, phát hành, tạm dừng và dừng. Nhật ký kỹ thuật ghi hành động, đối tượng, thời gian và ID đối chiếu.

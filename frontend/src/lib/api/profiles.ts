@@ -74,6 +74,14 @@ export const profileApi = {
     externalId: string;
     attributes: Record<string, string>;
   }) => post<Profile>(root, profile),
+  update: (id: string, attributes: Record<string, string>) =>
+    json<Profile>(`${root}/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ attributes }),
+    }),
+  remove: (id: string) =>
+    apiRequest<void>(`${root}/${id}`, { method: "DELETE" }),
   imports: () => json<ImportBatch[]>(`${root}/imports`),
   batch: (id: string) => json<ImportBatch>(`${root}/imports/${id}`),
   rows: (id: string, after: number) =>

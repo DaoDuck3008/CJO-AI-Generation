@@ -46,6 +46,12 @@
 - Giao diện chuyển sang xanh dương, xám và trắng, giảm padding và bán kính bo góc. Thanh công cụ Hồ sơ nằm cùng hàng với tiêu đề khi đủ chiều rộng. Các bảng nằm trong panel riêng, phân trang hiển thị số trang hiện tại. Sidebar thu gọn được trên desktop và tablet.
 - Thêm Prettier và hướng dẫn ở [README frontend](../../../frontend/README.md). `format:check`, `typecheck` và production build đạt. Kiểm tra trình duyệt với dữ liệu hiện có đạt cho điều hướng, panel chi tiết, mở biểu mẫu, thuộc tính, đợt CSV và tab tài nguyên. Kiểm tra viewport 820 px với sidebar mở/thu và màn kết quả nhập không tràn ngang toàn trang.
 
+## Tạo, sửa và xóa hồ sơ thủ công
+
+- `/profiles/new` hiển thị Họ tên và Email, tự sinh mã hồ sơ và cho thêm từng thuộc tính từ danh mục. Trên desktop, bộ chọn thuộc tính, kiểu dữ liệu và ô giá trị nằm cùng hàng.
+- `/profiles/[id]` có biểu mẫu chỉnh sửa riêng, tải hồ sơ hiện tại và gửi phần thay đổi qua `PATCH /api/v1/profiles/{id}`. Trang danh sách có thao tác sửa và xóa vĩnh viễn. Hộp thoại xác nhận xuất hiện trước khi gọi `DELETE /api/v1/profiles/{id}`.
+- Đã chạy kiểm tra định dạng, TypeScript, production build và bốn ca nghiệp vụ với adapter giả lập cho cập nhật từng phần, lỗi thuộc tính, xung đột khi xóa và mất khóa ghi. Chưa xác minh giao diện trên trình duyệt hoặc thao tác xóa trên Elasticsearch thật.
+
 ## Kết quả Bước 3
 
 Đợt thiết kế lại frontend dùng wizard tên, điều kiện và xem trước khi lưu. Giữ một kho hồ sơ Elasticsearch và một danh sách điều kiện với chế độ ALL hoặc ANY. Xem [kế hoạch giao diện theo tham chiếu CDP](frontend-redesign-cdp.md).
