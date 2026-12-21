@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  FileEdit,
   GitBranch,
   Globe,
   History,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { JourneyCanvas } from "@/components/journeys/JourneyCanvas";
 import { JourneyRuntimeActions } from "@/components/journeys/JourneyRuntimeActions";
@@ -26,7 +27,12 @@ import { Notice } from "@/components/ui/Notice";
 import { panel, primary, secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
 import type { JourneyGraph, NodeType } from "@/lib/api/journeyGraph";
-import { readJourneyProblem, type JourneyDraft } from "@/lib/api/journeys";
+import {
+  journeysApi,
+  readJourneyProblem,
+  type JourneyDraft,
+  type JourneySummary,
+} from "@/lib/api/journeys";
 import { formatInstantInTimeZone } from "@/lib/journeyTime";
 
 type Published = {
@@ -72,12 +78,17 @@ export function JourneyPublication({
   disabled: boolean;
 }) {
   const router = useRouter();
+  const client = useQueryClient();
   const confirm = useConfirm();
   const base = `/api/v1/journeys/${draft.journeyId}` as const;
   const publish = useMutation({
     mutationFn: () =>
       post<Published>(`${base}/publish`, { revision: draft.revision }),
-    onSuccess: () => router.push(`/journeys/${draft.journeyId}/published`),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["journey", draft.journeyId] });
+      void client.invalidateQueries({ queryKey: ["campaign-journeys"] });
+      router.push(`/journeys/${draft.journeyId}/published`);
+    },
   });
 
   return (
@@ -120,6 +131,31 @@ export function JourneyPublication({
 }
 
 export function JourneyPublishedView({ id }: { id: string }) {
+  const router = useRouter();
+  const client = useQueryClient();
+  const journeyKey = ["journey", id];
+  const journey = useQuery({
+    queryKey: journeyKey,
+    queryFn: () => journeysApi.get(id),
+  });
+  const openDraft = useMutation({
+    mutationFn: () => journeysApi.openDraft(id),
+    onSuccess: (draft) => {
+      client.setQueryData(["journey-draft", id], draft);
+      client.setQueryData<JourneySummary>(
+        journeyKey,
+        (current) =>
+          current && {
+            ...current,
+            hasDraft: true,
+            draftRevision: draft.revision,
+            updatedAt: draft.updatedAt,
+          },
+      );
+      void client.invalidateQueries({ queryKey: ["campaign-journeys"] });
+      router.push(`/journeys/${id}`);
+    },
+  });
   const publication = useQuery({
     queryKey: ["journey-publication", id],
     queryFn: async () =>
@@ -131,10 +167,26 @@ export function JourneyPublishedView({ id }: { id: string }) {
       title="Cấu hình đã phát hành"
       actions={
         <div className="flex flex-wrap gap-2">
-          <Link className={secondary} href={`/journeys/${id}`}>
+          <Link
+            className={secondary}
+            href={
+              journey.data
+                ? `/campaigns/${journey.data.campaignId}`
+                : "/campaigns"
+            }
+          >
             <ArrowLeft size={15} aria-hidden="true" />
-            Về chi tiết Journey
+            Về Campaign
           </Link>
+          <button
+            type="button"
+            className={primary}
+            disabled={!publication.data || openDraft.isPending}
+            onClick={() => openDraft.mutate()}
+          >
+            <FileEdit size={15} aria-hidden="true" />
+            {openDraft.isPending ? "Đang mở bản nháp…" : "Sửa bản nháp"}
+          </button>
           <Link className={secondary} href={`/journeys/${id}/runs`}>
             <History size={15} aria-hidden="true" />
             Lịch sử kỳ chạy
@@ -149,6 +201,9 @@ export function JourneyPublishedView({ id }: { id: string }) {
       )}
       {publication.error && (
         <Notice>{readJourneyProblem(publication.error).message}</Notice>
+      )}
+      {openDraft.error && (
+        <Notice>{readJourneyProblem(openDraft.error).message}</Notice>
       )}
       {publication.data && (
         <div className="space-y-4">

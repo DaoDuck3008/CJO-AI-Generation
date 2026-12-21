@@ -29,7 +29,7 @@ const actionMeta: Record<
   PAUSE: {
     label: "Tạm dừng",
     message:
-      "Tạm ngừng ghi danh và xử lý bước mới. Hạn chờ của khách được giữ nguyên.",
+      "Tạm ngừng ghi danh và xử lý các bước mới. Khách giữ nguyên tiến độ và hạn chờ để chạy tiếp khi bật lại.",
     cls: "inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-warning/30 bg-warning-soft px-3 text-sm font-medium text-warning hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
     icon: Pause,
   },
@@ -42,7 +42,7 @@ const actionMeta: Record<
   STOP: {
     label: "Dừng hẳn",
     message:
-      "Đóng ghi danh, kết thúc các lượt hoạt động và thu hồi quyền xử lý bước.",
+      "Đóng ghi danh và kết thúc các lượt đang hoạt động. Các lượt đã dừng sẽ không chạy tiếp.",
     cls: "inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-danger/30 bg-danger-soft px-3 text-sm font-medium text-danger hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
     icon: Square,
   },
@@ -115,29 +115,42 @@ export function JourneyRuntimeActions({ id }: { id: string }) {
           {status.data?.availableActions.map((action) => {
             const meta = actionMeta[action];
             const Icon = meta.icon;
+            const tooltipId =
+              action !== "RESUME" ? `journey-${id}-${action}-hint` : undefined;
             return (
-              <button
-                key={action}
-                type="button"
-                className={meta.cls}
-                disabled={change.isPending}
-                onClick={async () => {
-                  const state = status.data;
-                  if (
-                    state &&
-                    (await confirm({
-                      title: meta.label,
-                      message: meta.message,
-                      status: action === "STOP" ? "error" : "alert",
-                      confirmLabel: meta.label,
-                    }))
-                  )
-                    change.mutate({ action, state });
-                }}
-              >
-                <Icon size={14} aria-hidden="true" />
-                {meta.label}
-              </button>
+              <span key={action} className="group relative inline-flex">
+                <button
+                  aria-describedby={tooltipId}
+                  type="button"
+                  className={meta.cls}
+                  disabled={change.isPending}
+                  onClick={async () => {
+                    const state = status.data;
+                    if (
+                      state &&
+                      (await confirm({
+                        title: meta.label,
+                        message: meta.message,
+                        status: action === "STOP" ? "error" : "alert",
+                        confirmLabel: meta.label,
+                      }))
+                    )
+                      change.mutate({ action, state });
+                  }}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  {meta.label}
+                </button>
+                {tooltipId && (
+                  <span
+                    id={tooltipId}
+                    role="tooltip"
+                    className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 hidden w-56 rounded-control bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-sm group-hover:block group-focus-within:block"
+                  >
+                    {meta.message}
+                  </span>
+                )}
+              </span>
             );
           })}
         </div>

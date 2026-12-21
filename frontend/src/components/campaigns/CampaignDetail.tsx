@@ -346,7 +346,11 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
                   <tr key={journey.id}>
                     <td className={cell}>
                       <Link
-                        href={`/journeys/${journey.id}`}
+                        href={
+                          journey.hasPublished && !journey.hasDraft
+                            ? `/journeys/${journey.id}/published`
+                            : `/journeys/${journey.id}`
+                        }
                         className="inline-flex items-center gap-2 font-medium text-primary hover:underline"
                       >
                         <Route size={15} aria-hidden="true" />

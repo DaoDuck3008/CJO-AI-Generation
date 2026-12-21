@@ -18,6 +18,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { JourneyPublication } from "@/components/journeys/JourneyPublication";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
@@ -43,12 +44,23 @@ import { formatInstantInTimeZone } from "@/lib/journeyTime";
 
 export function JourneyDetail({ journeyId }: { journeyId: string }) {
   const client = useQueryClient();
+  const router = useRouter();
   const confirm = useConfirm();
 
   const journey = useQuery({
     queryKey: ["journey", journeyId],
     queryFn: () => journeysApi.get(journeyId),
   });
+
+  const openPublished = Boolean(
+    journey.data?.hasPublished && !journey.data.hasDraft,
+  );
+
+  useEffect(() => {
+    if (openPublished && !journey.isFetching && !journey.isError) {
+      router.replace(`/journeys/${journeyId}/published`);
+    }
+  }, [journey.isError, journey.isFetching, journeyId, openPublished, router]);
 
   const draft = useQuery({
     queryKey: ["journey-draft", journeyId],
@@ -87,25 +99,6 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
       );
     }
   }, [draft.data, localGraph]);
-
-  const openDraft = useMutation({
-    mutationFn: () => journeysApi.openDraft(journeyId),
-    onSuccess: (opened) => {
-      client.setQueryData(["journey-draft", journeyId], opened);
-      void client.invalidateQueries({ queryKey: ["journey", journeyId] });
-      setLocalGraph(opened.graph);
-      setLocalRevision(opened.revision);
-      const starter = opened.graph.nodes.find(
-        (n) => n.type === "SCHEDULED" || n.type === "RECURRING",
-      );
-      setSchedule(starterNodeToScheduleValue(starter, opened.graph.timeZone));
-      setConflictState(null);
-      toast.success("Đã mở bản nháp Journey");
-    },
-    onError: (error) => {
-      toast.error(readJourneyProblem(error).message);
-    },
-  });
 
   const saveDraft = useMutation({
     mutationFn: (payload: { revision: number; graph: JourneyGraph }) =>
@@ -310,6 +303,16 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
             ? readJourneyProblem(journey.error).message
             : "Không tìm thấy Journey."}
         </Notice>
+      </AdminPage>
+    );
+  }
+
+  if (openPublished) {
+    return (
+      <AdminPage title={journey.data.name}>
+        <p role="status" className="text-sm text-muted">
+          Đang mở cấu hình đã phát hành…
+        </p>
       </AdminPage>
     );
   }
@@ -557,25 +560,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
 
   return (
     <div className="p-4 lg:p-6">
-      <AdminPage
-        title={journey.data.name}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {back}
-            {!journey.data.hasDraft && (
-              <button
-                type="button"
-                className={primary}
-                disabled={openDraft.isPending}
-                onClick={() => openDraft.mutate()}
-              >
-                <FileEdit size={15} aria-hidden="true" />
-                {openDraft.isPending ? "Đang mở bản nháp…" : "Mở bản nháp"}
-              </button>
-            )}
-          </div>
-        }
-      >
+      <AdminPage title={journey.data.name} actions={back}>
         <div
           className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}
         >
@@ -591,16 +576,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
             </p>
           )
         ) : (
-          <div className={`${panel} space-y-2 p-5 text-sm`}>
-            <p className="font-semibold text-foreground">
-              Journey hiện đang chạy theo cấu hình đã phát hành
-            </p>
-            <p className="text-muted">
-              Chưa có bản nháp chỉnh sửa. Bấm <strong>Mở bản nháp</strong> để
-              tạo bản sao chỉnh sửa từ cấu hình hiện hành, hoặc xem cấu hình và
-              lịch sử kỳ chạy ở các nút phía trên.
-            </p>
-          </div>
+          <Notice>Journey chưa có bản nháp.</Notice>
         )}
       </AdminPage>
     </div>
