@@ -7,8 +7,15 @@ import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { resourceLabels } from "@/lib/api/channelResources";
 import { currentAdminItem } from "./navigation";
+import type { ReactNode } from "react";
 
-export function AdminHeader({ journeyId }: { journeyId?: string }) {
+export function AdminHeader({
+  journeyId,
+  action,
+}: {
+  journeyId?: string;
+  action?: ReactNode;
+}) {
   const pathname = usePathname();
   const journey = useQuery({
     queryKey: ["journey", journeyId],
@@ -17,9 +24,12 @@ export function AdminHeader({ journeyId }: { journeyId?: string }) {
   });
   const section = currentAdminItem(pathname);
   const isJourneyRoute = pathname.startsWith("/journeys");
+  const isProposalRoute = pathname.startsWith("/agent/proposals/");
   const effectiveSection = isJourneyRoute
     ? { href: "/campaigns", label: "Campaign" }
-    : section;
+    : isProposalRoute
+      ? { href: "/campaigns", label: "Campaign" }
+      : section;
   const isNested = effectiveSection && pathname !== effectiveSection.href;
   const resource = pathname.split("/")[2];
   const channelPage =
@@ -31,22 +41,26 @@ export function AdminHeader({ journeyId }: { journeyId?: string }) {
     : effectiveSection?.href === "/profiles"
       ? "Chỉnh sửa hồ sơ"
       : "Đợt nhập";
-  const page = isJourneyRoute
-    ? pathname.endsWith("/new")
-      ? "Tạo Journey"
-      : (journey.data?.name ?? "Chi tiết Journey")
-    : effectiveSection?.href === "/campaigns"
-      ? "Chi tiết Campaign"
-      : effectiveSection?.href === "/channel-resources"
-        ? channelPage
-        : effectiveSection?.href === "/segments"
-          ? pathname.endsWith("/new")
-            ? "Tạo mới"
-            : "Chỉnh sửa"
-          : profilePage;
+  const page = isProposalRoute
+    ? pathname.endsWith("/compare")
+      ? "So sánh đề xuất"
+      : "Đề xuất AI"
+    : isJourneyRoute
+      ? pathname.endsWith("/new")
+        ? "Tạo Journey"
+        : (journey.data?.name ?? "Chi tiết Journey")
+      : effectiveSection?.href === "/campaigns"
+        ? "Chi tiết Campaign"
+        : effectiveSection?.href === "/channel-resources"
+          ? channelPage
+          : effectiveSection?.href === "/segments"
+            ? pathname.endsWith("/new")
+              ? "Tạo mới"
+              : "Chỉnh sửa"
+            : profilePage;
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-b border-line bg-surface px-4 lg:px-6">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 lg:px-6">
       <nav
         aria-label="Đường dẫn"
         className="flex min-w-0 items-center gap-2 text-sm"
@@ -77,6 +91,7 @@ export function AdminHeader({ journeyId }: { journeyId?: string }) {
           </>
         )}
       </nav>
+      {action}
     </header>
   );
 }

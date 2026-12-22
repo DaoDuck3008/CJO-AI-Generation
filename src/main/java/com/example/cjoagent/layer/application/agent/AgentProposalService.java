@@ -32,7 +32,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class AgentProposalService {
-    private final AgentProposalRepositoryPort proporsals;
+    private final AgentProposalRepositoryPort proposals;
     private final AgentRepositoryPort conversations;
     private final AgentTurnRepositoryPort turns;
     private final CampaignService campaigns;
@@ -55,6 +55,16 @@ public class AgentProposalService {
 
     public record Applied(UUID journeyId, Long revision) {}
 
+    public record ProposalPage(List<AgentProposal.Summary> items, Long nextOffset) {}
+
+    /** Trả danh sách đề xuất để frontend phục hồi card khi mở lại chat. */
+    public ProposalPage list(UUID conversationId, int offset, int limit) {
+        var rows = proposals.listByConversation(conversationId, offset, limit + 1);
+        return new ProposalPage(
+                rows.stream().limit(limit).toList(),
+                rows.size() > limit ? (long) offset + limit : null);
+    }
+
     /** Lưu proposal gắn với lượt/tool, đảm bảo worker hết quyền không tạo bản trùng. */
     @Transactional
     public ProposalView propose(JsonNode input, AgentTurn.Claim claim, String callId) {
@@ -71,7 +81,7 @@ public class AgentProposalService {
 
         // tìm xem proposal đó đã tồn tại trong DB chưa
         var existing =
-                proporsals.findByOrigin(
+                proposals.findByOrigin(
                         claim.turn().conversationId(), claim.turn().requestId(), callId);
 
         // Có thì trả luôn
@@ -137,9 +147,9 @@ public class AgentProposalService {
         if (before != null) payload.set("baseGraph", json.valueToTree(before));
         payload.set("issues", json.valueToTree(validation.issues()));
 
-        // Lưu CSDL 
+        // Lưu CSDL
         var proposal =
-                proporsals.createProposal(
+                proposals.createProposal(
                         new AgentProposal.Draft(
                                 claim.turn().conversationId(),
                                 journey,
@@ -154,7 +164,7 @@ public class AgentProposalService {
 
     /** Trả graph đề xuất cùng lỗi kiểm tra hiện hành. */
     public ProposalView get(UUID id) {
-        return view(proporsals.findProposal(id).orElseThrow(AgentProposalService::missing));
+        return view(proposals.findProposal(id).orElseThrow(AgentProposalService::missing));
     }
 
     private ProposalView view(AgentProposal proposal) {
@@ -164,9 +174,12 @@ public class AgentProposalService {
 
     /** So sánh với snapshot gốc đã lưu, kể cả khi bản nháp hiện hành đã thay đổi. */
     public Diff diff(UUID id) {
-        var proposal = proporsals.findProposal(id).orElseThrow(AgentProposalService::missing);
-        var before = proposal.payload().get("baseGraph");
-        var after = proposal.payload().get("graph");
+        var proposal = proposals.findProposal(id).orElseThrow(AgentProposalService::missing);
+        var baseGraph = proposal.payload().get("baseGraph");
+        // Dùng cùng kiểu dữ liệu và giá trị mặc định cho snapshot và graph AI gửi.
+        JsonNode before =
+                baseGraph == null ? null : json.valueToTree(flat(reader.readGraph(baseGraph)));
+        JsonNode after = json.valueToTree(flat(reader.readGraph(proposal.payload().get("graph"))));
         boolean stale =
                 proposal.kind() == AgentProposal.Kind.UPDATE
                         && drafts.get(proposal.journeyId()).draftRevision()
@@ -194,7 +207,7 @@ public class AgentProposalService {
     /** Áp dụng proposal và ghi trạng thái cùng transaction với graph và audit. */
     @Transactional
     public Applied apply(UUID id, String requestId) {
-        var proposal = proporsals.lockProposal(id).orElseThrow(AgentProposalService::missing);
+        var proposal = proposals.lockProposal(id).orElseThrow(AgentProposalService::missing);
         if (proposal.status() == AgentProposal.Status.APPLIED) {
             return new Applied(proposal.appliedJourneyId(), proposal.appliedRevision());
         }
@@ -226,7 +239,7 @@ public class AgentProposalService {
                             .draft()
                             .revision();
         }
-        if (!proporsals.markProposalApplied(id, journeyId, revision)) {
+        if (!proposals.markProposalApplied(id, journeyId, revision)) {
             throw new IllegalStateException("Không thể cập nhật trạng thái đề xuất.");
         }
         return new Applied(journeyId, revision);

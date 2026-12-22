@@ -16,6 +16,7 @@ import com.example.cjoagent.layer.application.agent.AgentConversationService;
 import com.example.cjoagent.layer.application.agent.AgentConversationService.ConversationPage;
 import com.example.cjoagent.layer.application.agent.AgentConversationService.MessagePage;
 import com.example.cjoagent.layer.application.agent.AgentConversationService.TurnView;
+import com.example.cjoagent.layer.application.agent.AgentProposalService;
 import com.example.cjoagent.layer.domain.model.AgentConversation;
 import com.example.cjoagent.layer.domain.model.AgentTurn.Status;
 
@@ -33,6 +34,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AgentConversationController {
     private final AgentConversationService conversations;
+    private final AgentProposalService proposals;
+
+    /** Liệt kê đề xuất gắn với hội thoại để hiển thị trong chat. */
+    @GetMapping("/{id}/proposals")
+    public AgentProposalService.ProposalPage proposals(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") @Min(0) int offset,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return proposals.list(id, offset, limit);
+    }
 
     /** Tạo phiên chat để các lượt tiếp theo dùng chung lịch sử. */
     @PostMapping

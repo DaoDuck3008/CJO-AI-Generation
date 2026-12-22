@@ -1,12 +1,44 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useParams } from "next/navigation";
+import { Bot } from "lucide-react";
 import { AdminSidebar } from "./AdminSidebar";
 import { AdminHeader } from "./AdminHeader";
+import { AgentPanel, agentOpenEvent } from "@/components/agent/AgentPanel";
+import { secondary } from "@/components/ui/styles";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [conversation, setConversation] = useState("");
+  const agentButton = useRef<HTMLButtonElement>(null);
+
+  function selectConversation(id: string) {
+    setConversation(id);
+    localStorage.setItem("cjo.agent.conversation", id);
+  }
+
+  function closeAgent() {
+    setAgentOpen(false);
+    sessionStorage.removeItem("cjo.agent.open");
+    agentButton.current?.focus();
+  }
+
+  useEffect(() => {
+    if (sessionStorage.getItem("cjo.agent.open")) {
+      setConversation(localStorage.getItem("cjo.agent.conversation") ?? "");
+      setAgentOpen(true);
+    }
+    function openConversation(event: Event) {
+      const id = (event as CustomEvent<string>).detail;
+      selectConversation(id);
+      sessionStorage.setItem("cjo.agent.open", "1");
+      setAgentOpen(true);
+    }
+    window.addEventListener(agentOpenEvent, openConversation);
+    return () => window.removeEventListener(agentOpenEvent, openConversation);
+  }, []);
 
   const pathname = usePathname();
   const { id } = useParams<{ id?: string }>();
@@ -27,7 +59,32 @@ export function AdminShell({ children }: { children: ReactNode }) {
         onToggle={() => setCollapsed((value) => !value)}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <AdminHeader journeyId={journeyId} />
+        <AdminHeader
+          journeyId={journeyId}
+          action={
+            <button
+              type="button"
+              ref={agentButton}
+              className={secondary}
+              aria-expanded={agentOpen}
+              aria-controls="agent-panel"
+              aria-label="Trợ lý CJO"
+              onClick={() => {
+                if (agentOpen) closeAgent();
+                else {
+                  setConversation(
+                    localStorage.getItem("cjo.agent.conversation") ?? "",
+                  );
+                  sessionStorage.setItem("cjo.agent.open", "1");
+                  setAgentOpen(true);
+                }
+              }}
+            >
+              <Bot size={17} aria-hidden="true" />
+              <span className="hidden sm:inline">Trợ lý CJO</span>
+            </button>
+          }
+        />
         <main
           id="main"
           tabIndex={-1}
@@ -40,6 +97,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      {agentOpen && (
+        <AgentPanel
+          conversationId={conversation}
+          select={selectConversation}
+          close={closeAgent}
+          journeyId={
+            /^\/journeys\/[^/]+(?:\/|$)/.test(pathname) && id !== "new"
+              ? id
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }

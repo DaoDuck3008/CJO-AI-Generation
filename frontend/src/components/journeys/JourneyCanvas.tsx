@@ -266,6 +266,7 @@ export function JourneyCanvas({
   graph,
   onChange,
   readOnly = false,
+  inspectReadOnly = false,
   toolbar,
   footer,
   starterFields,
@@ -275,6 +276,7 @@ export function JourneyCanvas({
   graph: JourneyGraph;
   onChange?: (graph: JourneyGraph) => void;
   readOnly?: boolean;
+  inspectReadOnly?: boolean;
   toolbar?: ReactNode;
   footer?: ReactNode;
   starterFields?: ReactNode;
@@ -567,7 +569,7 @@ export function JourneyCanvas({
           nodes={flowNodes}
           edges={flowEdges}
           onNodeClick={
-            readOnly
+            readOnly && !inspectReadOnly
               ? undefined
               : (_, item) => {
                   if (item.type === "branchEnd") return;
@@ -636,12 +638,21 @@ export function JourneyCanvas({
               );
           }}
           deleteKeyCode={null}
-          minZoom={minZoom}
+          minZoom={inspectReadOnly ? 0.2 : minZoom}
           fitView
-          fitViewOptions={{ minZoom }}
+          fitViewOptions={{
+            minZoom: inspectReadOnly ? 0.2 : minZoom,
+            maxZoom: inspectReadOnly ? 1 : undefined,
+          }}
         >
           <Background />
-          <Controls showInteractive={false} fitViewOptions={{ minZoom }} />
+          <Controls
+            showInteractive={false}
+            fitViewOptions={{
+              minZoom: inspectReadOnly ? 0.2 : minZoom,
+              maxZoom: inspectReadOnly ? 1 : undefined,
+            }}
+          />
         </ReactFlow>
       </div>
       {actions && actionNode && (

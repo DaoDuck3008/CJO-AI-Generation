@@ -2,6 +2,7 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +26,34 @@ import lombok.RequiredArgsConstructor;
 public class MySqlAgentProposalRepository implements AgentProposalRepositoryPort {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+
+    /** Đọc thông tin hiển thị của đề xuất trong hội thoại. */
+    @Override
+    public List<AgentProposal.Summary> listByConversation(
+            UUID conversationId, int offset, int limit) {
+        return jdbc.query(
+                """
+                SELECT p.id, COALESCE(j.name, JSON_UNQUOTE(JSON_EXTRACT(p.proposal_payload, '$.name'))) AS name,
+                    c.name AS campaign_name, p.kind, p.status, p.created_at,
+                    COALESCE(JSON_LENGTH(p.proposal_payload, '$.issues'), 0) AS warning_count
+                FROM agent_proposals p JOIN campaigns c ON c.id=p.campaign_id
+                LEFT JOIN journeys j ON j.id=COALESCE(p.journey_id, p.applied_journey_id)
+                WHERE p.conversation_id=?
+                ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?
+                """,
+                (row, index) ->
+                        new AgentProposal.Summary(
+                                readId(row, "id"),
+                                row.getString("name"),
+                                row.getString("campaign_name"),
+                                AgentProposal.Kind.valueOf(row.getString("kind")),
+                                AgentProposal.Status.valueOf(row.getString("status")),
+                                row.getInt("warning_count"),
+                                row.getTimestamp("created_at").toInstant()),
+                conversationId.toString(),
+                limit,
+                offset);
+    }
 
     @Override
     public Optional<AgentProposal> findByOrigin(

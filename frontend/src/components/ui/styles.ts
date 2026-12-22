@@ -10,3 +10,6 @@ export const input =
 export const cell = "border-b border-line px-4 py-3 text-left align-middle";
 
 export const panel = "rounded-panel border border-line bg-surface";
+
+export const iconButton =
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:bg-neutral-soft hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";

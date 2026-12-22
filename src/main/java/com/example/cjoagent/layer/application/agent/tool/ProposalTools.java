@@ -3,6 +3,7 @@ package com.example.cjoagent.layer.application.agent.tool;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.example.cjoagent.layer.application.agent.AgentProposalService;
@@ -11,12 +12,16 @@ import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry.Tool;
 import com.example.cjoagent.layer.domain.model.AgentTurn;
 import com.fasterxml.jackson.databind.JsonNode;
 
-import lombok.RequiredArgsConstructor;
-
 @Component
-@RequiredArgsConstructor
 public class ProposalTools {
     private final AgentProposalService proposals;
+    private final String frontendUrl;
+
+    public ProposalTools(
+            AgentProposalService proposals, @Value("${cjo.frontend-url}") String frontendUrl) {
+        this.proposals = proposals;
+        this.frontendUrl = frontendUrl.replaceAll("/+$", "");
+    }
 
     /** Công bố cấu trúc đề xuất; ngữ cảnh lượt được worker cung cấp. */
     List<Tool> definitions() {
@@ -45,6 +50,20 @@ public class ProposalTools {
     }
 
     Object propose(JsonNode input, AgentTurn.Claim claim, String callId) {
-        return proposals.propose(input, claim, callId);
+        var result = proposals.propose(input, claim, callId);
+        String proposalUrl = frontendUrl + "/agent/proposals/" + result.proposal().id();
+        return Map.of(
+                "proposalId",
+                result.proposal().id(),
+                "kind",
+                result.proposal().kind(),
+                "status",
+                result.proposal().status(),
+                "issues",
+                result.validation().issues().stream().limit(10).toList(),
+                "proposalUrl",
+                proposalUrl,
+                "comparisonUrl",
+                proposalUrl + "/compare");
     }
 }

@@ -18,6 +18,15 @@ public record AgentProposal(
         Instant appliedAt,
         UUID appliedJourneyId,
         Long appliedRevision) {
+    public record Summary(
+            UUID id,
+            String name,
+            String campaignName,
+            Kind kind,
+            Status status,
+            int warningCount,
+            Instant createdAt) {}
+
     public enum Kind {
         CREATE,
         UPDATE

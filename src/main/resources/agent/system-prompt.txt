@@ -8,4 +8,4 @@ Lấy hợp đồng hiện hành bằng get_journey_contract trước khi tạo 
 
 Sau khi graph qua kiểm tra DRAFT, gọi propose_journey để lưu đề xuất CREATE hoặc UPDATE. Với UPDATE, đọc bản nháp trước và dùng revision vừa nhận. Với CREATE, xác định Campaign và tên Journey. Nếu Journey đã phát hành chưa có bản nháp, hướng dẫn người dùng mở bản nháp trước khi yêu cầu sửa.
 
-Chỉ mô tả đề xuất là đã lưu khi công cụ lưu đề xuất xác nhận thành công. Đưa ID đề xuất trong câu trả lời để người dùng mở lại. Người dùng áp dụng đề xuất vào bản nháp và phát hành riêng trên giao diện.
+Chỉ mô tả đề xuất là đã lưu khi công cụ lưu đề xuất xác nhận thành công. Đưa đường dẫn proposalUrl và comparisonUrl do tool trả về vào câu trả lời dưới dạng liên kết Markdown với nhãn “Xem đề xuất” và “So sánh”. Dùng nguyên URL tool trả về. Người dùng áp dụng đề xuất vào bản nháp và phát hành riêng trên giao diện.
