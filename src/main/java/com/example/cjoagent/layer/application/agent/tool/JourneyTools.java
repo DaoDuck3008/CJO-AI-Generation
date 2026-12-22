@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,8 @@ import com.example.cjoagent.layer.application.service.JourneyDraftService;
 import com.example.cjoagent.layer.application.service.JourneyGraphJsonReader;
 import com.example.cjoagent.layer.application.service.JourneyGraphValidator;
 import com.example.cjoagent.layer.application.service.JourneyPublicationService;
+import com.example.cjoagent.layer.application.service.JourneyRequestException;
+import com.example.cjoagent.layer.domain.model.AgentTurn;
 import com.example.cjoagent.layer.domain.model.Journey;
 import com.example.cjoagent.layer.domain.model.JourneyGraph;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation;
@@ -53,13 +56,16 @@ public class JourneyTools {
     private final JourneyGraphValidator validator;
     private final JourneyGraphJsonReader reader;
     private final String contract;
+    private final String frontendUrl;
 
     public JourneyTools(
             JourneyDraftService drafts,
             JourneyPublicationService publication,
             JourneyGraphValidator validator,
-            JourneyGraphJsonReader reader)
+            JourneyGraphJsonReader reader,
+            @Value("${cjo.frontend-url}") String frontendUrl)
             throws IOException {
+        this.frontendUrl = frontendUrl.replaceAll("/+$", "");
         this.drafts = drafts;
         this.publication = publication;
         this.validator = validator;
@@ -111,7 +117,46 @@ public class JourneyTools {
                         "preview_journey",
                         "Xem lỗi graph và số hồ sơ khớp Segment của graph chưa lưu.",
                         Map.of("graph", GRAPH),
-                        this::previewJourney));
+                        this::previewJourney),
+                new Tool(
+                        "check_publish_readiness",
+                        "Kiểm tra bản nháp đã lưu của một Journey có phát hành được lúc này"
+                                + " không, kèm lý do. Không phát hành.",
+                        Map.of("journeyId", Parameter.uuid("ID Journey.", true)),
+                        this::checkReadiness),
+                new Tool(
+                        "open_journey_draft",
+                        "Mở bản nháp để sửa Journey đã phát hành, cấu hình đang chạy giữ nguyên."
+                                + " Chỉ gọi sau khi người dùng đồng ý.",
+                        Map.of("journeyId", Parameter.uuid("ID Journey.", true)),
+                        input -> {
+                            throw new IllegalStateException("Cần ngữ cảnh lượt chat.");
+                        }));
+    }
+
+    /** Mở hoặc dùng lại bản nháp, audit theo request của lượt chat. */
+    Object openDraft(JsonNode input, AgentTurn.Claim claim) {
+        if (claim == null) {
+            throw JourneyRequestException.invalid("context", "Cần lượt chat để mở bản nháp.");
+        }
+        var id = UUID.fromString(input.get("journeyId").asText());
+        var draft = drafts.openDraft(id, claim.turn().requestId().toString());
+        return new OpenedDraft(id, draft.revision(), journeyUrl(id));
+    }
+
+    private Object checkReadiness(JsonNode input) {
+        var id = UUID.fromString(input.get("journeyId").asText());
+        var result = publication.readiness(id);
+        return new ReadinessView(
+                result.blockers().isEmpty(),
+                result.blockers(),
+                result.issues().stream().limit(10).toList(),
+                result.matchedProfiles(),
+                journeyUrl(id));
+    }
+
+    private String journeyUrl(UUID id) {
+        return frontendUrl + "/journeys/" + id;
     }
 
     private Object searchJourneys(JsonNode input) {
@@ -167,6 +212,15 @@ public class JourneyTools {
             Long revision,
             UUID publicationId,
             GraphView graph) {}
+
+    private record OpenedDraft(UUID journeyId, long revision, String journeyUrl) {}
+
+    private record ReadinessView(
+            boolean ready,
+            List<String> blockers,
+            List<JourneyPublicationService.Issue> issues,
+            Long matchedProfiles,
+            String journeyUrl) {}
 
     private record Preview(JourneyGraphValidation validation, Long matchedProfiles) {}
 }

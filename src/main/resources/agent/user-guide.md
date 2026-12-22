@@ -1,0 +1,86 @@
+# Hướng dẫn sử dụng CJO
+
+## tong-quan
+
+CJO giúp tự động chăm sóc khách hàng theo một hành trình (Journey): chọn nhóm khách, chọn lúc bắt đầu, rồi xếp các bước như gửi tin, chờ, kiểm tra.
+
+Thứ tự làm việc:
+
+1. Có hồ sơ khách hàng (mục **Hồ sơ** hoặc **Nhập CSV**).
+2. Tạo **Segment** để gom nhóm khách cần chăm sóc.
+3. Chuẩn bị mẫu tin trong **Tài nguyên gửi**.
+4. Tạo **Journey** trong một **Campaign**.
+5. Sắp xếp các bước và **Lưu bản nháp**.
+6. **Kiểm tra sơ đồ**, rồi **Phát hành**.
+7. Theo dõi trong **Lịch sử kỳ chạy**.
+
+Bản nháp là bản đang soạn, chưa chạy. Chỉ bản đã phát hành mới chạy và gửi tin.
+
+## khach-hang
+
+- **Hồ sơ**: xem khách hàng, **Thêm hồ sơ** để nhập từng người, **Nhập CSV** để nhập cả danh sách (tải tệp, xem trước, rồi xác nhận).
+- **Thuộc tính**: các thông tin của khách dùng để lọc. **Thêm thuộc tính** khi cần thông tin mới.
+- **Segment**: nhóm khách theo điều kiện. Các bước: đặt thông tin, thêm điều kiện lọc (**Thêm điều kiện**), **Xem trước** để xem ai khớp, rồi **Lưu Segment**.
+
+## mau-tin
+
+Vào **Tài nguyên gửi**. Cần có kết nối gửi (Email hoặc ZNS), sau đó tạo mẫu tin: đặt tên, soạn nội dung, **Thêm biến** cho phần thay theo từng khách, xem phần **Xem trước**, rồi **Lưu mẫu**. Gửi ZNS thật hiện chưa dùng được.
+
+## tao-journey
+
+Cách 1, tự tạo: vào **Campaign**, bấm **Tạo Journey mới**, rồi đi qua 5 bước: chọn hoặc tạo Campaign, đặt tên Journey, chọn Segment, đặt lịch, xem lại và lưu.
+
+Cách 2, nhờ trợ lý: mô tả điều bạn muốn, ví dụ "gửi email nhắc bảo dưỡng lúc 9 giờ sáng thứ Hai cho khách sắp đến hạn". Trợ lý soạn một đề xuất để bạn xem.
+
+## de-xuat
+
+Đề xuất của trợ lý chưa thay đổi gì trên Journey. Mở đề xuất để xem sơ đồ và các cảnh báo, hoặc **So sánh** với bản nháp hiện tại. Ưng ý thì bấm **Áp dụng vào bản nháp**. Muốn đổi thì nói với trợ lý để soạn đề xuất khác. Xem lại mọi đề xuất ở mục **Đề xuất AI**.
+
+Đề xuất không áp dụng được khi bản nháp đã thay đổi sau lúc đề xuất được tạo. Khi đó nhờ trợ lý soạn lại.
+
+## sua-journey
+
+Mở Journey ở trạng thái bản nháp:
+
+- **Thêm bước** để thêm bước mới. Bấm vào một bước để xem và chỉnh sửa. Nối bước bằng cách kéo từ điểm ra của bước này sang bước kia.
+- Lịch bắt đầu chỉnh trong bước bắt đầu. **Xem các kỳ sắp tới** để kiểm tra, rồi **Áp dụng lịch vào sơ đồ**.
+- **Kiểm tra sơ đồ** để tìm chỗ còn thiếu.
+- **Lưu bản nháp**. Chưa lưu thì không phát hành được.
+
+Journey đã phát hành muốn sửa thì cần bản nháp: mở cấu hình đã phát hành, bấm **Tạo bản nháp để sửa**. Bản đang chạy không đổi cho tới khi bạn phát hành bản mới. Segment của một Journey đã tạo hiện chưa đổi được trên màn hình sửa, hãy nhờ trợ lý đề xuất.
+
+## cac-buoc
+
+Tên trong ngoặc là tên hiện trên bảng **Thêm bước**.
+
+- **Bắt đầu theo lịch** (STARTER): chạy một lần vào thời điểm đã chọn.
+- **Bắt đầu định kỳ** (STARTER · RECURRING): lặp hằng ngày, hằng tuần hoặc hằng tháng.
+- **Email**, **ZNS**: gửi tin theo mẫu đã chọn.
+- **Chờ theo thời lượng** (WAIT DURATION): chờ một khoảng, ví dụ 2 ngày.
+- **Chờ tới thời điểm** (WAIT UNTIL TIME): chờ đến đúng ngày giờ.
+- **Kiểm tra điều kiện** (CHECK CONDITION): chia khách theo thông tin hồ sơ. Khách đi theo nhánh khớp đầu tiên, không khớp nhánh nào thì theo nhánh **Mặc định**.
+- **Kiểm tra tương tác** (CHECK INTERACTION): xét khách phản hồi thế nào với tin đã gửi trước đó, rồi chia hai nhánh **Đúng** và **Sai**. Ô **Sự kiện** có ba lựa chọn: EMAIL_CLICKED là khách bấm link trong email; BUSINESS_CONFIRMED là khách đã được xác nhận hoàn tất việc cần làm; SEND_RESULT là kết quả gửi tin, chọn thêm SUCCESS (thành công) hoặc FAILED (thất bại).
+
+Nên đặt một bước chờ trước khi kiểm tra tương tác, để khách có thời gian phản hồi.
+
+## phat-hanh
+
+Trên bản nháp đã lưu, bấm **Phát hành** và xác nhận. Sau khi phát hành, Journey chạy theo lịch và có thể gửi tin thật.
+
+Không phát hành được thường do:
+
+- Bản nháp còn thay đổi chưa lưu.
+- Journey đang chạy bản cũ: mở cấu hình đã phát hành và **Dừng hẳn** trước.
+- Còn khách đang chạy dở.
+- Sơ đồ còn thiếu, ví dụ nhánh chưa nối, bước gửi chưa chọn mẫu.
+- Không có khách nào khớp Segment.
+
+## van-hanh
+
+Ở màn hình cấu hình đã phát hành:
+
+- **Tạm dừng**: ngừng ghi danh và ngừng bước mới, khách giữ nguyên tiến độ.
+- **Bật lại**: cho chạy tiếp.
+- **Dừng hẳn**: kết thúc các lượt đang chạy, không chạy tiếp được.
+- **Bắt đầu ngay** hoặc **Cho khách qua chờ**: chạy sớm, có thể gửi tin ngay. Chỉ hiện khi bộ thực thi đang bật.
+- **Lịch sử kỳ chạy**: xem từng kỳ, bao nhiêu khách đang chạy, hoàn tất, lỗi.

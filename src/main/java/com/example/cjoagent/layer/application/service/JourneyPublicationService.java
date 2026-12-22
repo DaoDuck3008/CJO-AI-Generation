@@ -2,6 +2,7 @@ package com.example.cjoagent.layer.application.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,11 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class JourneyPublicationService {
+    private static final String STOP_FIRST = "Dừng Journey trước khi phát hành lại.";
+    private static final String STILL_RUNNING = "Journey còn khách đang chạy.";
+    private static final String EMPTY_AUDIENCE = "Không có hồ sơ khớp với đối tượng đã chọn.";
+    private static final String INVALID_GRAPH = "Sửa các lỗi sơ đồ trước khi phát hành.";
+
     private final JourneyDraftService drafts;
     private final JourneyRepositoryPort journeys;
     private final JourneyGraphRepositoryPort graphs;
@@ -55,6 +61,52 @@ public class JourneyPublicationService {
     /** Đếm hồ sơ duy nhất khớp các Segment của một graph đề xuất chưa lưu. */
     public long previewAudienceTotal(JourneyGraph graph) {
         return index.matchAny(encode(expressions(graph)), null, 1).total();
+    }
+
+    /** Kết quả xét bản nháp đã lưu có phát hành được tại thời điểm hỏi hay không. */
+    public record Readiness(
+            long revision, List<String> blockers, List<Issue> issues, Long matchedProfiles) {}
+
+    public record Issue(String step, String message) {}
+
+    /** Gom mọi lý do chặn của {@link #publish} mà không ghi dữ liệu. */
+    public Readiness readiness(UUID id) {
+        var draft = drafts.getDraft(id);
+        var graph = draft.graph();
+        var blockers = new ArrayList<String>();
+        var journey = drafts.get(id);
+        if (!publishable(journey.status())) {
+            blockers.add(STOP_FIRST);
+        }
+        if (runtime.hasInProgress(id)) {
+            blockers.add(STILL_RUNNING);
+        }
+
+        var validation = validator.validate(graph, JourneyGraphValidation.Mode.PUBLISH);
+        Long matched = null;
+        if (validation.valid()) {
+            matched = previewAudienceTotal(graph);
+            if (matched == 0) {
+                blockers.add(EMPTY_AUDIENCE);
+            }
+        } else {
+            blockers.add(INVALID_GRAPH);
+        }
+
+        var labels =
+                graph.nodes().stream()
+                        .collect(Collectors.toMap(JourneyGraph.Node::id, JourneyGraph.Node::label));
+        var issues =
+                validation.issues().stream()
+                        .map(
+                                issue ->
+                                        new Issue(
+                                                issue.nodeId() == null
+                                                        ? null
+                                                        : labels.get(issue.nodeId()),
+                                                issue.message()))
+                        .toList();
+        return new Readiness(draft.revision(), blockers, issues, matched);
     }
 
     public Audience previewAudience(UUID id, long revision, String cursor, String key, int limit) {
@@ -119,7 +171,7 @@ public class JourneyPublicationService {
             throw new JourneyRequestException(
                     JourneyRequestException.Kind.UNPROCESSABLE,
                     "JOURNEY_AUDIENCE_EMPTY",
-                    "Không có hồ sơ khớp với đối tượng đã chọn.",
+                    EMPTY_AUDIENCE,
                     Map.of());
         }
 
@@ -135,8 +187,8 @@ public class JourneyPublicationService {
                     if (locked.draftRevision() != revision || !locked.hasDraft()) {
                         throw conflict("Bản nháp đã thay đổi.");
                     }
-                    if (!"DRAFT".equals(locked.status()) && !"INACTIVE".equals(locked.status())) {
-                        throw conflict("Dừng Journey trước khi phát hành lại.");
+                    if (!publishable(locked.status())) {
+                        throw conflict(STOP_FIRST);
                     }
                     snapshot.keySet().stream()
                             .sorted()
@@ -190,7 +242,7 @@ public class JourneyPublicationService {
                                             })
                                     .toList();
                     if (runtime.hasInProgress(id)) {
-                        throw conflict("Journey còn khách đang chạy.");
+                        throw conflict(STILL_RUNNING);
                     }
                     var publicationId = UUID.randomUUID();
                     var publishedAt = java.sql.Timestamp.from(clock.instant());
@@ -263,6 +315,10 @@ public class JourneyPublicationService {
                 });
     }
 
+    private static boolean publishable(String status) {
+        return "DRAFT".equals(status) || "INACTIVE".equals(status);
+    }
+
     private Journey.Draft draft(UUID id, long revision) {
         var draft = drafts.getDraft(id);
         if (draft.revision() != revision) {
@@ -277,7 +333,7 @@ public class JourneyPublicationService {
             throw new JourneyRequestException(
                     JourneyRequestException.Kind.UNPROCESSABLE,
                     "JOURNEY_GRAPH_INVALID",
-                    "Sửa các lỗi sơ đồ trước khi phát hành.",
+                    INVALID_GRAPH,
                     Map.of("issues", validation.issues()));
         }
         return validation;

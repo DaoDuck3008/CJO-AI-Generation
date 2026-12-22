@@ -1,6 +1,6 @@
 # Phase 07 · Bước 7 — Chỉnh sửa đề xuất và hỗ trợ người dùng
 
-**Trạng thái — Đề xuất.** Chưa sửa source. Lập ngày 22/12/2026. [Tổng quan](../07-agent-tool-calling.md)
+**Trạng thái — Đang thực hiện.** Lập ngày 22/12/2026. Đợt 1 (mục 4b, 4c) đã triển khai. [Tổng quan](../07-agent-tool-calling.md)
 
 ## Mục tiêu
 
@@ -93,3 +93,14 @@ Cập nhật [bước 4](04-proposals-and-apply.md), [bước 5](05-assistant-ui
 - Áp dụng phiên bản cũ bị từ chối; áp dụng lặp trả cùng kết quả.
 - Đề xuất đã áp dụng, đã cũ hoặc thuộc hội thoại khác không sửa được.
 - `format:check` và `mvn verify` đạt ở cuối. Kiểm thử khác do agent tự quyết định.
+
+## Kết quả triển khai
+
+### Đợt 1 — 22/12/2026
+
+- `JourneyPublicationService.readiness` gom các lý do chặn phát hành, dùng chung điều kiện và thông báo với `publish`.
+- `JourneyTools` thêm `check_publish_readiness` và `open_journey_draft`. `AgentToolRegistry` truyền ngữ cảnh lượt chat cho tool ghi bản nháp.
+- `GuideTools` thêm `get_user_guide`, đọc `agent/user-guide.md` theo chủ đề.
+- `system-prompt.txt` thêm quy tắc trả lời người không chuyên, hỏi trước khi mở bản nháp, không tự phát hành.
+- Kiểm chứng: `mvn spotless:apply` và `mvn verify` đạt. Repo không có test nên chưa chạy thử ba tool và chưa hỏi thử model thật.
+- Còn lại: ô **Sự kiện** và bảng **Thêm bước** trên giao diện vẫn hiện tên tiếng Anh dạng mã. Hướng dẫn đang ghi theo đúng tên đó, đổi giao diện thì sửa cùng `user-guide.md`.

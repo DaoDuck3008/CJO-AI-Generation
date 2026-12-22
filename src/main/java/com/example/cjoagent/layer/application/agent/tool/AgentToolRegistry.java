@@ -26,21 +26,25 @@ public class AgentToolRegistry {
     private final ObjectMapper json;
     private final Map<String, Tool> tools = new LinkedHashMap<>();
     private final ProposalTools proposals;
+    private final JourneyTools journeys;
 
     public AgentToolRegistry(
             ObjectMapper json,
             CatalogTools catalog,
             JourneyTools journeys,
             JourneyRunTools runs,
-            ProposalTools proposals) {
+            ProposalTools proposals,
+            GuideTools guide) {
         this.json = json;
         this.proposals = proposals;
+        this.journeys = journeys;
         var definitions =
                 Stream.of(
                                 catalog.definitions(),
                                 journeys.definitions(),
                                 runs.definitions(),
-                                proposals.definitions())
+                                proposals.definitions(),
+                                guide.definitions())
                         .flatMap(List::stream)
                         .toList();
         for (Tool tool : definitions) {
@@ -107,10 +111,13 @@ public class AgentToolRegistry {
 
         // thực thi theo tool được gọi
         try {
+            // Tool ghi dữ liệu cần ngữ cảnh lượt chat do backend xác lập.
             Object result =
-                    "propose_journey".equals(name)
-                            ? proposals.propose(input, claim, callId)
-                            : tool.handler().apply(input);
+                    switch (name) {
+                        case "propose_journey" -> proposals.propose(input, claim, callId);
+                        case "open_journey_draft" -> journeys.openDraft(input, claim);
+                        default -> tool.handler().apply(input);
+                    };
             return json.valueToTree(Map.of("ok", true, "data", result));
         } catch (SegmentService.NotFound | ProfileImports.Missing ex) {
             return error("RESOURCE_NOT_FOUND", "Không tìm thấy tài nguyên phù hợp.");
