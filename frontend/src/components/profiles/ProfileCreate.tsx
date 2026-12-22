@@ -7,6 +7,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { toast } from "react-toastify";
 import { Notice } from "@/components/ui/Notice";
 import { input, panel, primary, secondary } from "@/components/ui/styles";
+import { CancelButton } from "@/components/ui/CancelButton";
+import { useUnsavedWarning } from "@/components/ui/useUnsavedWarning";
 import { profileApi, problem, type Field } from "@/lib/api/profiles";
 import { normalizeAttributes } from "@/lib/fieldValues";
 import { ProfileAttributeRow, type AttributeRow } from "./ProfileAttributeRow";
@@ -78,6 +80,8 @@ function CreateForm({
   );
   const [issue, setIssue] = useState<{ field?: string; message: string }>();
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty);
   const externalId = useRef<string | null>(null);
   const available = additionalFields.filter(
     (field) => !rows.some((row) => row.code === field.code),
@@ -130,7 +134,7 @@ function CreateForm({
   }
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onChange={() => setDirty(true)}>
       <fieldset disabled={saving} className="min-w-0 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid content-start gap-1.5 text-sm font-medium">
@@ -219,9 +223,12 @@ function CreateForm({
           !["full_name", "email", ...rows.map((row) => row.code)].includes(
             issue.field ?? "",
           ) && <Notice>{issue.message}</Notice>}
-        <button type="submit" className={primary} disabled={saving}>
-          {saving ? "Đang lưu…" : "Tạo hồ sơ"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className={primary} disabled={saving}>
+            {saving ? "Đang lưu…" : "Tạo hồ sơ"}
+          </button>
+          <CancelButton href="/profiles" dirty={dirty} />
+        </div>
       </fieldset>
     </form>
   );

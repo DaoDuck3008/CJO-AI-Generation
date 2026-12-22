@@ -1,13 +1,21 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { Mail, MessageSquare, Plug, RotateCcw } from "lucide-react";
+import { Copy, Mail, MessageSquare, Plug, RotateCcw } from "lucide-react";
+import { DeleteButton } from "@/components/ui/DeleteButton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useState } from "react";
 import { Pagination } from "@/components/admin/Pagination";
 import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, panel, secondary } from "@/components/ui/styles";
+import {
+  cell,
+  input,
+  panel,
+  secondary,
+  squareButton,
+} from "@/components/ui/styles";
 import {
   channelApi,
   connectionStatus,
@@ -22,6 +30,7 @@ export function ResourceList({ resource }: { resource: Resource }) {
   const isConnection = resource === "connections";
   const channel = resource === "zns" ? "ZNS" : "EMAIL";
   const base = `/channel-resources/${resource}`;
+  const cache = useQueryClient();
   const connections = useQuery({
     queryKey: ["channel-connections"],
     queryFn: channelApi.connections,
@@ -192,7 +201,7 @@ export function ResourceList({ resource }: { resource: Resource }) {
           </button>
         </div>
       ) : loading ? (
-        <p className="p-4 text-sm text-muted">Đang tải…</p>
+        <Skeleton label="Đang tải…" />
       ) : matches.length === 0 ? (
         <p className="p-4 text-sm text-muted">Không có kết quả phù hợp.</p>
       ) : (
@@ -212,6 +221,7 @@ export function ResourceList({ resource }: { resource: Resource }) {
                           "Phiên bản",
                         ]),
                     "Trạng thái",
+                    "Thao tác",
                   ].map((label) => (
                     <th scope="col" className={cell} key={label}>
                       {label}
@@ -256,6 +266,37 @@ export function ResourceList({ resource }: { resource: Resource }) {
                         ) : (
                           "—"
                         )}
+                      </td>
+                      <td className={cell}>
+                        <div className="flex gap-2">
+                          {!isConnection && (
+                            <Link
+                              className={squareButton}
+                              href={`${base}/new?from=${row.id}`}
+                              title="Nhân bản"
+                              aria-label={`Nhân bản ${row.name}`}
+                            >
+                              <Copy size={15} aria-hidden="true" />
+                            </Link>
+                          )}
+                          <DeleteButton
+                            name={`“${row.name}”`}
+                            remove={() =>
+                              isConnection
+                                ? channelApi.deleteConnection(row.id)
+                                : channelApi.deleteTemplate(row.id)
+                            }
+                            onRemoved={() =>
+                              void cache.invalidateQueries({
+                                queryKey: [
+                                  isConnection
+                                    ? "channel-connections"
+                                    : "channel-templates",
+                                ],
+                              })
+                            }
+                          />
+                        </div>
                       </td>
                     </tr>
                   );

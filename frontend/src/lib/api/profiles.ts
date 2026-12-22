@@ -38,6 +38,11 @@ export type ImportBatch = {
   ignoredColumns: string[];
   status: "PREVIEW" | "QUEUED" | "COMPLETED";
   lastError: string | null;
+  createdAt: string;
+  fileName: string | null;
+  totalRows: number;
+  succeededRows: number;
+  invalidRows: number;
 };
 export type ImportRow = {
   number: number;
@@ -84,8 +89,18 @@ export const profileApi = {
     apiRequest<void>(`${root}/${id}`, { method: "DELETE" }),
   imports: () => json<ImportBatch[]>(`${root}/imports`),
   batch: (id: string) => json<ImportBatch>(`${root}/imports/${id}`),
-  rows: (id: string, after: number) =>
-    json<Page<ImportRow, number>>(`${root}/imports/${id}/rows?after=${after}`),
+  rows: (id: string, after: number, invalidOnly = false) =>
+    json<Page<ImportRow, number>>(
+      `${root}/imports/${id}/rows?after=${after}${invalidOnly ? "&status=INVALID" : ""}`,
+    ),
+  updateField: (id: number, input: { label: string; required: boolean }) =>
+    json<Field>(`${root}/fields/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  removeField: (id: number) =>
+    apiRequest<void>(`${root}/fields/${id}`, { method: "DELETE" }),
   confirm: (id: string) =>
     json<ImportBatch>(`${root}/imports/${id}/confirm`, { method: "POST" }),
   seed: () => json<ImportBatch>(`${root}/imports/seed`, { method: "POST" }),

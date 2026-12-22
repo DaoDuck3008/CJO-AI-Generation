@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -37,6 +38,9 @@ public class ChannelResources {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final ProfileService profiles;
+    private final ResourceUsage usage;
+    private final Environment environment;
+    private final JourneyEmailSettings emailSettings;
 
     public enum Channel {
         EMAIL,
@@ -80,6 +84,70 @@ public class ChannelResources {
     public record Value(String name, String value, String issue) {}
 
     public record Preview(String title, String body, List<Value> values) {}
+
+    public record CheckItem(String label, boolean ok, String detail) {}
+
+    public record ConnectionCheck(boolean ready, List<CheckItem> items) {}
+
+    /** Chỉ Email qua Resend có đường gửi thật. */
+    static boolean liveSupported(Connection connection) {
+        return connection.channel() == Channel.EMAIL
+                && "RESEND".equalsIgnoreCase(connection.provider());
+    }
+
+    /** Kiểm tra cấu hình tại chỗ, không gọi nhà cung cấp và không trả giá trị secret. */
+    public ConnectionCheck check(long id) {
+        var connection = connection(id);
+        if (connection.demo()) {
+            return new ConnectionCheck(
+                    true, List.of(new CheckItem("Chế độ", true, "Giả lập, không gửi ra ngoài.")));
+        }
+        if (!liveSupported(connection)) {
+            return new ConnectionCheck(
+                    false,
+                    List.of(
+                            new CheckItem(
+                                    "Nhà cung cấp",
+                                    false,
+                                    "Hiện chỉ Email qua RESEND gửi thật được.")));
+        }
+        var ref = Objects.toString(connection.secretRef(), "RESEND_API_KEY");
+        var allowedName = ref.matches("RESEND_API_KEY(?:_[A-Z0-9_]{1,100})?");
+        var key = allowedName ? environment.getProperty(ref, "") : "";
+        if (key.isBlank() && "RESEND_API_KEY".equals(ref)) {
+            key = environment.getProperty("resend.api-key", "");
+        }
+        var items =
+                List.of(
+                        new CheckItem(
+                                "Tên biến khóa", allowedName, "Cần bắt đầu bằng RESEND_API_KEY."),
+                        new CheckItem(
+                                "Khóa API", !key.isBlank(), "Biến " + ref + " phải có giá trị."),
+                        new CheckItem(
+                                "Cho phép gửi thật", emailSettings.live(), "Bật resend.enabled."),
+                        new CheckItem(
+                                "Địa chỉ gửi",
+                                !emailSettings.from().isBlank(),
+                                "Khai báo resend.from."));
+        return new ConnectionCheck(items.stream().allMatch(CheckItem::ok), items);
+    }
+
+    /** Xóa kết nối khi không còn mẫu, Journey hay lịch sử gửi tham chiếu. */
+    @Transactional
+    public void deleteConnection(long id) {
+        connection(id);
+        ResourceUsage.requireUnused(usage.connector(id));
+        jdbc.update("DELETE FROM channel_connectors WHERE id=?", id);
+    }
+
+    /** Xóa mẫu cùng mọi phiên bản khi chưa được Journey hay lịch sử gửi dùng. */
+    @Transactional
+    public void deleteTemplate(long id) {
+        template(id, null);
+        ResourceUsage.requireUnused(usage.template(id));
+        jdbc.update("DELETE FROM template_versions WHERE template_id=?", id);
+        jdbc.update("DELETE FROM message_templates WHERE id=?", id);
+    }
 
     /** Đọc cấu hình và suy ra trạng thái từ chế độ demo và tên biến môi trường đã khai báo. */
     public List<Connection> connections() {

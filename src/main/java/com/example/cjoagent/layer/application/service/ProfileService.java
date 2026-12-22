@@ -21,10 +21,12 @@ import com.example.cjoagent.layer.domain.model.SegmentFilter;
 public class ProfileService {
     private final ProfileImports repository;
     private final ProfileIndex index;
+    private final ResourceUsage usage;
 
-    public ProfileService(ProfileImports repository, ProfileIndex index) {
+    public ProfileService(ProfileImports repository, ProfileIndex index, ResourceUsage usage) {
         this.repository = repository;
         this.index = index;
+        this.usage = usage;
     }
 
     /** Đọc các CDPField đang hoạt động để tạo hồ sơ và kiểm tra dữ liệu nhập. */
@@ -183,6 +185,54 @@ public class ProfileService {
         var fields = repository.fields(false);
         index.ensureMapping(fields);
         return page(index.match(mode, conditions, after, limit + 1), fields, limit);
+    }
+
+    /** Đếm toàn bộ hồ sơ khớp điều kiện. */
+    public long count(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions) {
+        index.ensureMapping(repository.fields(false));
+        return index.matchAny(List.of(new ProfileIndex.Filter(mode, conditions)), null, 1).total();
+    }
+
+    /** Đổi tên hiển thị và cờ bắt buộc. Mã và kiểu được giữ vì dữ liệu ES phụ thuộc vào chúng. */
+    public CdpField updateField(long id, String label, boolean required) {
+        if (label == null || label.isBlank() || label.strip().length() > 120) {
+            throw new Invalid("label", "Tên field cần từ 1 đến 120 ký tự.");
+        }
+        return manualWrite(
+                work -> {
+                    var field = activeField(id);
+                    if (field.code().equals("full_name") && !required) {
+                        throw new Invalid("required", "Họ tên luôn là thuộc tính bắt buộc.");
+                    }
+                    if (required && !field.required()) {
+                        index.ensureMapping(repository.fields(false));
+                        if (!index.list(null, 1).isEmpty()) {
+                            throw new Conflict("Chỉ đặt bắt buộc khi kho hồ sơ đang trống.");
+                        }
+                    }
+                    repository.updateField(id, label.strip(), required);
+                    return activeField(id);
+                });
+    }
+
+    /** Ngừng dùng thuộc tính không còn được tham chiếu. Giá trị đã lưu trong ES được giữ. */
+    public void removeField(long id) {
+        manualWrite(
+                work -> {
+                    if (List.of("full_name", "email", "phone").contains(activeField(id).code())) {
+                        throw new Conflict("Không thể xóa thuộc tính hệ thống.");
+                    }
+                    ResourceUsage.requireUnused(usage.field(id));
+                    repository.deactivateField(id);
+                    return true;
+                });
+    }
+
+    private CdpField activeField(long id) {
+        return fields().stream()
+                .filter(field -> field.id() == id)
+                .findFirst()
+                .orElseThrow(ProfileImports.Missing::new);
     }
 
     /** Dùng phần tử đọc dư để biết có trang sau. Cursor là ID của hồ sơ cuối được trả. */

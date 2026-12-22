@@ -1,5 +1,6 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,11 +13,15 @@ public interface ProfileImports {
 
     CdpField addField(String code, String label, CdpField.Type type, boolean required);
 
+    void updateField(long id, String label, boolean required);
+
+    void deactivateField(long id);
+
     Batch batch(UUID id);
 
     List<Batch> recent();
 
-    List<Row> rows(UUID id, int after, int limit);
+    List<Row> rows(UUID id, int after, int limit, String status);
 
     void save(Batch batch, List<Row> rows);
 
@@ -50,7 +55,12 @@ public interface ProfileImports {
             String schemaKey,
             String status,
             String lastError,
-            boolean ready) {}
+            boolean ready,
+            Instant createdAt,
+            String fileName,
+            int totalRows,
+            int succeededRows,
+            int invalidRows) {}
 
     record Row(
             UUID importId,

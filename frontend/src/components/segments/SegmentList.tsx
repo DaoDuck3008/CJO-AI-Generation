@@ -1,20 +1,41 @@
 "use client";
 
-import { Filter, Layers3, RotateCcw } from "lucide-react";
+import { Copy, Filter, Layers3, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pagination } from "@/components/admin/Pagination";
 import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, panel, secondary } from "@/components/ui/styles";
-import { problem } from "@/lib/api/profiles";
-import { segmentsApi } from "@/lib/api/segments";
+import { DeleteButton } from "@/components/ui/DeleteButton";
+import { Skeleton } from "@/components/ui/Skeleton";
+import {
+  cell,
+  input,
+  panel,
+  secondary,
+  squareButton,
+} from "@/components/ui/styles";
+import { problem, profileApi } from "@/lib/api/profiles";
+import { operators, segmentsApi, type Expression } from "@/lib/api/segments";
 
 const pageSize = 10;
 
 export function SegmentList() {
+  const cache = useQueryClient();
   const list = useQuery({ queryKey: ["segments"], queryFn: segmentsApi.list });
+  const fields = useQuery({
+    queryKey: ["cdp-fields"],
+    queryFn: profileApi.fields,
+  });
+  const summary = ({ conditions }: Expression) =>
+    conditions
+      .map(({ fieldId, operator, values }) => {
+        const label =
+          fields.data?.find(({ id }) => id === fieldId)?.label ?? `#${fieldId}`;
+        return `${label} ${operators[operator].toLowerCase()} ${values.join(", ")}`.trim();
+      })
+      .join("; ");
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<"" | "ALL" | "ANY">("");
   const [page, setPage] = useState(1);
@@ -79,9 +100,7 @@ export function SegmentList() {
       </div>
 
       {list.isPending ? (
-        <p role="status" className="p-4 text-muted">
-          Đang tải Segment…
-        </p>
+        <Skeleton label="Đang tải Segment…" />
       ) : list.error ? (
         <div className="space-y-2 p-4">
           <Notice>{problem(list.error).message}</Notice>
@@ -100,7 +119,14 @@ export function SegmentList() {
           <table>
             <thead>
               <tr>
-                {["Tên Segment", "Cách khớp", "Số điều kiện"].map((label) => (
+                {[
+                  "Tên Segment",
+                  "Cách khớp",
+                  "Điều kiện",
+                  "Số khách khớp",
+                  "Cập nhật",
+                  "Thao tác",
+                ].map((label) => (
                   <th key={label} scope="col" className={cell}>
                     {label}
                   </th>
@@ -130,10 +156,42 @@ export function SegmentList() {
                       {segment.expression.mode === "ALL" ? "Tất cả" : "Bất kỳ"}
                     </span>
                   </td>
-                  <td className={cell}>
-                    <span className="rounded bg-neutral-soft px-2 py-0.5 text-xs font-medium text-neutral">
-                      {segment.expression.conditions.length} điều kiện
+                  <td className={`${cell} max-w-xs text-muted`}>
+                    <span
+                      className="line-clamp-2 break-words"
+                      title={summary(segment.expression)}
+                    >
+                      {summary(segment.expression)}
                     </span>
+                  </td>
+                  <td className={`${cell} tabular-nums`}>
+                    <MatchCount expression={segment.expression} />
+                  </td>
+                  <td className={`${cell} text-muted`}>
+                    {segment.updatedAt
+                      ? new Date(segment.updatedAt).toLocaleString("vi-VN")
+                      : "—"}
+                  </td>
+                  <td className={cell}>
+                    <div className="flex gap-2">
+                      <Link
+                        className={squareButton}
+                        href={`/segments/new?from=${segment.id}`}
+                        title="Nhân bản"
+                        aria-label={`Nhân bản ${segment.name}`}
+                      >
+                        <Copy size={15} aria-hidden="true" />
+                      </Link>
+                      <DeleteButton
+                        name={`Segment “${segment.name}”`}
+                        remove={() => segmentsApi.remove(segment.id)}
+                        onRemoved={() =>
+                          void cache.invalidateQueries({
+                            queryKey: ["segments"],
+                          })
+                        }
+                      />
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -151,4 +209,13 @@ export function SegmentList() {
       />
     </section>
   );
+}
+
+function MatchCount({ expression }: { expression: Expression }) {
+  const count = useQuery({
+    queryKey: ["segment-count", expression],
+    queryFn: () => segmentsApi.count(expression),
+  });
+  if (count.isError) return <span title={problem(count.error).message}>—</span>;
+  return <>{count.data?.total.toLocaleString("vi-VN") ?? "…"}</>;
 }

@@ -28,7 +28,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class MySqlProfileImports implements ProfileImports {
     private static final String BATCH_SELECT =
             """
-            SELECT * FROM profile_imports
+            SELECT profile_imports.*,
+              (SELECT COUNT(*) FROM profile_import_rows r
+                WHERE r.import_id = profile_imports.id) total_rows,
+              (SELECT COUNT(*) FROM profile_import_rows r
+                WHERE r.import_id = profile_imports.id AND r.status = 'SUCCEEDED') succeeded_rows,
+              (SELECT COUNT(*) FROM profile_import_rows r
+                WHERE r.import_id = profile_imports.id AND r.status = 'INVALID') invalid_rows
+            FROM profile_imports
             """;
     private final JdbcTemplate jdbc;
     private final DataSource dataSource;
@@ -71,6 +78,18 @@ public class MySqlProfileImports implements ProfileImports {
                 "SELECT * FROM cdp_fields WHERE code = ?", (rs, i) -> field(rs), code);
     }
 
+    @Override
+    public void updateField(long id, String label, boolean required) {
+        jdbc.update(
+                "UPDATE cdp_fields SET label = ?, required = ? WHERE id = ?", label, required, id);
+    }
+
+    /** Giữ dòng định nghĩa để mapping ES và dữ liệu cũ vẫn đọc được. */
+    @Override
+    public void deactivateField(long id) {
+        jdbc.update("UPDATE cdp_fields SET active = FALSE, required = FALSE WHERE id = ?", id);
+    }
+
     /** Đọc một đợt nhập cùng metadata của tệp, ánh xạ và trạng thái hiện tại. */
     @Override
     public Batch batch(UUID id) {
@@ -88,15 +107,18 @@ public class MySqlProfileImports implements ProfileImports {
 
     /** Đọc các dòng sau số dòng của cursor để giữ thứ tự trong CSV gốc. */
     @Override
-    public List<Row> rows(UUID id, int after, int limit) {
+    public List<Row> rows(UUID id, int after, int limit, String status) {
         return jdbc.query(
                 """
-                SELECT * FROM profile_import_rows WHERE import_id = ? AND line_no > ?
+                SELECT * FROM profile_import_rows
+                WHERE import_id = ? AND line_no > ? AND (? IS NULL OR status = ?)
                 ORDER BY line_no LIMIT ?
                 """,
                 this::row,
                 id.toString(),
                 after,
+                status,
+                status,
                 limit);
     }
 
@@ -109,8 +131,8 @@ public class MySqlProfileImports implements ProfileImports {
         jdbc.update(
                 """
                 INSERT INTO profile_imports
-                (id, source, seed_version, object_key, checksum, column_mapping, ignored_columns, schema_key, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PREVIEW', ?)
+                (id, source, seed_version, object_key, checksum, column_mapping, ignored_columns, schema_key, status, created_at, file_name)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PREVIEW', ?, ?)
                 """,
                 batch.id().toString(),
                 batch.source(),
@@ -120,7 +142,8 @@ public class MySqlProfileImports implements ProfileImports {
                 json(batch.columns()),
                 json(batch.ignoredColumns()),
                 batch.schemaKey(),
-                Timestamp.from(clock.instant()));
+                Timestamp.from(clock.instant()),
+                batch.fileName());
         jdbc.batchUpdate(
                 """
                 INSERT INTO profile_import_rows (import_id, line_no, external_id, profile_id, status, error_message)
@@ -285,7 +308,12 @@ public class MySqlProfileImports implements ProfileImports {
                 rs.getString("schema_key"),
                 rs.getString("status"),
                 rs.getString("last_error"),
-                retryAt == null || !retryAt.toInstant().isAfter(clock.instant()));
+                retryAt == null || !retryAt.toInstant().isAfter(clock.instant()),
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getString("file_name"),
+                rs.getInt("total_rows"),
+                rs.getInt("succeeded_rows"),
+                rs.getInt("invalid_rows"));
     }
 
     private Row row(ResultSet rs, int index) throws SQLException {

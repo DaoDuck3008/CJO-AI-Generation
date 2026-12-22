@@ -1,16 +1,33 @@
 "use client";
 
-import { ArrowUpDown, Filter, RotateCcw } from "lucide-react";
+import { ArrowUpDown, Filter, Pencil, RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "react-toastify";
+import { Drawer } from "@/components/admin/Drawer";
+import { DeleteButton } from "@/components/ui/DeleteButton";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Pagination } from "@/components/admin/Pagination";
 import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, panel, secondary } from "@/components/ui/styles";
-import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
+import {
+  cell,
+  input,
+  panel,
+  primary,
+  secondary,
+  squareButton,
+} from "@/components/ui/styles";
+import {
+  fieldLabels,
+  problem,
+  profileApi,
+  type Field,
+} from "@/lib/api/profiles";
 import { FieldTypeBadge } from "./FieldTypeBadge";
 
 const pageSize = 10;
+const systemCodes = ["full_name", "email", "phone"];
 
 export function FieldManager() {
   const [search, setSearch] = useState("");
@@ -18,6 +35,10 @@ export function FieldManager() {
   const [required, setRequired] = useState("");
   const [sort, setSort] = useState("name-asc");
   const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<Field | null>(null);
+  const cache = useQueryClient();
+  const reload = () =>
+    void cache.invalidateQueries({ queryKey: ["cdp-fields"] });
 
   const fields = useQuery({
     queryKey: ["cdp-fields"],
@@ -138,11 +159,7 @@ export function FieldManager() {
           </button>
         </div>
       )}
-      {fields.isPending && (
-        <p role="status" className="p-4 text-muted">
-          Đang tải thuộc tính…
-        </p>
-      )}
+      {fields.isPending && <Skeleton label="Đang tải thuộc tính…" />}
       {fields.data && visible.length === 0 && (
         <p className="p-4 text-muted">Không có thuộc tính phù hợp.</p>
       )}
@@ -151,11 +168,13 @@ export function FieldManager() {
           <table>
             <thead>
               <tr>
-                {["Mã", "Tên hiển thị", "Kiểu", "Bắt buộc"].map((label) => (
-                  <th key={label} scope="col" className={cell}>
-                    {label}
-                  </th>
-                ))}
+                {["Mã", "Tên hiển thị", "Kiểu", "Bắt buộc", "Thao tác"].map(
+                  (label) => (
+                    <th key={label} scope="col" className={cell}>
+                      {label}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
@@ -181,6 +200,26 @@ export function FieldManager() {
                       {field.required ? "Bắt buộc" : "Tùy chọn"}
                     </span>
                   </td>
+                  <td className={cell}>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className={squareButton}
+                        title="Sửa thuộc tính"
+                        aria-label={`Sửa thuộc tính ${field.label}`}
+                        onClick={() => setEditing(field)}
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                      </button>
+                      {!systemCodes.includes(field.code) && (
+                        <DeleteButton
+                          name={`thuộc tính “${field.label}”`}
+                          remove={() => profileApi.removeField(field.id)}
+                          onRemoved={reload}
+                        />
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -194,6 +233,67 @@ export function FieldManager() {
         pageSize={pageSize}
         onPageChange={setPage}
       />
+      {editing && (
+        <Drawer title="Sửa thuộc tính" onClose={() => setEditing(null)}>
+          <FieldForm
+            field={editing}
+            onSaved={() => {
+              setEditing(null);
+              reload();
+            }}
+          />
+        </Drawer>
+      )}
     </section>
+  );
+}
+
+function FieldForm({ field, onSaved }: { field: Field; onSaved: () => void }) {
+  const [label, setLabel] = useState(field.label);
+  const [required, setRequired] = useState(field.required);
+  const save = useMutation({
+    mutationFn: () => profileApi.updateField(field.id, { label, required }),
+    onSuccess: () => {
+      toast.success("Đã lưu thuộc tính.");
+      onSaved();
+    },
+  });
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <p className="text-sm text-muted">
+        Mã <span className="font-mono text-foreground">{field.code}</span> ·
+        Kiểu {fieldLabels[field.type]}
+      </p>
+      <label className="grid gap-1.5 text-sm">
+        Tên hiển thị
+        <input
+          className={input}
+          required
+          maxLength={120}
+          value={label}
+          onChange={(event) => setLabel(event.target.value)}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={required}
+          disabled={field.code === "full_name"}
+          onChange={(event) => setRequired(event.target.checked)}
+        />
+        Bắt buộc khi tạo hồ sơ
+      </label>
+      {save.isError && <Notice>{problem(save.error).message}</Notice>}
+      <button className={primary} disabled={save.isPending}>
+        {save.isPending ? "Đang lưu…" : "Lưu"}
+      </button>
+    </form>
   );
 }

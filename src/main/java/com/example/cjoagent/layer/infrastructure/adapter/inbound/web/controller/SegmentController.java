@@ -47,6 +47,22 @@ public class SegmentController {
         return saved;
     }
 
+    /** Xóa Segment chưa được Journey nào chọn. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long id) {
+        segments.delete(id);
+        LocalOperationLog.completed("delete", "segment", id);
+    }
+
+    /** Đếm hồ sơ khớp biểu thức truyền vào. */
+    @PostMapping("/preview/count")
+    public Count count(@RequestBody SegmentFilter expression) {
+        return new Count(segments.count(expression));
+    }
+
+    public record Count(long total) {}
+
     /** Truy vấn hồ sơ khớp với biểu thức truyền vào, dùng ID hồ sơ làm cursor phân trang. */
     @PostMapping("/preview")
     public ProfileService.Page preview(

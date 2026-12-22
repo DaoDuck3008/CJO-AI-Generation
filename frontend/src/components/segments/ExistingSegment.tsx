@@ -7,7 +7,13 @@ import { problem } from "@/lib/api/profiles";
 import { segmentsApi } from "@/lib/api/segments";
 import { SegmentEditor } from "./SegmentEditor";
 
-export function ExistingSegment({ id }: { id: number }) {
+export function ExistingSegment({
+  id,
+  copy = false,
+}: {
+  id: number;
+  copy?: boolean;
+}) {
   const segment = useQuery({
     queryKey: ["segment", id],
     queryFn: () => segmentsApi.detail(id),
@@ -27,5 +33,13 @@ export function ExistingSegment({ id }: { id: number }) {
         Đang tải Segment…
       </p>
     );
-  return <SegmentEditor key={id} segment={segment.data} />;
+  const { name, expression } = segment.data;
+  return copy ? (
+    <SegmentEditor
+      key={`copy-${id}`}
+      initial={{ name: `${name} (bản sao)`.slice(0, 160), expression }}
+    />
+  ) : (
+    <SegmentEditor key={id} segment={segment.data} />
+  );
 }

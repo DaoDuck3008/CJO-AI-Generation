@@ -1,17 +1,16 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState, type ReactNode } from "react";
 import { channelApi, type TemplateInput } from "@/lib/api/channelResources";
-import { problem } from "@/lib/api/profiles";
+import { problem, profileApi } from "@/lib/api/profiles";
+import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
 import { input, secondary } from "@/components/ui/styles";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { Send } from "lucide-react";
+import { toast } from "react-toastify";
 
-const samples = [
-  { id: "demo-maintenance-001", label: "Khách mẫu Bảo dưỡng" },
-  { id: "demo-consulting-001", label: "Khách mẫu Tư vấn" },
-  { id: "demo-missing-contact-001", label: "Khách mẫu thiếu lịch tư vấn" },
-];
 const csp =
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'\">";
 
@@ -22,9 +21,18 @@ export function TemplatePreview({
   draft: TemplateInput;
   beside?: ReactNode;
 }) {
-  const [profileId, setProfileId] = useState(
-    draft.code.includes("consulting") ? samples[1].id : samples[0].id,
-  );
+  const [search, setSearch] = useState("");
+  const [chosen, setChosen] = useState("");
+  const q = useDeferredValue(search.trim());
+  const profiles = useQuery({
+    queryKey: ["profiles", "preview-picker", q],
+    queryFn: () =>
+      profileApi.list(null, { q, contact: "ALL", sort: "EXTERNAL_ASC" }),
+  });
+  const options = profiles.data?.items ?? [];
+  const profileId = options.some((item) => item.externalId === chosen)
+    ? chosen
+    : (options[0]?.externalId ?? "");
   const current = useDeferredValue(draft);
   const preview = useMutation({
     mutationFn: ({
@@ -41,6 +49,38 @@ export function TemplatePreview({
   const rendered = matches ? preview.data : undefined;
   const body = rendered?.body ?? current.content.body;
   const email = draft.channel === "EMAIL";
+  const confirm = useConfirm();
+  const [recipient, setRecipient] = useState("");
+  const connections = useQuery({
+    queryKey: ["channel-connections"],
+    queryFn: channelApi.connections,
+  });
+  const connection = connections.data?.find(
+    ({ id }) => id === draft.content.connectorId,
+  );
+  const live = connection !== undefined && !connection.demo;
+  const test = useMutation({
+    mutationFn: () => channelApi.testSend(draft, profileId, recipient.trim()),
+    onSuccess: ({ outcome, simulated, code }) => {
+      if (outcome !== "ACCEPTED")
+        toast.error(`Gửi thử chưa thành công: ${code}`);
+      else if (simulated) toast.success("Gửi thử mô phỏng thành công.");
+      else toast.success("Nhà cung cấp đã tiếp nhận thư gửi thử.");
+    },
+    onError: (error) => toast.error(problem(error).message),
+  });
+
+  async function sendTest() {
+    const accepted =
+      !live ||
+      (await confirm({
+        status: "alert",
+        title: "Gửi thư thật?",
+        message: `Thư sẽ được gửi tới ${recipient.trim()} bằng dữ liệu của hồ sơ đang chọn.`,
+        confirmLabel: "Gửi thử",
+      }));
+    if (accepted) test.mutate();
+  }
 
   return (
     <div className="min-w-0 space-y-4">
@@ -104,16 +144,39 @@ export function TemplatePreview({
         className="space-y-3 rounded-panel border border-line bg-surface p-4"
       >
         <div className="flex flex-wrap items-end gap-2">
+          <label
+            className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm"
+            // Ô này nằm trong form sửa mẫu, Enter không được kích hoạt Lưu mẫu.
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.preventDefault();
+            }}
+          >
+            Tìm hồ sơ
+            <SearchField
+              maxLength={255}
+              value={search}
+              placeholder="Mã, họ tên, email hoặc điện thoại"
+              onChange={setSearch}
+            />
+          </label>
           <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
-            Hồ sơ mẫu
+            Hồ sơ xem trước
             <select
               className={input}
               value={profileId}
-              onChange={(event) => setProfileId(event.target.value)}
+              disabled={!options.length}
+              onChange={(event) => setChosen(event.target.value)}
             >
-              {samples.map((sample) => (
-                <option value={sample.id} key={sample.id}>
-                  {sample.label}
+              {!options.length && (
+                <option value="">
+                  {profiles.isPending ? "Đang tải…" : "Không có hồ sơ"}
+                </option>
+              )}
+              {options.map((item) => (
+                <option value={item.externalId} key={item.id}>
+                  {item.attributes.full_name
+                    ? `${item.attributes.full_name} (${item.externalId})`
+                    : item.externalId}
                 </option>
               ))}
             </select>
@@ -123,6 +186,7 @@ export function TemplatePreview({
             className={secondary}
             disabled={
               preview.isPending ||
+              !profileId ||
               !draft.content.connectorId ||
               !draft.content.body.trim()
             }
@@ -130,9 +194,49 @@ export function TemplatePreview({
               preview.mutate({ template: draft, profile: profileId })
             }
           >
-            {preview.isPending ? "Đang tải…" : "Điền dữ liệu mẫu"}
+            {preview.isPending ? "Đang tải…" : "Điền dữ liệu"}
           </button>
         </div>
+        <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+          {live && (
+            <label
+              className="grid min-w-0 flex-[1_1_16rem] gap-1 text-sm"
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.preventDefault();
+              }}
+            >
+              Người nhận thử
+              <input
+                type="email"
+                className={input}
+                value={recipient}
+                placeholder="Địa chỉ trong resend.allowed_recipients"
+                onChange={(event) => setRecipient(event.target.value)}
+              />
+            </label>
+          )}
+          <button
+            type="button"
+            className={secondary}
+            disabled={
+              test.isPending ||
+              !profileId ||
+              !connection ||
+              !draft.content.body.trim() ||
+              (live && !recipient.trim())
+            }
+            onClick={() => void sendTest()}
+          >
+            <Send size={15} aria-hidden="true" />
+            {test.isPending ? "Đang gửi…" : "Gửi thử"}
+          </button>
+          {connection && !live && (
+            <span className="text-xs text-muted">
+              Kết nối giả lập, không gửi ra ngoài.
+            </span>
+          )}
+        </div>
+        {profiles.isError && <Notice>{problem(profiles.error).message}</Notice>}
         {matches && preview.isError && (
           <Notice>{problem(preview.error).message}</Notice>
         )}

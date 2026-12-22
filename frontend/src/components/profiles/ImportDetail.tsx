@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Download } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { display, problem, profileApi } from "@/lib/api/profiles";
 import { rowLabels } from "@/lib/profiles";
@@ -12,7 +12,7 @@ import { FlowSteps } from "@/components/admin/FlowSteps";
 import { ImportStatus } from "./ImportStatus";
 import { Pagination } from "@/components/admin/Pagination";
 import { Notice } from "@/components/ui/Notice";
-import { cell, panel, primary } from "@/components/ui/styles";
+import { cell, panel, primary, secondary } from "@/components/ui/styles";
 
 interface ImportDetailProps {
   id: string;
@@ -21,6 +21,7 @@ interface ImportDetailProps {
 export function ImportDetail({ id }: ImportDetailProps) {
   const cache = useQueryClient();
   const [cursors, setCursors] = useState<number[]>([]);
+  const [invalidOnly, setInvalidOnly] = useState(false);
   const queryKey = ["profile-import", id];
 
   const batch = useQuery({
@@ -33,8 +34,14 @@ export function ImportDetail({ id }: ImportDetailProps) {
 
   const rows = useQuery({
     enabled: !!batch.data,
-    queryKey: ["profile-import-rows", id, cursors.at(-1), batch.data?.status],
-    queryFn: () => profileApi.rows(id, cursors.at(-1) ?? 0),
+    queryKey: [
+      "profile-import-rows",
+      id,
+      cursors.at(-1),
+      batch.data?.status,
+      invalidOnly,
+    ],
+    queryFn: () => profileApi.rows(id, cursors.at(-1) ?? 0, invalidOnly),
     refetchInterval: batch.data?.status === "QUEUED" ? 2000 : false,
   });
   const confirm = useMutation({
@@ -92,6 +99,42 @@ export function ImportDetail({ id }: ImportDetailProps) {
         </Notice>
       )}
       {confirm.isError && <Notice>{problem(confirm.error).message}</Notice>}
+      {batch.data && (
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {[
+            ["Tổng số dòng", batch.data.totalRows],
+            ["Đã nhập", batch.data.succeededRows],
+            ["Dòng lỗi", batch.data.invalidRows],
+          ].map(([label, value]) => (
+            <div key={label} className={`${panel} px-4 py-3`}>
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="text-2xl font-bold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {!!batch.data?.invalidRows && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={invalidOnly}
+              onChange={(event) => {
+                setInvalidOnly(event.target.checked);
+                setCursors([]);
+              }}
+            />
+            Chỉ xem dòng lỗi
+          </label>
+          <a
+            className={secondary}
+            href={`/api/v1/profiles/imports/${id}/errors.csv`}
+          >
+            <Download size={15} aria-hidden="true" />
+            Tải dòng lỗi
+          </a>
+        </div>
+      )}
       <section aria-label="Chi tiết đợt nhập" className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div className="space-y-1">
@@ -173,15 +216,18 @@ export function ImportDetail({ id }: ImportDetailProps) {
                           {display(row.attributes[column.code])}
                         </td>
                       ))}
-                      <td
-                        className={
-                          cell +
-                          (row.status === "INVALID" ? " text-warning" : "")
-                        }
-                      >
-                        {preview && row.status === "PENDING"
-                          ? "Hợp lệ ở bước xem trước"
-                          : rowLabels[row.status]}
+                      <td className={cell}>
+                        <span
+                          className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
+                            row.status === "INVALID"
+                              ? "bg-warning-soft text-warning"
+                              : "bg-neutral-soft text-neutral"
+                          }`}
+                        >
+                          {preview && row.status === "PENDING"
+                            ? "Hợp lệ"
+                            : rowLabels[row.status]}
+                        </span>
                       </td>
                       <td className={cell + " min-w-48 text-muted"}>
                         {row.error ?? "—"}

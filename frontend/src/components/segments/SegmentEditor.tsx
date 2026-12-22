@@ -2,12 +2,21 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FlowSteps } from "@/components/admin/FlowSteps";
 import { toast } from "react-toastify";
 import { Pagination } from "@/components/admin/Pagination";
-import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
+import { useUnsavedWarning } from "@/components/ui/useUnsavedWarning";
+import {
+  cell,
+  input,
+  panel,
+  primary,
+  secondary,
+  squareButton,
+} from "@/components/ui/styles";
 import {
   display,
   problem,
@@ -65,7 +74,14 @@ function prepareExpression(
   };
 }
 
-export function SegmentEditor({ segment }: { segment?: Segment }) {
+export function SegmentEditor({
+  segment,
+  initial,
+}: {
+  segment?: Segment;
+  /** Nội dung điền sẵn khi nhân bản từ Segment khác. */
+  initial?: Draft;
+}) {
   const client = useQueryClient();
   const router = useRouter();
   const fields = useQuery({
@@ -74,7 +90,28 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
   });
   const [step, setStep] = useState(0);
   const stepTarget = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState<Draft>(() => segment ?? newDraft());
+  const [draft, setDraft] = useState<Draft>(
+    () => segment ?? initial ?? newDraft(),
+  );
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty);
+  const expression = prepareExpression(draft.expression, fields.data ?? []);
+  const count = useQuery({
+    queryKey: ["segment-count", expression],
+    queryFn: () => segmentsApi.count(expression),
+    enabled:
+      step > 0 &&
+      expression.conditions.every(
+        ({ fieldId, operator, values }) =>
+          fieldId > 0 && (isEmpty(operator) || values.every(Boolean)),
+      ),
+    retry: false,
+  });
+  const total = count.data
+    ? `${count.data.total.toLocaleString("vi-VN")} hồ sơ khớp`
+    : count.isFetching
+      ? "Đang đếm…"
+      : "Hoàn tất điều kiện để đếm hồ sơ khớp";
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const preview = useMutation({
     mutationFn: (pages: (string | null)[]) =>
@@ -93,6 +130,7 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
     onSuccess: (saved) => {
       client.setQueryData(["segment", saved.id], saved);
       void client.invalidateQueries({ queryKey: ["segments"] });
+      setDirty(false);
       toast.success("Đã lưu Segment");
       router.push("/segments");
     },
@@ -110,6 +148,7 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
 
   function update(next: Draft) {
     setDraft(next);
+    setDirty(true);
     setCursors([null]);
     preview.reset();
     save.reset();
@@ -173,7 +212,12 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
           )}
           {step === 1 && (
             <div className="space-y-4">
-              <h2 className="text-base font-semibold">Điều kiện lọc</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold">Điều kiện lọc</h2>
+                <p role="status" className="text-sm font-medium text-primary">
+                  {total}
+                </p>
+              </div>
               <label className="block text-sm">
                 Cách khớp
                 <select
@@ -370,7 +414,9 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
                     )}
                     <button
                       type="button"
-                      className={secondary}
+                      className={`${squareButton} text-danger`}
+                      title="Bỏ điều kiện"
+                      aria-label={`Bỏ điều kiện ${index + 1}`}
                       disabled={draft.expression.conditions.length === 1}
                       onClick={() =>
                         setConditions(
@@ -380,7 +426,7 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
                         )
                       }
                     >
-                      Bỏ điều kiện
+                      <Trash2 size={15} aria-hidden="true" />
                     </button>
                   </div>
                 );
@@ -398,6 +444,7 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
                   setConditions([...draft.expression.conditions, blank()])
                 }
               >
+                <Plus size={15} aria-hidden="true" />
                 Thêm điều kiện
               </button>
             </div>
@@ -415,6 +462,8 @@ export function SegmentEditor({ segment }: { segment?: Segment }) {
                   : "Khớp bất kỳ"}
                 {" · "}
                 {draft.expression.conditions.length} điều kiện
+                {" · "}
+                {total}
               </p>
               {preview.isPending && (
                 <p className="p-4 text-sm text-muted">Đang truy vấn…</p>

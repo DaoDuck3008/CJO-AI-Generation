@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.example.cjoagent.layer.application.service.ChannelResources;
 import com.example.cjoagent.layer.application.service.ChannelResources.*;
+import com.example.cjoagent.layer.application.service.TemplateTestService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ChannelResourceController {
     private final ChannelResources resources;
+    private final TemplateTestService tests;
 
     /** Liệt kê kết nối Email và ZNS, kèm trạng thái và tên biến môi trường tham chiếu. */
     @GetMapping("/channel-connectors")
@@ -43,6 +45,42 @@ public class ChannelResourceController {
                 id == null ? "create" : "update", "channel_connector", connection.id());
         return connection;
     }
+
+    /** Kiểm tra cấu hình gửi của kết nối mà không gọi nhà cung cấp. */
+    @PostMapping("/channel-connectors/{id}/check")
+    public ConnectionCheck check(@PathVariable long id) {
+        return resources.check(id);
+    }
+
+    /** Xóa kết nối chưa được tham chiếu. */
+    @DeleteMapping("/channel-connectors/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteConnection(@PathVariable long id) {
+        resources.deleteConnection(id);
+        LocalOperationLog.completed("delete", "channel_connector", id);
+    }
+
+    /** Xóa mẫu gửi chưa được tham chiếu. */
+    @DeleteMapping("/message-templates/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTemplate(@PathVariable long id) {
+        resources.deleteTemplate(id);
+        LocalOperationLog.completed("delete", "message_template", id);
+    }
+
+    /** Gửi thử mẫu đang soạn với dữ liệu của một hồ sơ. */
+    @PostMapping("/message-templates/test-send")
+    public TemplateTestService.TestResult testSend(@RequestBody TestInput input) {
+        if (input.template() == null) {
+            throw new com.example.cjoagent.layer.domain.model.ProfileValues.Invalid(
+                    "template", "Cần có cấu hình mẫu.");
+        }
+        var result = tests.send(input.template(), input.profileId(), input.recipient());
+        LocalOperationLog.completed("test_send", "message_template", input.template().code());
+        return result;
+    }
+
+    public record TestInput(TemplateInput template, String profileId, String recipient) {}
 
     /** Liệt kê phiên bản hiện hành của các mẫu thuộc kênh yêu cầu. */
     @GetMapping("/message-templates")

@@ -50,7 +50,7 @@ public class ProfileImportService {
     }
 
     /** Phân tích CSV, lưu tệp gốc rồi tạo đợt xem trước cùng kết quả kiểm tra từng dòng. */
-    public Batch upload(InputStream upload) {
+    public Batch upload(InputStream upload, String fileName) {
         try {
             var bytes = read(upload);
             var fields = profiles.fields();
@@ -59,7 +59,7 @@ public class ProfileImportService {
             if (!storage.create(id, new ByteArrayInputStream(bytes), bytes.length)) {
                 throw new IOException("Import object already exists.");
             }
-            return save(id, "CSV", null, bytes, fields, parsed);
+            return save(id, "CSV", null, baseName(fileName), bytes, fields, parsed);
         } catch (IOException ex) {
             throw new ProfileIndex.Unavailable("Không lưu được CSV gốc.", ex);
         }
@@ -99,10 +99,10 @@ public class ProfileImportService {
     }
 
     /** Đọc theo số dòng. Khi còn xem trước, giải mã thuộc tính từ CSV gốc đã đối chiếu. */
-    public Rows rows(UUID id, int after) {
+    public Rows rows(UUID id, int after, String status) {
         var batch = repository.batch(id);
         int pageSize = 50;
-        var records = repository.rows(id, after, pageSize + 1);
+        var records = repository.rows(id, after, pageSize + 1, status);
         var sourceRows = new SourceRows(batch);
         var page =
                 records.stream()
@@ -138,13 +138,47 @@ public class ProfileImportService {
         return new Rows(page, records.size() > pageSize ? page.getLast().number() : null);
     }
 
+    /** Xuất các dòng lỗi thành CSV UTF-8 để sửa tệp nguồn. */
+    public String errorReport(UUID id) {
+        repository.batch(id);
+        var report = new StringBuilder("\uFEFFline,external_id,error\r\n");
+        for (var row : repository.rows(id, 0, ProfileCsv.MAX_BYTES, "INVALID")) {
+            report.append(row.number())
+                    .append(',')
+                    .append(cell(row.externalId()))
+                    .append(',')
+                    .append(cell(row.error()))
+                    .append("\r\n");
+        }
+        return report.toString();
+    }
+
+    /** Thêm dấu nháy đầu ô giống công thức để bảng tính không thực thi nội dung người dùng. */
+    private static String cell(String value) {
+        var text = value == null ? "" : value;
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
+        return "\"" + text.replace("\"", "\"\"") + "\"";
+    }
+
+    private static String baseName(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return null;
+        }
+        var name =
+                fileName.substring(
+                        Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1);
+        return name.length() > 255 ? name.substring(0, 255) : name;
+    }
+
     /** Đọc fixture theo phiên bản rồi dùng cùng bộ phân tích và cách lưu metadata với CSV tải lên. */
     private Batch prepareSeed() {
         try (var stream = source(null, SEED_VERSION)) {
             var bytes = read(stream);
             var fields = profiles.fields();
             var parsed = ProfileCsv.parse(bytes, fields);
-            return save(UUID.randomUUID(), "SEED", SEED_VERSION, bytes, fields, parsed);
+            return save(UUID.randomUUID(), "SEED", SEED_VERSION, null, bytes, fields, parsed);
         } catch (IOException ex) {
             throw new IllegalStateException("Không đọc được bộ hồ sơ mẫu " + SEED_VERSION, ex);
         }
@@ -155,6 +189,7 @@ public class ProfileImportService {
             UUID id,
             String source,
             String seedVersion,
+            String fileName,
             byte[] bytes,
             List<CdpField> fields,
             ProfileCsv.Parsed parsed) {
@@ -169,7 +204,12 @@ public class ProfileImportService {
                         schemaKey(fields, parsed.mapped(), parsed.ignored()),
                         "PREVIEW",
                         null,
-                        true);
+                        true,
+                        null,
+                        fileName,
+                        0,
+                        0,
+                        0);
         var rows =
                 parsed.rows().stream()
                         .map(
@@ -183,7 +223,7 @@ public class ProfileImportService {
                                                 row.error()))
                         .toList();
         repository.save(batch, rows);
-        return batch;
+        return repository.batch(id);
     }
 
     /** Chỉ chuyển đợt xem trước sang hàng đợi sau khi đối chiếu schema thuộc tính của tệp. */

@@ -12,8 +12,6 @@ import com.example.cjoagent.layer.application.port.outbound.*;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.*;
 import com.example.cjoagent.layer.domain.model.*;
 import com.example.cjoagent.layer.domain.model.JourneyNodeConfig.*;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,14 +21,13 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class JourneyNodeExecutionService {
     private final JourneyRetryPolicy retry;
-    private final JourneyEmailSettings emailSettings;
+    private final SendPayloads payloads;
     private final JourneyRuntimeRepositoryPort runtime;
     private final JourneySendRepositoryPort sending;
     private final JourneyChannelSenderPort sender;
     private final ProfileService profiles;
     private final ProfileIndex index;
     private final ChannelResources channels;
-    private final ObjectMapper json;
     private final Clock clock;
 
     /** Điều phối một bước đã nhận, chỉ lưu kết quả nếu worker còn quyền. */
@@ -204,7 +201,7 @@ public class JourneyNodeExecutionService {
                             template.id(),
                             template.version(),
                             recipient,
-                            encode(
+                            payloads.encode(
                                     preview,
                                     template.content().providerTemplateCode(),
                                     channels.connection(config.connectorId())));
@@ -266,33 +263,6 @@ public class JourneyNodeExecutionService {
             case SEND ->
                     throw new IllegalStateException(
                             "Không cấp hai lần gửi trong cùng bước thực thi.");
-        }
-    }
-
-    private String encode(
-            ChannelResources.Preview preview,
-            String templateCode,
-            ChannelResources.Connection connection) {
-        try {
-            var payload = json.createObjectNode();
-            payload.set("content", json.valueToTree(preview));
-            payload.put("templateCode", templateCode);
-            var route = payload.putObject("route");
-            if (connection.demo()) {
-                route.put("mode", "SIMULATED");
-            } else if (connection.channel() == ChannelResources.Channel.EMAIL
-                    && "RESEND".equalsIgnoreCase(connection.provider())) {
-                route.put("mode", "RESEND")
-                        .put("from", emailSettings.from())
-                        .put(
-                                "secretRef",
-                                Objects.toString(connection.secretRef(), "RESEND_API_KEY"));
-            } else {
-                route.put("mode", "UNSUPPORTED");
-            }
-            return json.writeValueAsString(payload);
-        } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Không thể lưu nội dung gửi.", ex);
         }
     }
 

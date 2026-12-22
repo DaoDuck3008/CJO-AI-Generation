@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -134,7 +135,7 @@ public class ProfileController {
     public ProfileImports.Batch upload(@RequestPart("file") MultipartFile upload)
             throws IOException {
         try (var stream = upload.getInputStream()) {
-            var batch = imports.upload(stream);
+            var batch = imports.upload(stream, upload.getOriginalFilename());
             LocalOperationLog.completed("preview", "profile_import", batch.id());
             return batch;
         }
@@ -167,9 +168,38 @@ public class ProfileController {
     /** Trả trang dữ liệu xem trước hoặc kết quả nhập. Cursor là số dòng cuối của trang trước. */
     @GetMapping("/imports/{id}/rows")
     public ProfileImportService.Rows rows(
-            @PathVariable UUID id, @RequestParam(defaultValue = "0") int after) {
-        return imports.rows(id, after);
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int after,
+            @RequestParam(required = false) String status) {
+        return imports.rows(id, after, status);
     }
+
+    /** Tải danh sách dòng lỗi của đợt nhập. */
+    @GetMapping("/imports/{id}/errors.csv")
+    public ResponseEntity<String> errors(@PathVariable UUID id) {
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=import-errors.csv")
+                .header("Content-Type", "text/csv; charset=UTF-8")
+                .body(imports.errorReport(id));
+    }
+
+    /** Đổi tên hiển thị và cờ bắt buộc của thuộc tính. */
+    @PutMapping("/fields/{fieldId}")
+    public CdpField updateField(@PathVariable long fieldId, @RequestBody UpdateField input) {
+        var field = profiles.updateField(fieldId, input.label(), input.required());
+        LocalOperationLog.completed("update", "cdp_field", fieldId);
+        return field;
+    }
+
+    /** Ngừng dùng một thuộc tính chưa được tham chiếu. */
+    @DeleteMapping("/fields/{fieldId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeField(@PathVariable long fieldId) {
+        profiles.removeField(fieldId);
+        LocalOperationLog.completed("delete", "cdp_field", fieldId);
+    }
+
+    public record UpdateField(String label, boolean required) {}
 
     /** Đưa đợt đã xem trước vào hàng đợi, trả HTTP 202 trước khi worker nhập hồ sơ. */
     @PostMapping("/imports/{id}/confirm")

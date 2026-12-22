@@ -18,14 +18,17 @@ import {
   display,
   problem,
   profileApi,
+  type FieldType,
   type Profile,
   type ProfileSearch,
+  type Value,
 } from "@/lib/api/profiles";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { Drawer } from "@/components/admin/Drawer";
 import { Pagination } from "@/components/admin/Pagination";
 import { SearchField } from "@/components/admin/SearchField";
 import { Notice } from "@/components/ui/Notice";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
 
@@ -113,7 +116,7 @@ export function ProfileList() {
             apply({ q: search.trim() });
           }}
         >
-          <label className="grid min-w-0 flex-[1_1_16rem] gap-1 text-sm">
+          <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
             Tìm hồ sơ
             <SearchField
               maxLength={255}
@@ -177,11 +180,7 @@ export function ProfileList() {
             </button>
           )}
         </form>
-        {page.isPending && (
-          <p role="status" className="p-4 text-muted">
-            Đang tải hồ sơ…
-          </p>
-        )}
+        {page.isPending && <Skeleton label="Đang tải hồ sơ…" />}
         {page.isError && (
           <div className="space-y-3 p-4">
             <Notice>{problem(page.error).message}</Notice>
@@ -295,7 +294,12 @@ export function ProfileList() {
                     {fields.data?.find((field) => field.code === code)?.label ??
                       code}
                   </dt>
-                  <dd className="break-words">{display(value)}</dd>
+                  <dd className="break-words">
+                    {formatted(
+                      fields.data?.find((field) => field.code === code)?.type,
+                      value,
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -304,4 +308,12 @@ export function ProfileList() {
       )}
     </AdminPage>
   );
+}
+
+function formatted(type: FieldType | undefined, value: Value) {
+  if (typeof value === "string" && value) {
+    if (type === "DATETIME") return new Date(value).toLocaleString("vi-VN");
+    if (type === "DATE") return value.split("-").reverse().join("/");
+  }
+  return display(value);
 }

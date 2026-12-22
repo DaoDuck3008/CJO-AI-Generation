@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -8,11 +9,16 @@ import { ResourceRecord } from "@/components/channel-resources/ResourceRecord";
 import { primary, secondary } from "@/components/ui/styles";
 import { resourceLabels, type Resource } from "@/lib/api/channelResources";
 
+export const metadata: Metadata = { title: "Tài nguyên gửi" };
+
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ resource: string; item?: string[] }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
+  const from = Number((await searchParams).from);
   const { resource: slug, item = [] } = await params;
   if (slug !== "email" && slug !== "zns" && slug !== "connections") notFound();
   const resource: Resource = slug;
@@ -55,6 +61,11 @@ export default async function Page({
           resource={resource}
           id={id}
           editable={creating || action === "edit"}
+          copyFrom={
+            creating && Number.isSafeInteger(from) && from > 0
+              ? from
+              : undefined
+          }
         />
       ) : (
         <ResourceList resource={resource} />

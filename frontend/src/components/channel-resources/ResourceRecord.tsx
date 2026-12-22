@@ -1,9 +1,18 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { PlugZap } from "lucide-react";
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { channelApi, type Resource } from "@/lib/api/channelResources";
+import {
+  channelApi,
+  type Channel,
+  type Resource,
+} from "@/lib/api/channelResources";
+import { Copy } from "lucide-react";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
 import { Notice } from "@/components/ui/Notice";
 import { cell, panel, primary, secondary } from "@/components/ui/styles";
@@ -16,10 +25,12 @@ export function ResourceRecord({
   resource,
   id,
   editable,
+  copyFrom,
 }: {
   resource: Resource;
   id?: number;
   editable: boolean;
+  copyFrom?: number;
 }) {
   if (resource === "connections")
     return id === undefined ? (
@@ -28,6 +39,8 @@ export function ResourceRecord({
       <ConnectionRecord id={id} editable={editable} />
     );
   const channel = resource === "email" ? "EMAIL" : "ZNS";
+  if (id === undefined && copyFrom !== undefined)
+    return <TemplateCopy id={copyFrom} channel={channel} />;
   return id === undefined ? (
     <TemplateEditor channel={channel} />
   ) : (
@@ -35,7 +48,41 @@ export function ResourceRecord({
   );
 }
 
+function TemplateCopy({ id, channel }: { id: number; channel: Channel }) {
+  const record = useQuery({
+    queryKey: ["channel-template", id],
+    queryFn: () => channelApi.template(id),
+  });
+  if (record.error)
+    return (
+      <RecordError error={record.error} retry={() => void record.refetch()} />
+    );
+  const item = record.data;
+  if (!item) return <Skeleton label="Đang tải mẫu…" />;
+  if (item.channel !== channel)
+    return <Notice>Mẫu này thuộc kênh {item.channel}.</Notice>;
+  return (
+    <TemplateEditor
+      key={`copy-${id}`}
+      channel={channel}
+      initial={{
+        channel,
+        code: `${item.code}-copy`.slice(0, 64),
+        content: { ...item.content, name: `${item.content.name} (bản sao)` },
+      }}
+    />
+  );
+}
+
 function ConnectionRecord({ id, editable }: { id: number; editable: boolean }) {
+  const cache = useQueryClient();
+  const router = useRouter();
+  const check = useQuery({
+    queryKey: ["channel-connection-check", id],
+    queryFn: () => channelApi.check(id),
+    enabled: false,
+    gcTime: 0,
+  });
   const record = useQuery({
     queryKey: ["channel-connection", id],
     queryFn: () => channelApi.connection(id),
@@ -51,12 +98,33 @@ function ConnectionRecord({ id, editable }: { id: number; editable: boolean }) {
     <section className={`${panel} space-y-4 p-4 lg:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{item.name}</h2>
-        <Link
-          className={primary}
-          href={`/channel-resources/connections/${id}/edit`}
-        >
-          Chỉnh sửa
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={secondary}
+            disabled={check.isFetching}
+            onClick={() => void check.refetch()}
+          >
+            <PlugZap size={15} aria-hidden="true" />
+            {check.isFetching ? "Đang kiểm tra…" : "Kiểm tra cấu hình"}
+          </button>
+          <Link
+            className={primary}
+            href={`/channel-resources/connections/${id}/edit`}
+          >
+            Chỉnh sửa
+          </Link>
+          <DeleteButton
+            name={`kết nối “${item.name}”`}
+            remove={() => channelApi.deleteConnection(id)}
+            onRemoved={() => {
+              void cache.invalidateQueries({
+                queryKey: ["channel-connections"],
+              });
+              router.push("/channel-resources/connections");
+            }}
+          />
+        </div>
       </div>
       <Details
         pairs={[
@@ -67,6 +135,30 @@ function ConnectionRecord({ id, editable }: { id: number; editable: boolean }) {
           ["Trạng thái cấu hình", <ConnectionStatus status={item.status} />],
         ]}
       />
+      {check.error && <Notice>{problem(check.error).message}</Notice>}
+      {check.data && (
+        <div
+          role="status"
+          className="space-y-2 rounded-control border border-line bg-surface-subtle p-3 text-sm"
+        >
+          <p className="font-semibold">
+            {check.data.ready
+              ? "Cấu hình sẵn sàng."
+              : "Cấu hình chưa sẵn sàng."}
+          </p>
+          <ul className="space-y-1">
+            {check.data.items.map((entry) => (
+              <li key={entry.label} className="flex flex-wrap gap-2">
+                <span className={entry.ok ? "text-success" : "text-danger"}>
+                  {entry.ok ? "Đạt" : "Chưa đạt"}
+                </span>
+                <span className="font-medium">{entry.label}</span>
+                <span className="text-muted">{entry.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -80,6 +172,8 @@ function TemplateRecord({
   resource: "email" | "zns";
   editable: boolean;
 }) {
+  const cache = useQueryClient();
+  const router = useRouter();
   const record = useQuery({
     queryKey: ["channel-template", id],
     queryFn: () => channelApi.template(id),
@@ -113,12 +207,31 @@ function TemplateRecord({
     <section className={`${panel} space-y-4 p-4 lg:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{content.name}</h2>
-        <Link
-          className={primary}
-          href={`/channel-resources/${resource}/${id}/edit`}
-        >
-          Chỉnh sửa
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            className={secondary}
+            href={`/channel-resources/${resource}/new?from=${id}`}
+          >
+            <Copy size={15} aria-hidden="true" />
+            Nhân bản
+          </Link>
+          <Link
+            className={primary}
+            href={`/channel-resources/${resource}/${id}/edit`}
+          >
+            Chỉnh sửa
+          </Link>
+          <DeleteButton
+            name={`mẫu “${content.name}”`}
+            remove={() => channelApi.deleteTemplate(id)}
+            onRemoved={() => {
+              void cache.invalidateQueries({
+                queryKey: ["channel-templates"],
+              });
+              router.push(`/channel-resources/${resource}`);
+            }}
+          />
+        </div>
       </div>
       {error && (
         <RecordError

@@ -11,8 +11,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { problem, profileApi, type ImportBatch } from "@/lib/api/profiles";
 import { FlowSteps } from "@/components/admin/FlowSteps";
 import { ImportStatus } from "./ImportStatus";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
+import { cell, panel, primary, secondary } from "@/components/ui/styles";
 
 export function CsvImport() {
   const router = useRouter();
@@ -42,6 +43,8 @@ export function CsvImport() {
     onSuccess: openBatch,
     onError: (error) => toast.error(problem(error).message),
   });
+
+  const [fileName, setFileName] = useState("");
 
   function handleUpload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,17 +80,22 @@ export function CsvImport() {
             CSV UTF-8 có cột external_id, tối đa 5 MiB và 10.000 dòng.
           </p>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid w-full max-w-lg gap-1.5 text-sm font-medium">
-              Tệp CSV
+            <label className="relative grid w-full max-w-lg cursor-pointer justify-items-center gap-1 rounded-panel border border-dashed border-control p-6 text-center text-sm focus-within:border-primary hover:bg-primary-soft">
+              <Upload size={20} className="text-muted" aria-hidden="true" />
+              <span className="font-medium">
+                {fileName || "Kéo tệp CSV vào đây hoặc bấm để chọn"}
+              </span>
+              {/* Input phủ kín vùng này nên nhận được cả thao tác kéo thả của trình duyệt. */}
               <input
                 type="file"
                 accept=".csv,text/csv"
                 required
-                className={
-                  input +
-                  " py-1.5 file:mr-3 file:rounded-sm file:border-0 file:bg-canvas file:px-2 file:py-0.5 file:text-xs file:text-foreground"
-                }
+                aria-label="Tệp CSV"
+                className="absolute inset-0 cursor-pointer opacity-0"
                 name="file"
+                onChange={(event) =>
+                  setFileName(event.target.files?.[0]?.name ?? "")
+                }
               />
             </label>
             <button
@@ -131,11 +139,7 @@ export function CsvImport() {
         >
           Đợt nhập gần đây
         </h2>
-        {imports.isPending && (
-          <p role="status" className="p-4 text-muted">
-            Đang tải lịch sử…
-          </p>
-        )}
+        {imports.isPending && <Skeleton label="Đang tải lịch sử…" />}
         {imports.isError && (
           <div className="p-4">
             <Notice>{problem(imports.error).message}</Notice>
@@ -149,7 +153,14 @@ export function CsvImport() {
             <table>
               <thead>
                 <tr>
-                  {["Đợt nhập", "Nguồn", "Trạng thái"].map((label) => (
+                  {[
+                    "Đợt nhập",
+                    "Thời gian",
+                    "Nguồn",
+                    "Đã nhập",
+                    "Lỗi",
+                    "Trạng thái",
+                  ].map((label) => (
                     <th key={label} scope="col" className={cell}>
                       {label}
                     </th>
@@ -167,7 +178,20 @@ export function CsvImport() {
                         {batch.id.slice(0, 8)}
                       </Link>
                     </td>
-                    <td className={cell}>{batch.seedVersion ?? "CSV"}</td>
+                    <td className={cell}>
+                      {new Date(batch.createdAt).toLocaleString("vi-VN")}
+                    </td>
+                    <td className={`${cell} break-all`}>
+                      {batch.fileName ?? batch.seedVersion ?? "CSV"}
+                    </td>
+                    <td className={`${cell} tabular-nums`}>
+                      {batch.succeededRows}/{batch.totalRows}
+                    </td>
+                    <td
+                      className={`${cell} tabular-nums ${batch.invalidRows ? "text-warning" : ""}`}
+                    >
+                      {batch.invalidRows}
+                    </td>
                     <td className={cell}>
                       <ImportStatus status={batch.status} />
                     </td>

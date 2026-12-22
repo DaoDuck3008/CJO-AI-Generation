@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Plus, Trash2, Wand2 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
   channelApi,
@@ -13,7 +14,16 @@ import {
 } from "@/lib/api/channelResources";
 import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
 import { Notice } from "@/components/ui/Notice";
-import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
+import { CancelButton } from "@/components/ui/CancelButton";
+import { useUnsavedWarning } from "@/components/ui/useUnsavedWarning";
+import {
+  cell,
+  input,
+  panel,
+  primary,
+  secondary,
+  squareButton,
+} from "@/components/ui/styles";
 import { TemplatePreview } from "./TemplatePreview";
 import { HtmlEditor } from "./HtmlEditor";
 
@@ -35,9 +45,12 @@ const empty = (channel: Channel): TemplateInput => ({
 export function TemplateEditor({
   channel,
   item,
+  initial,
 }: {
   channel: Channel;
   item?: Template;
+  /** Nội dung điền sẵn khi nhân bản từ mẫu khác. */
+  initial?: TemplateInput;
 }) {
   const cache = useQueryClient();
   const router = useRouter();
@@ -50,8 +63,10 @@ export function TemplateEditor({
     queryFn: profileApi.fields,
   });
   const [draft, setDraft] = useState<TemplateInput>(
-    () => item ?? empty(channel),
+    () => item ?? initial ?? empty(channel),
   );
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty);
   const save = useMutation({
     mutationFn: () => channelApi.saveTemplate(draft, item?.id),
     onSuccess: (saved) => {
@@ -59,13 +74,43 @@ export function TemplateEditor({
       void cache.invalidateQueries({
         queryKey: ["channel-templates", channel],
       });
+      setDirty(false);
       toast.success("Đã lưu mẫu.");
       router.push(`/channel-resources/${channel.toLowerCase()}/${saved.id}`);
     },
   });
   const content = draft.content;
 
+  const missing = [
+    ...new Set(
+      [
+        ...`${content.title}\n${content.body}`.matchAll(
+          /\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}/g,
+        ),
+      ].map((match) => match[1]),
+    ),
+  ].filter((name) => !content.variables.some((item) => item.name === name));
+
+  /** Thêm biến đang dùng trong nội dung, tự chọn thuộc tính trùng mã. */
+  function addMissing() {
+    update({
+      variables: [
+        ...content.variables,
+        ...missing.map((name) => {
+          const field = fields.data?.find(({ code }) => code === name);
+          return {
+            name,
+            type: field?.type ?? "TEXT",
+            required: true,
+            fieldId: field?.id ?? 0,
+          };
+        }),
+      ],
+    });
+  }
+
   function update(patch: Partial<TemplateInput["content"]>) {
+    setDirty(true);
     setDraft((current) => ({
       ...current,
       content: { ...current.content, ...patch },
@@ -100,9 +145,10 @@ export function TemplateEditor({
               className={input}
               required
               value={draft.code}
-              onChange={(event) =>
-                setDraft({ ...draft, code: event.target.value })
-              }
+              onChange={(event) => {
+                setDirty(true);
+                setDraft({ ...draft, code: event.target.value });
+              }}
             />
           </label>
           <label className="grid gap-1">
@@ -241,7 +287,9 @@ export function TemplateEditor({
                   <td className={cell}>
                     <button
                       type="button"
-                      className="text-warning"
+                      className={`${squareButton} text-danger`}
+                      title="Xóa biến"
+                      aria-label={`Xóa biến ${variable.name}`}
                       onClick={() =>
                         update({
                           variables: content.variables.filter(
@@ -250,7 +298,7 @@ export function TemplateEditor({
                         })
                       }
                     >
-                      Xóa
+                      <Trash2 size={15} aria-hidden="true" />
                     </button>
                   </td>
                 </tr>
@@ -271,14 +319,25 @@ export function TemplateEditor({
               })
             }
           >
+            <Plus size={15} aria-hidden="true" />
             Thêm biến
           </button>
+          {missing.length > 0 && (
+            <button type="button" className={secondary} onClick={addMissing}>
+              <Wand2 size={15} aria-hidden="true" />
+              Khai báo {missing.map((name) => `{{${name}}}`).join(", ")}
+            </button>
+          )}
           <button
             className={primary}
             disabled={!content.body.trim() || save.isPending}
           >
             {save.isPending ? "Đang lưu…" : "Lưu mẫu"}
           </button>
+          <CancelButton
+            href={`/channel-resources/${channel.toLowerCase()}${item ? `/${item.id}` : ""}`}
+            dirty={dirty}
+          />
         </div>
       </fieldset>
       {save.isError && <Notice>{problem(save.error).message}</Notice>}
