@@ -1,6 +1,6 @@
 # Phase 07 · Bước 4 — Đề xuất và áp dụng Journey
 
-**Trạng thái — Đề xuất.** [Tổng quan](../07-agent-tool-calling.md)
+**Trạng thái — Đang thực hiện.** Backend tạo, so sánh và áp dụng proposal đã có. Nghiệm thu mở rộng và giao diện thuộc các bước sau. [Tổng quan](../07-agent-tool-calling.md)
 
 ## Mục tiêu
 
@@ -26,3 +26,11 @@ Tool `propose_journey` nhận graph và tham chiếu, dùng cùng validator `DRA
 ## Kiểm chứng
 
 Tạo mới và sửa graph có nhiều nhánh; xem diff, áp dụng hai lần cùng request và hai request đồng thời; sửa tay trước khi áp dụng nhận 409; lỗi validator và lỗi giữa transaction không ghi dở; template bị thay/xóa, campaign mất, draft chưa tồn tại, proposal đã áp dụng; xác minh published graph và runtime giữ trạng thái cho tới thao tác phát hành riêng. Kiểm tra trên MySQL thử riêng và ghi kết quả.
+
+## Kết quả triển khai
+
+- `AgentProposalRepositoryPort` và `MySqlAgentProposalRepository` phụ trách truy vấn và lưu proposal. Adapter ghi nguồn lượt/tool ngay khi tạo và lưu revision cùng thao tác đánh dấu APPLIED. `AgentProposalService` giữ giao dịch nghiệp vụ và gọi các repository qua port.
+
+- Tool `propose_journey` nhận CREATE với Campaign và tên, hoặc UPDATE với Journey và revision bản nháp. Service kiểm tra graph DRAFT, lưu JSON graph, issues, contract version và snapshot graph gốc cho UPDATE. Lỗi validator trả chi tiết issues cho model. UPDATE với Journey chưa có bản nháp trả lỗi để người vận hành mở draft trước.
+- V18 thêm nguồn request/tool call và revision đã áp dụng. Tạo proposal dùng token của lượt và unique theo conversation, request, tool call để lượt thử lại nhận cùng proposal. GET proposal kiểm tra graph theo tài nguyên hiện hành. GET diff so sánh snapshot gốc và đề xuất, báo revision cũ. POST apply khóa proposal và dùng `JourneyDraftService` để kiểm tra, ghi graph, audit và kết quả cùng transaction. Lần apply lặp trả ID và revision đã ghi.
+- Một ca tích hợp tạm trên MySQL 8.4.13 chạy Flyway tới V18 và kiểm tra tạo proposal, lặp tool call, áp dụng hai lần, tạo UPDATE, đổi revision trước apply và giữ trạng thái PENDING khi xung đột. Graph trong ca này là draft rỗng. Chưa kiểm tra đồng thời hai instance, rollback do lỗi audit, graph nhiều nhánh hoặc thao tác giao diện.

@@ -16,7 +16,8 @@ public record AgentProposal(
         Status status,
         Instant createdAt,
         Instant appliedAt,
-        UUID appliedJourneyId) {
+        UUID appliedJourneyId,
+        Long appliedRevision) {
     public enum Kind {
         CREATE,
         UPDATE

@@ -25,12 +25,22 @@ import lombok.extern.slf4j.Slf4j;
 public class AgentToolRegistry {
     private final ObjectMapper json;
     private final Map<String, Tool> tools = new LinkedHashMap<>();
+    private final ProposalTools proposals;
 
     public AgentToolRegistry(
-            ObjectMapper json, CatalogTools catalog, JourneyTools journeys, JourneyRunTools runs) {
+            ObjectMapper json,
+            CatalogTools catalog,
+            JourneyTools journeys,
+            JourneyRunTools runs,
+            ProposalTools proposals) {
         this.json = json;
+        this.proposals = proposals;
         var definitions =
-                Stream.of(catalog.definitions(), journeys.definitions(), runs.definitions())
+                Stream.of(
+                                catalog.definitions(),
+                                journeys.definitions(),
+                                runs.definitions(),
+                                proposals.definitions())
                         .flatMap(List::stream)
                         .toList();
         for (Tool tool : definitions) {
@@ -47,6 +57,15 @@ public class AgentToolRegistry {
 
     /** Chạy công cụ đọc đã đăng ký và trả kết quả hoặc mã lỗi có thể đưa vào hội thoại. */
     public JsonNode execute(String name, String arguments) {
+        return execute(name, arguments, null, null);
+    }
+
+    /** Xử lý tool với ngữ cảnh lượt và mã gọi tool do backend xác lập. */
+    public JsonNode execute(
+            String name,
+            String arguments,
+            com.example.cjoagent.layer.domain.model.AgentTurn.Claim claim,
+            String callId) {
         Tool tool = tools.get(name);
         if (tool == null) {
             return error("UNKNOWN_TOOL", "Công cụ chưa được đăng ký.");
@@ -88,7 +107,11 @@ public class AgentToolRegistry {
 
         // thực thi theo tool được gọi
         try {
-            return json.valueToTree(Map.of("ok", true, "data", tool.handler().apply(input)));
+            Object result =
+                    "propose_journey".equals(name)
+                            ? proposals.propose(input, claim, callId)
+                            : tool.handler().apply(input);
+            return json.valueToTree(Map.of("ok", true, "data", result));
         } catch (SegmentService.NotFound | ProfileImports.Missing ex) {
             return error("RESOURCE_NOT_FOUND", "Không tìm thấy tài nguyên phù hợp.");
         } catch (InvalidGraphJson ex) {
@@ -105,7 +128,18 @@ public class AgentToolRegistry {
                                     "path",
                                     ex.field())));
         } catch (JourneyRequestException ex) {
-            return error(ex.code(), ex.getMessage());
+            return json.valueToTree(
+                    Map.of(
+                            "ok",
+                            false,
+                            "error",
+                            Map.of(
+                                    "code",
+                                    ex.code(),
+                                    "message",
+                                    ex.getMessage(),
+                                    "details",
+                                    ex.details())));
         } catch (RuntimeException ex) {
             log.warn(
                     "Agent tool failed tool={} errorType={}",

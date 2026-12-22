@@ -6,7 +6,6 @@ import java.util.UUID;
 
 import com.example.cjoagent.layer.domain.model.AgentConversation;
 import com.example.cjoagent.layer.domain.model.AgentMessage;
-import com.example.cjoagent.layer.domain.model.AgentProposal;
 
 public interface AgentRepositoryPort {
     AgentConversation createConversation(String title);
@@ -26,12 +25,4 @@ public interface AgentRepositoryPort {
     List<AgentMessage> recentMessages(UUID conversationId, int limit);
 
     AgentMessage appendMessage(UUID conversationId, AgentMessage.Entry entry);
-
-    AgentProposal createProposal(AgentProposal.Draft draft);
-
-    Optional<AgentProposal> findProposal(UUID id);
-
-    Optional<AgentProposal> lockProposal(UUID id);
-
-    boolean markProposalApplied(UUID id, UUID journeyId);
 }

@@ -27,7 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @RequiredArgsConstructor
 public class AgentTurnService {
-    // Chỉ có tối ta 8 lần gọi model trong 1 request 
+    // Chỉ có tối ta 8 lần gọi model trong 1 request
     private static final int MAX_ROUNDS = 8;
     private static final int MAX_CALLS_PER_ROUND = 4;
     private static final int MAX_TOOL_RESULT = 24_000;
@@ -52,7 +52,7 @@ public class AgentTurnService {
         try {
             for (int round = 0; round < MAX_ROUNDS; round++) {
                 requireOwnership(claim);
-                // lấy lịch sử conversation 
+                // lấy lịch sử conversation
                 // gọi AI model, model tự nạp thêm system prompt và tools
                 var reply = model.complete(history(claim));
                 var message = reply.assistantMessage();
@@ -152,7 +152,12 @@ public class AgentTurnService {
             var function = call.path("function");
             String name = function.path("name").textValue();
             long started = System.nanoTime();
-            var result = tools.execute(name, function.path("arguments").textValue());
+            var result =
+                    tools.execute(
+                            name,
+                            function.path("arguments").textValue(),
+                            claim,
+                            call.path("id").textValue());
             log.info(
                     "Agent tool request={} tool={} ok={} durationMs={}",
                     claim.turn().requestId(),

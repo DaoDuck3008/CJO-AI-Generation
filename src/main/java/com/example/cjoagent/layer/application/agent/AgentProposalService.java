@@ -1,0 +1,281 @@
+package com.example.cjoagent.layer.application.agent;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.example.cjoagent.layer.application.port.outbound.AgentProposalRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.AgentRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.AgentTurnRepositoryPort;
+import com.example.cjoagent.layer.application.service.CampaignService;
+import com.example.cjoagent.layer.application.service.JourneyDraftService;
+import com.example.cjoagent.layer.application.service.JourneyGraphJsonReader;
+import com.example.cjoagent.layer.application.service.JourneyGraphValidator;
+import com.example.cjoagent.layer.application.service.JourneyRequestException;
+import com.example.cjoagent.layer.domain.model.AgentProposal;
+import com.example.cjoagent.layer.domain.model.AgentTurn;
+import com.example.cjoagent.layer.domain.model.JourneyGraph;
+import com.example.cjoagent.layer.domain.model.JourneyGraphValidation;
+import com.example.cjoagent.layer.domain.model.JourneyGraphValidation.Mode;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class AgentProposalService {
+    private final AgentProposalRepositoryPort proporsals;
+    private final AgentRepositoryPort conversations;
+    private final AgentTurnRepositoryPort turns;
+    private final CampaignService campaigns;
+    private final JourneyDraftService drafts;
+    private final JourneyGraphJsonReader reader;
+    private final JourneyGraphValidator validator;
+    private final ObjectMapper json;
+
+    public record ProposalView(AgentProposal proposal, JourneyGraphValidation validation) {}
+
+    public record Diff(
+            Object before,
+            JsonNode after,
+            List<Change> nodes,
+            List<Change> edges,
+            boolean metadataChanged,
+            boolean stale) {}
+
+    public record Change(String key, Object before, Object after) {}
+
+    public record Applied(UUID journeyId, Long revision) {}
+
+    /** Lưu proposal gắn với lượt/tool, đảm bảo worker hết quyền không tạo bản trùng. */
+    @Transactional
+    public ProposalView propose(JsonNode input, AgentTurn.Claim claim, String callId) {
+        if (claim == null || callId == null || callId.isBlank()) {
+            throw JourneyRequestException.invalid("context", "Cần lượt chat để tạo đề xuất.");
+        }
+        if (!conversations.lockConversation(claim.turn().conversationId()) || !turns.renew(claim)) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.CONFLICT,
+                    "AGENT_TURN_EXPIRED",
+                    "Lượt chat đã hết quyền xử lý.",
+                    Map.of());
+        }
+
+        // tìm xem proposal đó đã tồn tại trong DB chưa
+        var existing =
+                proporsals.findByOrigin(
+                        claim.turn().conversationId(), claim.turn().requestId(), callId);
+
+        // Có thì trả luôn
+        if (existing.isPresent()) {
+            return view(existing.get());
+        }
+
+        // không có thì validator trước, đủ điều kiện thì mới cho qua
+        var kind = AgentProposal.Kind.valueOf(input.path("kind").asText());
+        var graph = reader.readGraph(input.path("graph"));
+        var validation = validator.validate(graph, Mode.DRAFT);
+        if (!validation.valid()) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.UNPROCESSABLE,
+                    "JOURNEY_GRAPH_INVALID",
+                    "Graph có lỗi, hãy sửa theo issues.",
+                    Map.of("issues", validation.issues()));
+        }
+
+        UUID campaign;
+        UUID journey = null;
+        Long revision = null;
+        String name = null;
+        Object before = null;
+
+        // Nếu như kiểu của proposal là tạo mới CREATE và không có Ca
+        if (kind == AgentProposal.Kind.CREATE) {
+            if (!input.hasNonNull("campaignId")
+                    || !input.hasNonNull("name")
+                    || input.path("name").asText().isBlank()
+                    || input.has("journeyId")
+                    || input.has("baseRevision")) {
+                throw JourneyRequestException.invalid(
+                        "kind", "CREATE cần campaignId, name và graph.");
+            }
+            campaign = UUID.fromString(input.path("campaignId").asText());
+            campaigns.get(campaign);
+            name = input.path("name").asText().strip();
+        } else {
+            // Nếu như kind là UPDATE
+            if (!input.hasNonNull("journeyId")
+                    || !input.hasNonNull("baseRevision")
+                    || input.has("campaignId")
+                    || input.has("name")) {
+                throw JourneyRequestException.invalid(
+                        "kind", "UPDATE cần journeyId, baseRevision và graph.");
+            }
+            journey = UUID.fromString(input.path("journeyId").asText());
+            revision = input.path("baseRevision").longValue();
+            var state = drafts.get(journey);
+            var draft = drafts.getDraft(journey);
+            // Nếu revision của draft thật khác với revision của AI trả ra thì throw conflict
+            if (draft.revision() != revision) {
+                throw conflict(draft.revision());
+            }
+            campaign = state.campaignId();
+            before = flat(draft.graph());
+        }
+        var payload = json.createObjectNode();
+        payload.put("contractVersion", "1");
+        if (name != null) payload.put("name", name);
+        payload.set("graph", input.get("graph"));
+        if (before != null) payload.set("baseGraph", json.valueToTree(before));
+        payload.set("issues", json.valueToTree(validation.issues()));
+
+        // Lưu CSDL 
+        var proposal =
+                proporsals.createProposal(
+                        new AgentProposal.Draft(
+                                claim.turn().conversationId(),
+                                journey,
+                                campaign,
+                                revision,
+                                kind,
+                                payload),
+                        claim.turn().requestId(),
+                        callId);
+        return new ProposalView(proposal, validation);
+    }
+
+    /** Trả graph đề xuất cùng lỗi kiểm tra hiện hành. */
+    public ProposalView get(UUID id) {
+        return view(proporsals.findProposal(id).orElseThrow(AgentProposalService::missing));
+    }
+
+    private ProposalView view(AgentProposal proposal) {
+        var graph = reader.readGraph(proposal.payload().get("graph"));
+        return new ProposalView(proposal, validator.validate(graph, Mode.DRAFT));
+    }
+
+    /** So sánh với snapshot gốc đã lưu, kể cả khi bản nháp hiện hành đã thay đổi. */
+    public Diff diff(UUID id) {
+        var proposal = proporsals.findProposal(id).orElseThrow(AgentProposalService::missing);
+        var before = proposal.payload().get("baseGraph");
+        var after = proposal.payload().get("graph");
+        boolean stale =
+                proposal.kind() == AgentProposal.Kind.UPDATE
+                        && drafts.get(proposal.journeyId()).draftRevision()
+                                != proposal.baseRevision();
+        boolean metadata =
+                before == null
+                        || !Objects.equals(before.get("timeZone"), after.get("timeZone"))
+                        || !Objects.equals(before.get("segmentIds"), after.get("segmentIds"));
+        return new Diff(
+                before,
+                after,
+                changes(before, after, "nodes", node -> node.path("id").asText()),
+                changes(
+                        before,
+                        after,
+                        "edges",
+                        edge ->
+                                edge.path("sourceNodeId").asText()
+                                        + "/"
+                                        + edge.path("branchKey").asText()),
+                metadata,
+                stale);
+    }
+
+    /** Áp dụng proposal và ghi trạng thái cùng transaction với graph và audit. */
+    @Transactional
+    public Applied apply(UUID id, String requestId) {
+        var proposal = proporsals.lockProposal(id).orElseThrow(AgentProposalService::missing);
+        if (proposal.status() == AgentProposal.Status.APPLIED) {
+            return new Applied(proposal.appliedJourneyId(), proposal.appliedRevision());
+        }
+        if (proposal.status() != AgentProposal.Status.PENDING) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.CONFLICT,
+                    "PROPOSAL_NOT_PENDING",
+                    "Đề xuất không còn chờ áp dụng.",
+                    Map.of());
+        }
+        var graph = reader.readGraph(proposal.payload().get("graph"));
+        UUID journeyId;
+        long revision;
+        if (proposal.kind() == AgentProposal.Kind.CREATE) {
+            journeyId = UUID.randomUUID();
+            var created =
+                    drafts.createFromWizard(
+                            journeyId,
+                            proposal.campaignId(),
+                            null,
+                            proposal.payload().path("name").asText(),
+                            graph,
+                            requestId);
+            revision = created.saved().draft().revision();
+        } else {
+            journeyId = proposal.journeyId();
+            revision =
+                    drafts.saveDraft(journeyId, proposal.baseRevision(), graph, requestId)
+                            .draft()
+                            .revision();
+        }
+        if (!proporsals.markProposalApplied(id, journeyId, revision)) {
+            throw new IllegalStateException("Không thể cập nhật trạng thái đề xuất.");
+        }
+        return new Applied(journeyId, revision);
+    }
+
+    private List<Change> changes(
+            JsonNode before, JsonNode after, String field, Function<JsonNode, String> key) {
+        var old = index(before == null ? null : before.get(field), key);
+        var updated = index(after.get(field), key);
+        var keys = new java.util.LinkedHashSet<>(old.keySet());
+        keys.addAll(updated.keySet());
+        var changes = new ArrayList<Change>();
+        for (String item : keys) {
+            if (!Objects.equals(old.get(item), updated.get(item))) {
+                changes.add(new Change(item, old.get(item), updated.get(item)));
+            }
+        }
+        return changes;
+    }
+
+    private Map<String, JsonNode> index(JsonNode nodes, Function<JsonNode, String> key) {
+        var result = new LinkedHashMap<String, JsonNode>();
+        if (nodes != null && nodes.isArray()) {
+            nodes.forEach(node -> result.put(key.apply(node), node));
+        }
+        return result;
+    }
+
+    private Map<String, Object> flat(JourneyGraph graph) {
+        return Map.of(
+                "timeZone",
+                graph.metadata().timeZone(),
+                "segmentIds",
+                graph.metadata().segmentIds() == null ? List.of() : graph.metadata().segmentIds(),
+                "nodes",
+                graph.nodes(),
+                "edges",
+                graph.edges());
+    }
+
+    private JourneyRequestException conflict(long revision) {
+        return new JourneyRequestException(
+                JourneyRequestException.Kind.CONFLICT,
+                "DRAFT_REVISION_CONFLICT",
+                "Bản nháp đã thay đổi.",
+                Map.of("currentRevision", revision));
+    }
+
+    private static JourneyRequestException missing() {
+        return JourneyRequestException.missing("PROPOSAL_NOT_FOUND", "Không tìm thấy đề xuất.");
+    }
+}

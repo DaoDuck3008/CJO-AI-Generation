@@ -54,6 +54,8 @@ V13 chuyển các dòng tiến độ, quyết định, snapshot lịch sử và 
 
 V15 bổ sung ba bảng. [Kế hoạch chuyển dữ liệu PoC](plans/07-agent-tool-calling/01-poc-and-agent-storage.md) mô tả bước kiểm kê và điều kiện chuyển đổi.
 
+V18 bổ sung `origin_request_id`, `origin_tool_call_id` và `applied_revision` vào `agent_proposals`. Khóa duy nhất theo hội thoại, request và tool call giúp nhận lại proposal khi lặp lời gọi tool. Revision đã áp dụng dùng cho phản hồi ổn định khi người dùng gửi lại lệnh apply.
+
 ## Ràng buộc triển khai theo phase
 
 - Dùng khóa ngoại cho quan hệ mà MySQL quản lý, cùng transaction cho bất biến qua nhiều bảng và ràng buộc duy nhất cho thao tác có thể lặp khi nhiều instance chạy. Mọi ca xử lý lặp cần có kết quả quan sát được.

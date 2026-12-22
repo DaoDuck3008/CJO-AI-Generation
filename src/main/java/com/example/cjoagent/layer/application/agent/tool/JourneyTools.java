@@ -25,7 +25,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 @Component
 public class JourneyTools {
     private static final String CONTRACT_VERSION = "1";
-    private static final Parameter GRAPH =
+    static final Parameter GRAPH =
             new Parameter(
                     true,
                     Map.of(

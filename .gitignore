@@ -9,9 +9,6 @@
 !/prompts/v5.md
 /docs/project/_local/
 /images
-<<<<<<< HEAD
 /_local
-=======
 /src/test/*
 !/src/test/.gitkeep
->>>>>>> profile
