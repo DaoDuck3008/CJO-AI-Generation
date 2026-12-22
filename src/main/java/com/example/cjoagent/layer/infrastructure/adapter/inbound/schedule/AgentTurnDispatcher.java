@@ -31,7 +31,7 @@ public class AgentTurnDispatcher {
                     () -> service.processTurn(event.conversationId(), event.requestId()));
         } catch (RejectedExecutionException ex) {
             turns.claim(event.conversationId(), event.requestId())
-                    .ifPresent(claim -> turns.fail(claim, "AGENT_DISPATCH_FAILED"));
+                    .ifPresent(claim -> turns.fail(claim, "AGENT_DISPATCH_FAILED", null));
         }
     }
 

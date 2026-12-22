@@ -51,6 +51,12 @@ Chạy contract fixture từng node và graph hợp lệ/sai qua validator DRAFT
 - Phần điều phối ở Bước 03 sẽ đưa kết quả registry vào message `tool` có cùng `tool_call_id`, rồi gọi lại model.
 - Ba ca smoke tạm trên JDK 21 đạt. Đã kiểm tra lọc trước phân trang, lỗi tham số/ID/tên tool, phép chiếu kết nối, và hai request DeepSeek giả lập với system prompt, schema tool và kết quả mang đúng `tool_call_id`. Ca kiểm tra dùng service mock và HTTP giả lập.
 
+## Bổ sung trước nghiệm thu
+
+- `search_campaigns` tìm Campaign theo tên, gồm cả Campaign chưa có Journey, để đề xuất CREATE có `campaignId` hợp lệ. Registry có 18 tool.
+- Tin mới nhất của người dùng kèm thời điểm hiện tại theo `Asia/Ho_Chi_Minh`, lấy từ đồng hồ ứng dụng. Model dùng mốc này để hiểu các cách nói như “sáng mai”.
+- Node có cổng `NEXT` được phép không có cạnh ra theo hợp đồng. `JourneyNodeExecutionService` kết thúc lượt khách tại node đó.
+
 ## Đợt triển khai Journey và kỳ chạy
 
 - `JourneyTools` đăng ký `get_journey_contract`, `search_journeys`, `get_journey`, `validate_journey` và `preview_journey`. Tìm theo tên trên toàn bộ Campaign tại MySQL. Đọc graph yêu cầu chọn `DRAFT` hoặc `PUBLISHED`, trả graph phẳng và revision bản nháp hoặc ID phát hành tương ứng.

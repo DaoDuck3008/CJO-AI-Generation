@@ -1,8 +1,14 @@
 package com.example.cjoagent.layer.application.agent;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -11,12 +17,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry;
 import com.example.cjoagent.layer.application.port.outbound.AgentModelPort;
+import com.example.cjoagent.layer.application.port.outbound.AgentModelPort.ModelFailure;
 import com.example.cjoagent.layer.application.port.outbound.AgentRepositoryPort;
 import com.example.cjoagent.layer.application.port.outbound.AgentTurnRepositoryPort;
 import com.example.cjoagent.layer.domain.model.AgentMessage;
 import com.example.cjoagent.layer.domain.model.AgentMessage.Entry;
 import com.example.cjoagent.layer.domain.model.AgentMessage.Role;
+import com.example.cjoagent.layer.domain.model.AgentModelCall;
 import com.example.cjoagent.layer.domain.model.AgentTurn.Claim;
+import com.example.cjoagent.layer.domain.model.JourneyGraph;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -30,6 +39,12 @@ public class AgentTurnService {
     // Chỉ có tối ta 8 lần gọi model trong 1 request
     private static final int MAX_ROUNDS = 8;
     private static final int MAX_CALLS_PER_ROUND = 4;
+    private static final int MAX_CALLS_IN_REPLY = 32;
+    private static final List<Duration> MODEL_RETRY_DELAYS =
+            List.of(Duration.ofSeconds(2), Duration.ofSeconds(5));
+    private static final DateTimeFormatter CURRENT_TIME =
+            DateTimeFormatter.ofPattern("EEEE, yyyy-MM-dd'T'HH:mmxxx", Locale.forLanguageTag("vi"))
+                    .withZone(ZoneId.of(JourneyGraph.DEFAULT_TIME_ZONE));
     private static final int MAX_TOOL_RESULT = 24_000;
     private static final int MAX_HISTORY = 120_000;
     private static final int RECENT_MESSAGES = 150;
@@ -40,6 +55,7 @@ public class AgentTurnService {
     private final AgentToolRegistry tools;
     private final ObjectMapper json;
     private final TransactionTemplate transaction;
+    private final Clock clock;
 
     /** Xử lý lượt vừa được người dùng gửi, bên ngoài giao dịch MySQL. */
     public void processTurn(UUID conversationId, UUID requestId) {
@@ -49,12 +65,13 @@ public class AgentTurnService {
     private void process(Claim claim) {
         var turn = claim.turn();
         long started = System.nanoTime();
+        // Một mốc cho cả lượt để các vòng gọi model thấy cùng thời điểm.
+        var now = clock.instant();
         try {
             for (int round = 0; round < MAX_ROUNDS; round++) {
-                requireOwnership(claim);
                 // lấy lịch sử conversation
                 // gọi AI model, model tự nạp thêm system prompt và tools
-                var reply = model.complete(history(claim));
+                var reply = callModel(claim, history(claim, now), round + 1);
                 var message = reply.assistantMessage();
                 log.info(
                         "Agent model request={} conversation={} round={} finish={} tokens={}",
@@ -107,14 +124,33 @@ public class AgentTurnService {
                     turn.requestId(),
                     turn.conversationId());
         } catch (RuntimeException ex) {
-            String code = ex instanceof TurnFailure failure ? failure.code : "AGENT_TURN_FAILED";
-            turns.fail(claim, code);
-            log.warn(
-                    "Agent turn failed request={} conversation={} code={} errorType={}",
-                    turn.requestId(),
-                    turn.conversationId(),
-                    code,
-                    ex.getClass().getSimpleName());
+            String code =
+                    switch (ex) {
+                        case TurnFailure failure -> failure.code;
+                        case ModelFailure failure -> failure.code();
+                        default -> "AGENT_TURN_FAILED";
+                    };
+            // Lỗi ngoài dự kiến chỉ lưu tên loại, nội dung đầy đủ nằm trong log.
+            String detail =
+                    ex instanceof TurnFailure || ex instanceof ModelFailure
+                            ? ex.getMessage()
+                            : ex.getClass().getSimpleName();
+            turns.fail(claim, code, detail);
+            if ("AGENT_TURN_FAILED".equals(code)) {
+                log.error(
+                        "Agent turn failed request={} conversation={} code={}",
+                        turn.requestId(),
+                        turn.conversationId(),
+                        code,
+                        ex);
+            } else {
+                log.warn(
+                        "Agent turn failed request={} conversation={} code={} detail={}",
+                        turn.requestId(),
+                        turn.conversationId(),
+                        code,
+                        ex.getMessage());
+            }
         } finally {
             log.info(
                     "Agent turn stopped request={} conversation={} durationMs={}",
@@ -124,8 +160,82 @@ public class AgentTurnService {
         }
     }
 
+    /** Gọi model và thử lại lỗi tạm thời. Gia hạn quyền xử lý trước mỗi lần gọi. */
+    private AgentModelPort.Reply callModel(Claim claim, List<JsonNode> history, int round) {
+        for (int attempt = 0; ; attempt++) {
+            requireOwnership(claim);
+            var startedAt = clock.instant();
+            long started = System.nanoTime();
+            try {
+                var reply = model.complete(history);
+                record(claim, round, attempt + 1, startedAt, started, reply, null);
+                return reply;
+            } catch (ModelFailure ex) {
+                record(claim, round, attempt + 1, startedAt, started, null, ex);
+                if (!ex.retryable() || attempt == MODEL_RETRY_DELAYS.size()) {
+                    throw ex;
+                }
+                log.warn(
+                        "Agent model retry request={} conversation={} attempt={} code={} detail={}",
+                        claim.turn().requestId(),
+                        claim.turn().conversationId(),
+                        attempt + 1,
+                        ex.code(),
+                        ex.getMessage());
+                try {
+                    Thread.sleep(MODEL_RETRY_DELAYS.get(attempt));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw ex;
+                }
+            }
+        }
+    }
+
+    /** Lưu token hoặc lỗi của lần gọi. Lỗi khi ghi nhận không làm hỏng câu trả lời. */
+    private void record(
+            Claim claim,
+            int round,
+            int tryNo,
+            Instant startedAt,
+            long started,
+            AgentModelPort.Reply reply,
+            ModelFailure failure) {
+        long duration = (System.nanoTime() - started) / 1_000_000;
+        var usage = reply == null ? null : reply.usage();
+        try {
+            turns.recordModelCall(
+                    claim,
+                    new AgentModelCall(
+                            round,
+                            tryNo,
+                            model.model(),
+                            reply == null ? null : reply.finishReason(),
+                            tokens(usage, "/prompt_tokens"),
+                            tokens(usage, "/prompt_cache_hit_tokens"),
+                            tokens(usage, "/completion_tokens"),
+                            duration,
+                            failure == null ? null : failure.httpStatus(),
+                            failure == null ? null : failure.code(),
+                            failure == null ? null : failure.getMessage(),
+                            startedAt));
+        } catch (RuntimeException ex) {
+            log.error(
+                    "Agent model call not recorded request={} conversation={} round={}",
+                    claim.turn().requestId(),
+                    claim.turn().conversationId(),
+                    round,
+                    ex);
+        }
+    }
+
+    private static Long tokens(JsonNode usage, String path) {
+        var value = usage == null ? null : usage.at(path);
+        return value == null || !value.isIntegralNumber() ? null : value.longValue();
+    }
+
     private List<Entry> runTools(Claim claim, JsonNode calls, JsonNode content) {
-        if (!calls.isArray() || calls.isEmpty() || calls.size() > MAX_CALLS_PER_ROUND) {
+        if (!calls.isArray() || calls.isEmpty() || calls.size() > MAX_CALLS_IN_REPLY) {
             throw new TurnFailure("AGENT_TOOL_CALL_LIMIT");
         }
         Set<String> ids = new HashSet<>();
@@ -147,7 +257,21 @@ public class AgentTurnService {
         var entries = new ArrayList<Entry>();
         entries.add(new Entry(Role.ASSISTANT, content.textValue(), calls, null));
         // Xử lý từng tool call một
+        int executed = 0;
         for (var call : calls) {
+            // Mỗi lời gọi vẫn cần một kết quả để lịch sử hợp lệ, model gọi lại phần còn thiếu.
+            if (executed++ >= MAX_CALLS_PER_ROUND) {
+                entries.add(
+                        new Entry(
+                                Role.TOOL,
+                                """
+                                {"ok":false,"error":{"code":"TOO_MANY_CALLS","message":"Chưa chạy. Mỗi lần gọi tối đa 4 công cụ, hãy gọi lại ở lượt sau."}}
+                                """
+                                        .strip(),
+                                null,
+                                call.path("id").textValue()));
+                continue;
+            }
             requireOwnership(claim);
             var function = call.path("function");
             String name = function.path("name").textValue();
@@ -202,7 +326,7 @@ public class AgentTurnService {
         }
     }
 
-    private List<JsonNode> history(Claim claim) {
+    private List<JsonNode> history(Claim claim, Instant now) {
         var turn = claim.turn();
         var stored = conversations.recentMessages(turn.conversationId(), RECENT_MESSAGES);
         var history = new ArrayList<JsonNode>();
@@ -227,7 +351,8 @@ public class AgentTurnService {
                                             modelMessage(
                                                     message,
                                                     turn.userMessageId(),
-                                                    turn.pageJourneyId()))
+                                                    turn.pageJourneyId(),
+                                                    now))
                             .toList();
             int groupSize = group.stream().mapToInt(message -> message.toString().length()).sum();
             if (size + groupSize > MAX_HISTORY) {
@@ -246,11 +371,15 @@ public class AgentTurnService {
         return history;
     }
 
-    private JsonNode modelMessage(AgentMessage message, UUID userId, UUID pageJourneyId) {
+    private JsonNode modelMessage(
+            AgentMessage message, UUID userId, UUID pageJourneyId, Instant now) {
         var node =
                 json.createObjectNode()
                         .put("role", message.role().name().toLowerCase(java.util.Locale.ROOT));
         String content = message.content();
+        if (message.id().equals(userId)) {
+            content += "\n\n[Thời điểm hiện tại: " + CURRENT_TIME.format(now) + "]";
+        }
         if (pageJourneyId != null && message.id().equals(userId)) {
             content +=
                     "\n\n[Ngữ cảnh trang hiện tại, chỉ dùng làm gợi ý: Journey "

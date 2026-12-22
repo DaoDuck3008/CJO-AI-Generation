@@ -31,7 +31,7 @@ Gửi graph phẳng theo API editor. Các trường `metadata`, `segmentSnapshot
 | `CHECK_INTERACTION` | `eventType` là `EMAIL_CLICKED`, `BUSINESS_CONFIRMED` hoặc `SEND_RESULT`. Chỉ `SEND_RESULT` cần `sendStatus` là `SUCCESS` hoặc `FAILED`. Bỏ `sourceSendNodeId` trong graph agent tạo để backend suy ra.               | `TRUE` và `FALSE`                                            |
 | `EMAIL`, `ZNS`      | `connectorId`, `templateId` và `templateVersion` là số nguyên dương. Kết nối và mẫu phải đúng kênh, đúng phiên bản và bản mẫu phải gắn với kết nối đã chọn. Dùng trạng thái cấu hình và chế độ giả lập theo catalog. | `NEXT`                                                       |
 
-Thời gian nhập theo giờ Việt Nam như 10:30 ngày 25/01/2027 được biểu diễn thành `2027-01-25T10:30:00+07:00` hoặc `2027-01-25T03:30:00Z`. Với lịch lặp, `timeZone` được dùng để tính kỳ theo giờ địa phương. Khi người dùng nói thời điểm tương đối, cần lấy mốc ngày giờ đáng tin cậy hoặc hỏi lại.
+Thời gian nhập theo giờ Việt Nam như 10:30 ngày 25/01/2027 được biểu diễn thành `2027-01-25T10:30:00+07:00` hoặc `2027-01-25T03:30:00Z`. Với lịch lặp, `timeZone` được dùng để tính kỳ theo giờ địa phương. Khi người dùng nói thời điểm tương đối, tính từ “Thời điểm hiện tại” trong tin mới nhất hoặc hỏi lại nếu chưa rõ.
 
 ### Biểu thức điều kiện
 

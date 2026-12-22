@@ -2,6 +2,8 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,6 +33,7 @@ public class MySqlJourneyRepository implements JourneyRepositoryPort {
             "(published_metadata IS NOT NULL AND publication_id IS NOT NULL)";
 
     private final JdbcTemplate jdbc;
+    private final Clock clock;
 
     /** Tìm Journey trên toàn bộ Campaign theo tên và phân trang sau khi lọc. */
     @Override
@@ -115,18 +118,24 @@ public class MySqlJourneyRepository implements JourneyRepositoryPort {
     /** Tạo metadata Journey trước khi lưu graph trong cùng giao dịch. */
     @Override
     public void insert(UUID id, UUID campaignId, String name) {
+        var now = Timestamp.from(clock.instant());
         jdbc.update(
-                "INSERT INTO journeys (id, campaign_id, name) VALUES (?, ?, ?)",
+                "INSERT INTO journeys (id, campaign_id, name, created_at, updated_at) VALUES (?, ?,"
+                        + " ?, ?, ?)",
                 id.toString(),
                 campaignId.toString(),
-                name);
+                name,
+                now,
+                now);
     }
 
     /** Tăng revision trên cùng Journey để dấu sửa không bị dùng lại khi mở bản nháp mới. */
     @Override
     public Journey advanceDraftRevision(UUID id) {
         jdbc.update(
-                "UPDATE journeys SET draft_revision = draft_revision + 1 WHERE id = ?",
+                "UPDATE journeys SET draft_revision = draft_revision + 1, updated_at = ? WHERE id ="
+                        + " ?",
+                Timestamp.from(clock.instant()),
                 id.toString());
         return find(id).orElseThrow();
     }
@@ -135,12 +144,13 @@ public class MySqlJourneyRepository implements JourneyRepositoryPort {
     @Override
     public void appendDraftAudit(UUID id, long revision, AuditAction action, String requestId) {
         jdbc.update(
-                "INSERT INTO audit_log (journey_id, action, draft_revision, request_id) VALUES (?,"
-                        + " ?, ?, ?)",
+                "INSERT INTO audit_log (journey_id, action, draft_revision, request_id,"
+                        + " occurred_at) VALUES (?, ?, ?, ?, ?)",
                 id.toString(),
                 action.name(),
                 revision,
-                requestId);
+                requestId,
+                Timestamp.from(clock.instant()));
     }
 
     private Journey read(ResultSet row) throws SQLException {

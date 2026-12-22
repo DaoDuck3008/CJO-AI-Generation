@@ -305,7 +305,7 @@ public class JourneyNodeExecutionService {
                                         item.sourceNodeId().equals(task.nodeId())
                                                 && branch.equals(item.branchKey()))
                         .findFirst()
-                        .orElseThrow();
+                        .orElseGet(() -> lastStep(task, branch));
         var next =
                 edge.terminal()
                         ? null
@@ -314,6 +314,14 @@ public class JourneyNodeExecutionService {
                                 .findFirst()
                                 .orElseThrow();
         runtime.finish(task, new NodeDecision(edge, next, reason, eventId), clock.instant());
+    }
+
+    /** Node thường không có cạnh ra là bước cuối. Cổng CHECK luôn phải khai báo đích. */
+    private JourneyGraph.Edge lastStep(NodeTask task, String branch) {
+        if (!JourneyGraph.NEXT.equals(branch)) {
+            throw new IllegalStateException("Nhánh " + branch + " chưa có đích.");
+        }
+        return new JourneyGraph.Edge(task.nodeId(), branch, null, true);
     }
 
     private void fail(NodeTask task, String reason) {

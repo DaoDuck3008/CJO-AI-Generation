@@ -56,8 +56,11 @@ V15 bổ sung ba bảng. [Kế hoạch chuyển dữ liệu PoC](plans/07-agent-
 
 V18 bổ sung `origin_request_id`, `origin_tool_call_id` và `applied_revision` vào `agent_proposals`. Khóa duy nhất theo hội thoại, request và tool call giúp nhận lại proposal khi lặp lời gọi tool. Revision đã áp dụng dùng cho phản hồi ổn định khi người dùng gửi lại lệnh apply.
 
+V21 thêm `agent_model_calls`, mỗi dòng là một lần gọi model kể cả lần lỗi. Bảng giữ số lần xử lý lượt, vòng, lần gọi trong vòng, model, token đầu vào, token lấy từ cache, token đầu ra, thời gian chạy, lý do dừng, mã HTTP, mã lỗi và mô tả. Số token rỗng khi nhà cung cấp không trả về. `agent_turns` có `attempt_count` và `error_detail`. `error_detail` giữ lỗi gần nhất sau khi thử lại thành công. Không lưu nội dung hội thoại, API key hoặc số tiền trong bảng này.
+
 ## Ràng buộc triển khai theo phase
 
 - Dùng khóa ngoại cho quan hệ mà MySQL quản lý, cùng transaction cho bất biến qua nhiều bảng và ràng buộc duy nhất cho thao tác có thể lặp khi nhiều instance chạy. Mọi ca xử lý lặp cần có kết quả quan sát được.
+- Ứng dụng ghi mọi mốc thời gian bằng `Clock`, không dùng `CURRENT_TIMESTAMP` của MySQL trong câu lệnh hoặc giá trị mặc định. Driver đổi mốc theo múi giờ của ứng dụng, nên hai nguồn giờ sẽ lệch nhau khi MySQL chạy UTC. V19 chỉnh các mốc cũ do MySQL ghi theo độ lệch đo trên kết nối, V20 bỏ giá trị mặc định. Các instance dùng chung database phải chạy cùng múi giờ JVM.
 - Lưu giờ scheduled, due, occurred và audit theo UTC. Thông tin múi giờ của quy tắc lập lịch được giữ với cấu hình lịch. Dùng cột riêng cho ID, khóa, trạng thái và mốc quét. JSON phù hợp với thuộc tính linh hoạt, cấu hình node và dữ liệu đối soát.
 - Phase 02 áp dụng V1 đến V3 cho bốn bảng PoC và lịch sử Flyway. Phase 03 bắt đầu từ version kế tiếp cho định nghĩa field, metadata nạp, segment và tài nguyên. Phase 04 thêm editor và phát hành. Phase 05 thêm runtime. Chi tiết kiểu cột, FK và chỉ mục vật lý được xác nhận khi viết migration của từng nhóm.

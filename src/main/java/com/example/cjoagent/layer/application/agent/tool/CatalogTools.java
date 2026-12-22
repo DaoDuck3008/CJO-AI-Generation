@@ -11,11 +11,13 @@ import org.springframework.stereotype.Component;
 import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry.Parameter;
 import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry.Tool;
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
+import com.example.cjoagent.layer.application.service.CampaignService;
 import com.example.cjoagent.layer.application.service.ChannelResources;
 import com.example.cjoagent.layer.application.service.ChannelResources.Channel;
 import com.example.cjoagent.layer.application.service.ChannelResources.Template;
 import com.example.cjoagent.layer.application.service.ProfileService;
 import com.example.cjoagent.layer.application.service.SegmentService;
+import com.example.cjoagent.layer.domain.model.PageQuery;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,7 @@ public class CatalogTools {
                             Parameter.positiveInteger(
                                     "Số kết quả mỗi trang, mặc định 10.", false, 25));
 
+    private final CampaignService campaigns;
     private final SegmentService segments;
     private final ProfileService profiles;
     private final ChannelResources channels;
@@ -42,6 +45,11 @@ public class CatalogTools {
         var id = Parameter.positiveInteger("ID lấy từ kết quả tra cứu.", true, Long.MAX_VALUE);
         var profileTools =
                 List.of(
+                        new Tool(
+                                "search_campaigns",
+                                "Tìm Campaign theo tên, kể cả Campaign chưa có Journey.",
+                                SEARCH,
+                                this::searchCampaigns),
                         new Tool(
                                 "search_segments",
                                 "Tìm Segment theo tên.",
@@ -90,6 +98,15 @@ public class CatalogTools {
                         "Tra kết nối " + name + " theo mã, tên hoặc nhà cung cấp.",
                         SEARCH,
                         input -> listConnections(channel, input)));
+    }
+
+    private Object searchCampaigns(JsonNode input) {
+        return campaigns.list(
+                new PageQuery(
+                        input.path("query").asText("").strip(),
+                        input.path("page").asInt(1),
+                        input.path("limit").asInt(10),
+                        PageQuery.Direction.ASC));
     }
 
     private Object searchSegments(JsonNode input) {

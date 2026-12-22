@@ -1,5 +1,8 @@
 package com.example.cjoagent.layer.infrastructure.config;
 
+import java.sql.Timestamp;
+import java.time.Clock;
+
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.annotation.Bean;
@@ -26,7 +29,7 @@ public class JourneyRuntimeObservability {
     }
 
     @Bean
-    MeterBinder journeyRuntimeMeters(JdbcTemplate jdbc) {
+    MeterBinder journeyRuntimeMeters(JdbcTemplate jdbc, Clock clock) {
         return registry -> {
             gauge(
                     registry,
@@ -39,15 +42,17 @@ public class JourneyRuntimeObservability {
                     "cjo.journey.queue.overdue",
                     """
                     SELECT COUNT(*) FROM journey_node_profile_status t JOIN journey_runs r ON r.id=t.journey_run_id JOIN journeys j ON j.id=r.journey_id
-                    WHERE t.status='NOT_SENT' AND t.due_at<CURRENT_TIMESTAMP(6) AND j.status='ACTIVE'
-                    """);
+                    WHERE t.status='NOT_SENT' AND t.due_at<? AND j.status='ACTIVE'
+                    """,
+                    clock);
             gauge(
                     registry,
                     jdbc,
                     "cjo.journey.queue.expired.leases",
                     """
-                    SELECT COUNT(*) FROM journey_node_profile_status WHERE status='NOT_SENT' AND lease_until<CURRENT_TIMESTAMP(6)
-                    """);
+                    SELECT COUNT(*) FROM journey_node_profile_status WHERE status='NOT_SENT' AND lease_until<?
+                    """,
+                    clock);
             gauge(
                     registry,
                     jdbc,
@@ -59,6 +64,22 @@ public class JourneyRuntimeObservability {
                     "cjo.journey.enrollments.failed",
                     "SELECT COUNT(*) FROM journey_node_profile_status WHERE status='FAILED'");
         };
+    }
+
+    /** Đo hàng đợi theo đồng hồ ứng dụng, cùng nguồn với các mốc đã lưu. */
+    private void gauge(
+            io.micrometer.core.instrument.MeterRegistry registry,
+            JdbcTemplate jdbc,
+            String name,
+            String sql,
+            Clock clock) {
+        Gauge.builder(
+                        name,
+                        jdbc,
+                        store ->
+                                store.queryForObject(
+                                        sql, Long.class, Timestamp.from(clock.instant())))
+                .register(registry);
     }
 
     private void gauge(

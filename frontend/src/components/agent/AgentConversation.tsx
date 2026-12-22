@@ -37,9 +37,24 @@ import { secondary } from "@/components/ui/styles";
 import { AgentMarkdown } from "./AgentMarkdown";
 import { CopyButton } from "./CopyButton";
 
-const chatTimeout = 240_000;
+// Backend tự báo lượt gián đoạn khi hết lease, đây là chốt chặn cuối.
+const chatTimeout = 600_000;
 const revealSpeed = 200; // ký tự mỗi giây
 const revealLimit = 3000;
+const errorMessages: Record<string, string> = {
+  AGENT_MODEL_NOT_CONFIGURED: "Chưa cấu hình API key hoặc model cho trợ lý.",
+  AGENT_MODEL_AUTH_FAILED: "API key của trợ lý không hợp lệ.",
+  AGENT_MODEL_BALANCE_REQUIRED: "Tài khoản DeepSeek đã hết số dư.",
+  AGENT_MODEL_RATE_LIMITED:
+    "DeepSeek đang giới hạn lượt gọi. Đợi ít phút rồi thử lại.",
+  AGENT_MODEL_UNAVAILABLE: "Không kết nối được DeepSeek. Thử lại sau ít phút.",
+  AGENT_MODEL_TIMEOUT: "DeepSeek phản hồi quá lâu.",
+  AGENT_MODEL_OUTPUT_LIMIT: "Câu trả lời quá dài. Hãy chia nhỏ yêu cầu.",
+  AGENT_MODEL_ROUND_LIMIT:
+    "Trợ lý chưa xong sau nhiều bước. Hãy thu hẹp yêu cầu.",
+  AGENT_CONTEXT_LIMIT: "Tin nhắn vượt giới hạn xử lý. Hãy tạo hội thoại mới.",
+  AGENT_TURN_INTERRUPTED: "Lượt xử lý bị gián đoạn.",
+};
 const suggestions = [
   "Tạo Journey nhắc lịch bảo dưỡng qua email",
   "Liệt kê các Segment và mẫu email đang có",
@@ -336,7 +351,8 @@ export function AgentConversation({
                 message={
                   timedOut
                     ? "Đã hết thời gian chờ phản hồi."
-                    : "Trợ lý gặp lỗi khi xử lý tin nhắn này."
+                    : (errorMessages[turn?.errorCode ?? ""] ??
+                      "Trợ lý gặp lỗi khi xử lý tin nhắn này.")
                 }
                 code={failed ? turn?.errorCode : undefined}
                 action="Thử lại lượt này"

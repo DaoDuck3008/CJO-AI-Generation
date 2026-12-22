@@ -2,6 +2,9 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,6 +15,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.cjoagent.layer.application.port.outbound.AgentTurnRepositoryPort;
+import com.example.cjoagent.layer.domain.model.AgentModelCall;
 import com.example.cjoagent.layer.domain.model.AgentTurn;
 
 import lombok.RequiredArgsConstructor;
@@ -23,9 +27,11 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
     private static final String OWNED =
             """
              WHERE conversation_id = ? AND request_id = ? AND claim_token = ?
-                 AND status = 'PROCESSING' AND lease_until > CURRENT_TIMESTAMP(6)
+                 AND status = 'PROCESSING' AND lease_until > ?
             """;
+    private static final Duration LEASE = Duration.ofSeconds(180);
     private final JdbcTemplate jdbc;
+    private final Clock clock;
 
     @Override
     public Optional<AgentTurn> find(UUID conversationId, UUID requestId) {
@@ -61,17 +67,20 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
             UUID messageId,
             long sequence,
             UUID pageJourneyId) {
+        var now = now();
         jdbc.update(
                 """
                 INSERT INTO agent_turns
-                    (conversation_id, request_id, user_message_id, user_sequence, page_journey_id, status)
-                VALUES (?, ?, ?, ?, ?, 'PROCESSING')
+                    (conversation_id, request_id, user_message_id, user_sequence, page_journey_id, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'PROCESSING', ?, ?)
                 """,
                 conversationId.toString(),
                 requestId.toString(),
                 messageId.toString(),
                 sequence,
-                pageJourneyId == null ? null : pageJourneyId.toString());
+                pageJourneyId == null ? null : pageJourneyId.toString(),
+                now,
+                now);
         return find(conversationId, requestId).orElseThrow();
     }
 
@@ -97,39 +106,56 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
                     UUID token = UUID.randomUUID();
                     jdbc.update(
                             """
-                            UPDATE agent_turns SET claim_token = ?,
-                                lease_until = TIMESTAMPADD(SECOND, 180, CURRENT_TIMESTAMP(6))
+                            UPDATE agent_turns SET claim_token = ?, attempt_count = attempt_count + 1,
+                                lease_until = ?, updated_at = ?
                             WHERE conversation_id = ? AND request_id = ?
                             """,
                             token.toString(),
+                            leaseEnd(),
+                            now(),
                             turn.conversationId().toString(),
                             turn.requestId().toString());
-                    return new AgentTurn.Claim(turn, token);
+                    int attempt =
+                            jdbc.queryForObject(
+                                    """
+                                    SELECT attempt_count FROM agent_turns WHERE conversation_id = ? AND request_id = ?
+                                    """,
+                                    Integer.class,
+                                    turn.conversationId().toString(),
+                                    turn.requestId().toString());
+                    return new AgentTurn.Claim(turn, token, attempt);
                 });
     }
 
     /** Đánh dấu lượt gián đoạn khi người dùng kiểm tra lại sau khi lease hết. */
     @Override
     public void failInterrupted(UUID conversationId, UUID requestId) {
+        var now = clock.instant();
         jdbc.update(
                 """
                 UPDATE agent_turns SET status = 'FAILED', error_code = 'AGENT_TURN_INTERRUPTED',
-                    claim_token = NULL, lease_until = NULL
+                    error_detail = 'AGENT_TURN_INTERRUPTED: Lượt mất quyền xử lý trước khi hoàn tất.',
+                    claim_token = NULL, lease_until = NULL, updated_at = ?
                 WHERE conversation_id = ? AND request_id = ? AND status = 'PROCESSING'
-                    AND ((lease_until IS NOT NULL AND lease_until <= CURRENT_TIMESTAMP(6))
-                        OR (claim_token IS NULL AND updated_at < TIMESTAMPADD(SECOND, -180, CURRENT_TIMESTAMP(6))))
+                    AND ((lease_until IS NOT NULL AND lease_until <= ?)
+                        OR (claim_token IS NULL AND updated_at < ?))
                 """,
+                Timestamp.from(now),
                 conversationId.toString(),
-                requestId.toString());
+                requestId.toString(),
+                Timestamp.from(now),
+                Timestamp.from(now.minus(LEASE)));
     }
 
     @Override
     public boolean renew(AgentTurn.Claim claim) {
         return updateOwned(
                         """
-                        UPDATE agent_turns SET lease_until = TIMESTAMPADD(SECOND, 180, CURRENT_TIMESTAMP(6))
+                        UPDATE agent_turns SET lease_until = ?, updated_at = ?
                         """,
-                        claim)
+                        claim,
+                        leaseEnd(),
+                        now())
                 == 1;
     }
 
@@ -139,23 +165,26 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
     public boolean complete(AgentTurn.Claim claim, UUID assistantMessageId) {
         return updateOwned(
                         """
-                        UPDATE agent_turns SET status = 'COMPLETED', assistant_message_id = ?,
+                        UPDATE agent_turns SET status = 'COMPLETED', assistant_message_id = ?, updated_at = ?,
                             claim_token = NULL, lease_until = NULL
                         """,
                         claim,
-                        assistantMessageId.toString())
+                        assistantMessageId.toString(),
+                        now())
                 == 1;
     }
 
     @Override
-    public void fail(AgentTurn.Claim claim, String code) {
+    public void fail(AgentTurn.Claim claim, String code, String detail) {
         updateOwned(
                 """
-                UPDATE agent_turns SET status = 'FAILED', error_code = ?,
+                UPDATE agent_turns SET status = 'FAILED', error_code = ?, error_detail = ?, updated_at = ?,
                     claim_token = NULL, lease_until = NULL
                 """,
                 claim,
-                code);
+                code,
+                limit(detail == null ? code : code + ": " + detail),
+                now());
     }
 
     @Override
@@ -164,12 +193,55 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
         return jdbc.update(
                         """
                         UPDATE agent_turns SET status = 'PROCESSING', error_code = NULL,
-                            claim_token = NULL, lease_until = NULL
+                            claim_token = NULL, lease_until = NULL, updated_at = ?
                         WHERE conversation_id = ? AND request_id = ? AND status IN ('FAILED', 'PROCESSING')
                         """,
+                        now(),
                         turn.conversationId().toString(),
                         turn.requestId().toString())
                 == 1;
+    }
+
+    /** Ghi nhận token hoặc lỗi của một lần gọi model, độc lập với giao dịch lưu câu trả lời. */
+    @Override
+    public void recordModelCall(AgentTurn.Claim claim, AgentModelCall call) {
+        jdbc.update(
+                """
+                INSERT INTO agent_model_calls
+                    (id, conversation_id, request_id, attempt_no, round_no, try_no, model, status, finish_reason,
+                     prompt_tokens, cached_prompt_tokens, completion_tokens, duration_ms, http_status,
+                     error_code, error_detail, started_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                UUID.randomUUID().toString(),
+                claim.turn().conversationId().toString(),
+                claim.turn().requestId().toString(),
+                claim.attemptNo(),
+                call.roundNo(),
+                call.tryNo(),
+                call.model(),
+                call.errorCode() == null ? "SUCCEEDED" : "FAILED",
+                call.finishReason(),
+                call.promptTokens(),
+                call.cachedPromptTokens(),
+                call.completionTokens(),
+                call.durationMs(),
+                call.httpStatus(),
+                call.errorCode(),
+                limit(call.errorDetail()),
+                Timestamp.from(call.startedAt()));
+    }
+
+    private static String limit(String text) {
+        return text == null || text.length() <= 500 ? text : text.substring(0, 500);
+    }
+
+    private Timestamp now() {
+        return Timestamp.from(clock.instant());
+    }
+
+    private Timestamp leaseEnd() {
+        return Timestamp.from(clock.instant().plus(LEASE));
     }
 
     private int updateOwned(String sql, AgentTurn.Claim claim, Object... values) {
@@ -177,6 +249,7 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
         args.add(claim.turn().conversationId().toString());
         args.add(claim.turn().requestId().toString());
         args.add(claim.token().toString());
+        args.add(now());
         return jdbc.update(sql + OWNED, args.toArray());
     }
 

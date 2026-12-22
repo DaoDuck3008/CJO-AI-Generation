@@ -19,5 +19,5 @@ public record AgentTurn(
         FAILED
     }
 
-    public record Claim(AgentTurn turn, UUID token) {}
+    public record Claim(AgentTurn turn, UUID token, int attemptNo) {}
 }

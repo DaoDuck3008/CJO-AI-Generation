@@ -2,6 +2,8 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class MySqlAgentProposalRepository implements AgentProposalRepositoryPort {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final Clock clock;
 
     /** Đọc thông tin hiển thị của đề xuất trong hội thoại. */
     @Override
@@ -81,8 +84,8 @@ public class MySqlAgentProposalRepository implements AgentProposalRepositoryPort
         jdbc.update(
                 """
                 INSERT INTO agent_proposals
-                    (id, conversation_id, journey_id, campaign_id, base_revision, kind, proposal_payload, origin_request_id, origin_tool_call_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (id, conversation_id, journey_id, campaign_id, base_revision, kind, proposal_payload, origin_request_id, origin_tool_call_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 id.toString(),
                 idText(draft.conversationId()),
@@ -92,7 +95,8 @@ public class MySqlAgentProposalRepository implements AgentProposalRepositoryPort
                 draft.kind().name(),
                 encode(draft.payload()),
                 requestId.toString(),
-                toolCallId);
+                toolCallId,
+                Timestamp.from(clock.instant()));
         return findProposal(id).orElseThrow();
     }
 
@@ -127,9 +131,10 @@ public class MySqlAgentProposalRepository implements AgentProposalRepositoryPort
         return jdbc.update(
                         """
                         UPDATE agent_proposals
-                        SET status = 'APPLIED', applied_at = CURRENT_TIMESTAMP(6), applied_journey_id = ?, applied_revision = ?
+                        SET status = 'APPLIED', applied_at = ?, applied_journey_id = ?, applied_revision = ?
                         WHERE id = ? AND status = 'PENDING'
                         """,
+                        Timestamp.from(clock.instant()),
                         journeyId.toString(),
                         revision,
                         id.toString())

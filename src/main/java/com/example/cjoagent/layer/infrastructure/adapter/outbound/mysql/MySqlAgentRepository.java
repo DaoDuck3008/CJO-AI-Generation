@@ -2,6 +2,8 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,14 +29,21 @@ import lombok.RequiredArgsConstructor;
 public class MySqlAgentRepository implements AgentRepositoryPort {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final Clock clock;
 
-    /** Tạo hộp thoại chung và đọc thời điểm do MySQL cấp. */
+    /** Tạo hộp thoại chung với thời điểm theo đồng hồ ứng dụng. */
     @Override
     @Transactional
     public AgentConversation createConversation(String title) {
         UUID id = UUID.randomUUID();
+        var now = Timestamp.from(clock.instant());
         jdbc.update(
-                "INSERT INTO agent_conversations (id, title) VALUES (?, ?)", id.toString(), title);
+                "INSERT INTO agent_conversations (id, title, created_at, updated_at) VALUES (?, ?,"
+                        + " ?, ?)",
+                id.toString(),
+                title,
+                now,
+                now);
         return findConversation(id).orElseThrow();
     }
 
@@ -145,11 +154,12 @@ public class MySqlAgentRepository implements AgentRepositoryPort {
                                 .orElse(0L)
                         + 1;
         String id = UUID.randomUUID().toString();
+        var now = Timestamp.from(clock.instant());
         jdbc.update(
                 """
                 INSERT INTO agent_messages
-                    (id, conversation_id, sequence_no, role, content, tool_calls, tool_call_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (id, conversation_id, sequence_no, role, content, tool_calls, tool_call_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 id,
                 key,
@@ -157,10 +167,9 @@ public class MySqlAgentRepository implements AgentRepositoryPort {
                 entry.role().name(),
                 entry.content(),
                 encode(entry.toolCalls()),
-                entry.toolCallId());
-        jdbc.update(
-                "UPDATE agent_conversations SET updated_at = CURRENT_TIMESTAMP(6) WHERE id = ?",
-                key);
+                entry.toolCallId(),
+                now);
+        jdbc.update("UPDATE agent_conversations SET updated_at = ? WHERE id = ?", now, key);
         return jdbc.queryForObject(
                 "SELECT * FROM agent_messages WHERE id = ?", this::readMessage, id);
     }

@@ -3,6 +3,7 @@ package com.example.cjoagent.layer.application.port.outbound;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.example.cjoagent.layer.domain.model.AgentModelCall;
 import com.example.cjoagent.layer.domain.model.AgentTurn;
 
 public interface AgentTurnRepositoryPort {
@@ -21,7 +22,9 @@ public interface AgentTurnRepositoryPort {
 
     boolean complete(AgentTurn.Claim claim, UUID assistantMessageId);
 
-    void fail(AgentTurn.Claim claim, String code);
+    void fail(AgentTurn.Claim claim, String code, String detail);
+
+    void recordModelCall(AgentTurn.Claim claim, AgentModelCall call);
 
     boolean retry(AgentTurn turn);
 }

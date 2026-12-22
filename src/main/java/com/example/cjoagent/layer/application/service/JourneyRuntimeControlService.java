@@ -45,6 +45,7 @@ public class JourneyRuntimeControlService {
                     Map.of());
         }
         var key = journey.toString();
+        var now = Timestamp.from(clock.instant());
         if (action == Action.STOP) {
             jdbc.update(
                     """
@@ -54,7 +55,7 @@ public class JourneyRuntimeControlService {
                       AND NOT EXISTS(SELECT 1 FROM (SELECT enrollment_id,step_no FROM journey_node_profile_status) x
                       WHERE x.enrollment_id=p.enrollment_id AND x.step_no>p.step_no)))
                     """,
-                    Timestamp.from(clock.instant()),
+                    now,
                     key);
             jdbc.update(
                     """
@@ -63,16 +64,19 @@ public class JourneyRuntimeControlService {
                     key);
         }
         jdbc.update(
-                "UPDATE journeys SET status=?,runtime_revision=runtime_revision+1 WHERE id=?",
+                "UPDATE journeys SET status=?,runtime_revision=runtime_revision+1,updated_at=?"
+                        + " WHERE id=?",
                 action == Action.RESUME ? "ACTIVE" : "INACTIVE",
+                now,
                 key);
         jdbc.update(
-                "INSERT INTO audit_log(journey_id,action,publication_id,request_id) VALUES"
-                        + " (?,?,?,?)",
+                "INSERT INTO audit_log(journey_id,action,publication_id,request_id,occurred_at)"
+                        + " VALUES (?,?,?,?,?)",
                 key,
                 action.name(),
                 publication.toString(),
-                Objects.toString(requestId, "runtime"));
+                Objects.toString(requestId, "runtime"),
+                now);
         return read(journey, false);
     }
 

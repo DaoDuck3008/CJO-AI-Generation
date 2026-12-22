@@ -141,10 +141,7 @@ public class AgentToolRegistry {
                                     "details",
                                     ex.details())));
         } catch (RuntimeException ex) {
-            log.warn(
-                    "Agent tool failed tool={} errorType={}",
-                    tool.name(),
-                    ex.getClass().getSimpleName());
+            log.error("Agent tool failed tool={}", tool.name(), ex);
             return error("TOOL_FAILED", "Tra cứu tài nguyên thất bại.");
         }
     }

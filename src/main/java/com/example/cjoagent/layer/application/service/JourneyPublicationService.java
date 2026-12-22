@@ -1,5 +1,6 @@
 package com.example.cjoagent.layer.application.service;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,7 @@ public class JourneyPublicationService {
     private final JourneyRuntimeRepositoryPort runtime;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final Clock clock;
 
     public record Audience(
             List<AudienceMember> items, long total, String nextCursor, String audienceKey) {}
@@ -191,6 +193,7 @@ public class JourneyPublicationService {
                         throw conflict("Journey còn khách đang chạy.");
                     }
                     var publicationId = UUID.randomUUID();
+                    var publishedAt = java.sql.Timestamp.from(clock.instant());
                     graphs.replaceGraph(
                             id,
                             JourneyGraph.Kind.PUBLISHED,
@@ -212,21 +215,24 @@ public class JourneyPublicationService {
                     jdbc.update(
                             """
                             UPDATE journeys SET draft_metadata = NULL, draft_revision = draft_revision + 1,
-                                publication_id = ?, published_at = CURRENT_TIMESTAMP(6), status = 'ACTIVE',
+                                publication_id = ?, published_at = ?, updated_at = ?, status = 'ACTIVE',
                                 runtime_revision=runtime_revision+1
                             WHERE id = ?
                             """,
                             publicationId.toString(),
+                            publishedAt,
+                            publishedAt,
                             id.toString());
                     jdbc.update(
                             """
-                            INSERT INTO audit_log (journey_id, action, draft_revision, publication_id, request_id)
-                            VALUES (?, 'PUBLISHED', ?, ?, ?)
+                            INSERT INTO audit_log (journey_id, action, draft_revision, publication_id, request_id, occurred_at)
+                            VALUES (?, 'PUBLISHED', ?, ?, ?, ?)
                             """,
                             id.toString(),
                             revision,
                             publicationId.toString(),
-                            requestId);
+                            requestId,
+                            publishedAt);
                     return published(id);
                 });
     }

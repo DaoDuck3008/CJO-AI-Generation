@@ -2,6 +2,8 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.mysql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,16 +28,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class MySqlProfileImports implements ProfileImports {
     private static final String BATCH_SELECT =
             """
-            SELECT *, (retry_at IS NULL OR retry_at <= CURRENT_TIMESTAMP(6)) AS ready FROM profile_imports
+            SELECT * FROM profile_imports
             """;
     private final JdbcTemplate jdbc;
     private final DataSource dataSource;
     private final ObjectMapper mapper;
+    private final Clock clock;
 
-    public MySqlProfileImports(JdbcTemplate jdbc, DataSource dataSource, ObjectMapper mapper) {
+    public MySqlProfileImports(
+            JdbcTemplate jdbc, DataSource dataSource, ObjectMapper mapper, Clock clock) {
         this.jdbc = jdbc;
         this.dataSource = dataSource;
         this.mapper = mapper;
+        this.clock = clock;
     }
 
     /** Đọc CDPField từ MySQL. Có thể đọc cả trường đã ngừng dùng để duy trì mapping ES. */
@@ -104,8 +109,8 @@ public class MySqlProfileImports implements ProfileImports {
         jdbc.update(
                 """
                 INSERT INTO profile_imports
-                (id, source, seed_version, object_key, checksum, column_mapping, ignored_columns, schema_key, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PREVIEW')
+                (id, source, seed_version, object_key, checksum, column_mapping, ignored_columns, schema_key, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PREVIEW', ?)
                 """,
                 batch.id().toString(),
                 batch.source(),
@@ -114,7 +119,8 @@ public class MySqlProfileImports implements ProfileImports {
                 batch.checksum(),
                 json(batch.columns()),
                 json(batch.ignoredColumns()),
-                batch.schemaKey());
+                batch.schemaKey(),
+                Timestamp.from(clock.instant()));
         jdbc.batchUpdate(
                 """
                 INSERT INTO profile_import_rows (import_id, line_no, external_id, profile_id, status, error_message)
@@ -206,9 +212,10 @@ public class MySqlProfileImports implements ProfileImports {
         public void confirm(UUID id) {
             session.update(
                     """
-                    UPDATE profile_imports SET status = 'QUEUED', confirmed_at = CURRENT_TIMESTAMP(6)
+                    UPDATE profile_imports SET status = 'QUEUED', confirmed_at = ?
                     WHERE id = ? AND status = 'PREVIEW'
                     """,
+                    Timestamp.from(clock.instant()),
                     id.toString());
         }
 
@@ -240,9 +247,10 @@ public class MySqlProfileImports implements ProfileImports {
         public void waitToRetry(UUID id, String message) {
             session.update(
                     """
-                    UPDATE profile_imports SET retry_at = CURRENT_TIMESTAMP(6) + INTERVAL 5 SECOND, last_error = ?
+                    UPDATE profile_imports SET retry_at = ?, last_error = ?
                     WHERE id = ?
                     """,
+                    Timestamp.from(clock.instant().plusSeconds(5)),
                     message,
                     id.toString());
         }
@@ -266,6 +274,7 @@ public class MySqlProfileImports implements ProfileImports {
     }
 
     private Batch mapBatch(ResultSet rs, int index) throws SQLException {
+        var retryAt = rs.getTimestamp("retry_at");
         return new Batch(
                 UUID.fromString(rs.getString("id")),
                 rs.getString("source"),
@@ -276,7 +285,7 @@ public class MySqlProfileImports implements ProfileImports {
                 rs.getString("schema_key"),
                 rs.getString("status"),
                 rs.getString("last_error"),
-                rs.getBoolean("ready"));
+                retryAt == null || !retryAt.toInstant().isAfter(clock.instant()));
     }
 
     private Row row(ResultSet rs, int index) throws SQLException {
