@@ -45,7 +45,7 @@ Desktop, tablet và mobile; mở/đóng bằng bàn phím, điều hướng gi�
 
 - Hộp chat mở từ header quản trị và giữ hội thoại đang chọn khi điều hướng. Polling mỗi 1,5 giây trong lúc xử lý. Frontend lưu hạn chờ 10 phút của lượt trong phiên trình duyệt để khôi phục sau reload. Khi quá hạn hoặc lượt thất bại, nút **Thử lại lượt này** dùng cùng request ID.
 - `propose_journey` trả `proposalUrl` và `comparisonUrl` từ `cjo.frontend-url` trong `application.yml`, hiện đặt cố định là `http://127.0.0.1:3000`. System prompt yêu cầu chuyển hai URL thành liên kết trong câu trả lời. API `GET /api/v1/agent/conversations/{id}/proposals` cung cấp card từ proposal đã lưu.
-- Hai route proposal chạy qua `ProposalReview` với canvas chỉ đọc, có thể mở chi tiết bước. Trang so sánh hiển thị snapshot gốc, sơ đồ đề xuất và các bước, nhánh thay đổi. Nút áp dụng chỉ ghi vào bản nháp và dẫn đến Journey đã áp dụng.
+- Hai route proposal chạy qua `ProposalReview`. Sơ đồ chỉ đọc phủ kín vùng nội dung, thông tin và thao tác nằm trên thanh nổi. Trang so sánh gộp hai bản vào một sơ đồ, gắn nhãn Mới, Đã sửa, Đã xóa và có danh sách thay đổi bên phải; chọn một mục sẽ đưa sơ đồ tới bước đó. Có thể chuyển sang xem riêng Bản gốc hoặc Bản AI. `journeyDiff.ts` diễn giải cấu hình thành tên tài nguyên và giá trị trước, sau. Bước chỉ đổi vị trí được đếm riêng. Đề xuất CREATE không hiện liên kết So sánh trong giao diện. Nút áp dụng chỉ ghi vào bản nháp và dẫn đến Journey đã áp dụng.
 
 ## Kết quả kiểm chứng
 

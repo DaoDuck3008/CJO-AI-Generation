@@ -17,6 +17,8 @@ Quy tắc và kết quả [chuẩn hóa backend](backend-code-style.md) đã đ�
 
 Khi thêm plan, lưu tại đây theo tên `NN-chu-de.md` và cập nhật bảng bằng liên kết. Dùng các trạng thái **Đề xuất**, **Sẵn sàng**, **Đang thực hiện**, **Hoàn thành** hoặc **Được thay thế**. Nếu có bản thay thế, liên kết từ bản cũ sang bản mới. Với phase có plan từng bước, giữ file tổng quan ở đây và đặt các file từng bước trong thư mục cùng tên với file tổng quan. Liên kết chúng từ mục triển khai của phase.
 
+Kế hoạch xuyên phase [Làm lại giao diện Campaign, Journey và quản lý đề xuất AI](frontend-journey-workspace.md) đang ở trạng thái **Đang thực hiện**.
+
 Kế hoạch xuyên phase [Thiết kế lại frontend CJO theo tham chiếu CDP](frontend-redesign-cdp.md) đang ở trạng thái **Đang thực hiện**.
 
 Mỗi plan cần ghi mục tiêu, phạm vi, quyết định đang áp dụng, phụ thuộc còn mở, các bước, tiêu chí nghiệm thu và bằng chứng kiểm thử. Sau mỗi bước, cập nhật cùng file phần kết quả triển khai, trang và chức năng, thao tác đã kiểm chứng, bằng chứng kiểm thử, phần chưa xác minh và phạm vi giao cho bước sau. Khi người dùng đổi một quyết định chung, cập nhật cả tài liệu phạm vi hoặc kiến trúc tương ứng.

@@ -13,3 +13,7 @@ export const panel = "rounded-panel border border-line bg-surface";
 
 export const iconButton =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:bg-neutral-soft hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
+
+/** Nút vuông có viền, chỉ chứa icon. Không ghép với secondary vì padding sẽ bóp icon. */
+export const squareButton =
+  "relative inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-line bg-surface text-foreground hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50";

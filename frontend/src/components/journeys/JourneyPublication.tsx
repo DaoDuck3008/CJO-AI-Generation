@@ -14,7 +14,6 @@ import {
   MessageSquare,
   Play,
   Repeat,
-  Rocket,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +21,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { JourneyCanvas } from "@/components/journeys/JourneyCanvas";
 import { JourneyRuntimeActions } from "@/components/journeys/JourneyRuntimeActions";
-import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Notice } from "@/components/ui/Notice";
 import { panel, primary, secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
@@ -30,7 +28,6 @@ import type { JourneyGraph, NodeType } from "@/lib/api/journeyGraph";
 import {
   journeysApi,
   readJourneyProblem,
-  type JourneyDraft,
   type JourneySummary,
 } from "@/lib/api/journeys";
 import { formatInstantInTimeZone } from "@/lib/journeyTime";
@@ -42,14 +39,6 @@ type Published = {
     metadata: { timeZone: string; segmentIds: number[] };
   };
 };
-
-function post<T>(path: `/api/${string}`, body: object) {
-  return apiRequest<T>(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
 
 function nodeBadgeStyle(type: NodeType) {
   switch (type) {
@@ -68,66 +57,6 @@ function nodeBadgeStyle(type: NodeType) {
     case "ZNS":
       return { cls: "bg-primary-soft text-primary", icon: MessageSquare };
   }
-}
-
-export function JourneyPublication({
-  draft,
-  disabled,
-}: {
-  draft: JourneyDraft;
-  disabled: boolean;
-}) {
-  const router = useRouter();
-  const client = useQueryClient();
-  const confirm = useConfirm();
-  const base = `/api/v1/journeys/${draft.journeyId}` as const;
-  const publish = useMutation({
-    mutationFn: () =>
-      post<Published>(`${base}/publish`, { revision: draft.revision }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["journey", draft.journeyId] });
-      void client.invalidateQueries({ queryKey: ["campaign-journeys"] });
-      router.push(`/journeys/${draft.journeyId}/published`);
-    },
-  });
-
-  return (
-    <>
-      <button
-        type="button"
-        className={primary}
-        disabled={disabled || publish.isPending}
-        title={disabled ? "Lưu bản nháp trước khi phát hành" : undefined}
-        onClick={async () => {
-          if (
-            await confirm({
-              status: "success",
-              title: "Phát hành Journey?",
-              message: `Hệ thống sẽ kiểm tra và phát hành cấu hình từ bản nháp v${draft.revision} đã lưu.`,
-              confirmLabel: "Phát hành",
-            })
-          )
-            publish.mutate();
-        }}
-      >
-        <Rocket size={15} aria-hidden="true" />
-        {publish.isPending ? "Đang phát hành…" : "Phát hành"}
-      </button>
-      {publish.error && (
-        <div
-          role="alert"
-          className="order-first max-h-24 w-full overflow-auto text-sm text-danger"
-        >
-          <p>{readJourneyProblem(publish.error).message}</p>
-          <ul>
-            {readJourneyProblem(publish.error).issues.map((issue, index) => (
-              <li key={index}>{issue.message}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </>
-  );
 }
 
 export function JourneyPublishedView({ id }: { id: string }) {

@@ -44,9 +44,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { id } = useParams<{ id?: string }>();
   const journeyId =
     /^\/journeys\/[^/]+\/?$/.test(pathname) && id !== "new" ? id : undefined;
+  // Các trang sơ đồ dùng trọn vùng nội dung, không cuộn theo trang.
+  const fullBleed =
+    Boolean(journeyId) || /^\/agent\/proposals\/[^/]+/.test(pathname);
   return (
     <div
-      className={journeyId ? "flex h-dvh overflow-hidden" : "flex min-h-dvh"}
+      className={fullBleed ? "flex h-dvh overflow-hidden" : "flex min-h-dvh"}
     >
       <a
         href="#main"
@@ -89,7 +92,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           id="main"
           tabIndex={-1}
           className={
-            journeyId
+            fullBleed
               ? "flex min-h-0 flex-1 flex-col overflow-auto"
               : "flex-1 p-4 lg:p-6"
           }

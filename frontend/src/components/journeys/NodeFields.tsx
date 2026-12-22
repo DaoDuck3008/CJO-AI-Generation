@@ -1,5 +1,5 @@
 import { ArrowUp, GitBranchPlus, Plus, Trash2 } from "lucide-react";
-import { input, secondary } from "@/components/ui/styles";
+import { input, secondary, squareButton } from "@/components/ui/styles";
 import { profileApi } from "@/lib/api/profiles";
 import { operators, type Condition, type Operator } from "@/lib/api/segments";
 import { useQuery } from "@tanstack/react-query";
@@ -272,7 +272,7 @@ export function NodeFields({
                           ))}
                         </select>
                         <button
-                          className={`${secondary} size-9 shrink-0 px-0 text-danger`}
+                          className={`${squareButton} shrink-0 text-danger`}
                           aria-label="Xóa điều kiện"
                           title="Xóa điều kiện"
                           type="button"
@@ -321,7 +321,7 @@ export function NodeFields({
               )}
               <div className="flex justify-end gap-2">
                 <button
-                  className={`${secondary} size-9 px-0`}
+                  className={squareButton}
                   aria-label="Thêm điều kiện"
                   title="Thêm điều kiện"
                   type="button"
@@ -350,7 +350,7 @@ export function NodeFields({
                   <Plus size={16} aria-hidden="true" />
                 </button>
                 <button
-                  className={`${secondary} size-9 px-0`}
+                  className={squareButton}
                   type="button"
                   aria-label="Đưa nhánh lên"
                   title="Đưa nhánh lên"
@@ -367,7 +367,7 @@ export function NodeFields({
                   <ArrowUp size={16} aria-hidden="true" />
                 </button>
                 <button
-                  className={`${secondary} size-9 px-0 text-danger`}
+                  className={`${squareButton} text-danger`}
                   type="button"
                   aria-label="Xóa nhánh"
                   title="Xóa nhánh"
@@ -379,7 +379,7 @@ export function NodeFields({
             </div>
           ))}
           <button
-            className={`${secondary} size-9 justify-self-start px-0`}
+            className={`${secondary} justify-self-start`}
             type="button"
             aria-label="Thêm nhánh"
             title="Thêm nhánh"
@@ -400,7 +400,7 @@ export function NodeFields({
               })
             }
           >
-            <GitBranchPlus size={16} aria-hidden="true" /> điều kiện
+            <GitBranchPlus size={16} aria-hidden="true" /> Thêm nhánh
           </button>
         </div>
       );

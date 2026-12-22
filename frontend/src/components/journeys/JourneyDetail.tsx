@@ -1,17 +1,24 @@
 "use client";
 
 import {
-  AlertTriangle,
+  Activity,
   ArrowLeft,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   CircleDashed,
+  CircleDot,
+  CirclePause,
   Clock,
   Eye,
   FileEdit,
   History,
+  ListChecks,
+  LoaderCircle,
+  Plus,
   RefreshCw,
+  Rocket,
   Save,
 } from "lucide-react";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -19,10 +26,23 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { JourneyPublication } from "@/components/journeys/JourneyPublication";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { JourneyCanvas } from "@/components/journeys/JourneyCanvas";
+import {
+  JourneyCanvas,
+  type CanvasFocus,
+  type CanvasHandle,
+} from "@/components/journeys/JourneyCanvas";
+import {
+  IconAction,
+  IssueList,
+  JourneyPills,
+  JourneyWorkspace,
+  MetaPill,
+  StatusBadge,
+  WorkspaceBanner,
+  WorkspaceBar,
+} from "@/components/journeys/JourneyWorkspace";
 import { AdminPage } from "@/components/admin/AdminPage";
 import {
   defaultScheduleValue,
@@ -32,8 +52,12 @@ import {
   type JourneyScheduleValue,
 } from "@/components/journeys/JourneyScheduleFields";
 import { Notice } from "@/components/ui/Notice";
-import { panel, primary, secondary } from "@/components/ui/styles";
-import type { JourneyGraph } from "@/lib/api/journeyGraph";
+import { primary, secondary } from "@/components/ui/styles";
+import {
+  journeyGraphApi,
+  type GraphIssue,
+  type JourneyGraph,
+} from "@/lib/api/journeyGraph";
 import {
   journeysApi,
   readJourneyProblem,
@@ -137,7 +161,6 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
           message: detail.message,
           currentRevision: detail.currentRevision,
         });
-        toast.error(detail.message);
         return;
       }
       toast.error(detail.message);
@@ -159,6 +182,51 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     },
     onError: (error) => {
       toast.error(readJourneyProblem(error).message);
+    },
+  });
+
+  const canvas = useRef<CanvasHandle>(null);
+  const [focus, setFocus] = useState<CanvasFocus>();
+  const [sidebar, setSidebar] = useState(false);
+  // Kết quả gắn với đúng sơ đồ đã kiểm tra, tự hết hiệu lực khi sơ đồ đổi.
+  const [checked, setChecked] = useState<{
+    graph: JourneyGraph;
+    issues: GraphIssue[];
+    sources?: Record<string, string>;
+  }>();
+  const check = useMutation({
+    mutationFn: (graph: JourneyGraph) =>
+      journeyGraphApi.validate(graph, "PUBLISH"),
+    onSuccess: (result, graph) => {
+      setChecked({
+        graph,
+        issues: result.issues,
+        sources: result.interactionSources,
+      });
+      setSidebar(result.issues.length > 0);
+    },
+    onError: (error) => toast.error(readJourneyProblem(error).message),
+  });
+  const publish = useMutation({
+    mutationFn: ({ revision }: { revision: number; graph: JourneyGraph }) =>
+      apiRequest(`/api/v1/journeys/${journeyId}/publish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision }),
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["journey", journeyId] });
+      void client.invalidateQueries({ queryKey: ["campaign-journeys"] });
+      void client.invalidateQueries({
+        queryKey: ["journey-publication", journeyId],
+      });
+      router.push(`/journeys/${journeyId}/published`);
+    },
+    onError: (error, { graph }) => {
+      const { issues } = readJourneyProblem(error);
+      if (!issues.length) return;
+      setChecked({ graph, issues });
+      setSidebar(true);
     },
   });
 
@@ -278,307 +346,380 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     toast.success(`Đã nạp bản nháp v${latest.revision}`);
   }
 
-  if (journey.isPending) {
-    return (
-      <AdminPage title="Journey">
-        <p role="status" className="text-sm text-muted">
-          Đang tải thông tin Journey…
-        </p>
-      </AdminPage>
-    );
-  }
-
-  if (journey.error || !journey.data) {
-    return (
-      <AdminPage
-        title="Journey"
-        actions={
-          <Link href="/campaigns" className={secondary}>
-            Về danh sách Campaign
-          </Link>
-        }
-      >
-        <Notice>
-          {journey.error
-            ? readJourneyProblem(journey.error).message
-            : "Không tìm thấy Journey."}
-        </Notice>
-      </AdminPage>
-    );
-  }
-
-  if (openPublished) {
-    return (
-      <AdminPage title={journey.data.name}>
-        <p role="status" className="text-sm text-muted">
-          Đang mở cấu hình đã phát hành…
-        </p>
-      </AdminPage>
-    );
-  }
-
-  const status = (
-    <div className="mr-auto flex flex-wrap items-center gap-2 text-sm">
-      <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-          journey.data.hasPublished
-            ? "bg-success-soft text-success"
-            : "bg-neutral-soft text-neutral"
-        }`}
-      >
-        {journey.data.hasPublished ? (
-          <CheckCircle2 size={13} aria-hidden="true" />
-        ) : (
-          <CircleDashed size={13} aria-hidden="true" />
-        )}
-        {journey.data.hasPublished ? "Đã phát hành" : "Chưa phát hành"}
-      </span>
-      {journey.data.hasDraft && (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
-          <FileEdit size={13} aria-hidden="true" />
-          Bản nháp v{localRevision}
-        </span>
-      )}
-      <span className="inline-flex items-center gap-1 text-xs text-muted">
-        <Clock size={13} aria-hidden="true" />
-        Cập nhật:{" "}
-        {formatInstantInTimeZone(
-          draft.data?.updatedAt ?? journey.data.updatedAt,
-          localGraph?.timeZone ?? "Asia/Ho_Chi_Minh",
-        )}
-      </span>
-    </div>
-  );
-  const conflict = conflictState && (
-    <section
-      role="alert"
-      className="order-first max-h-48 w-full space-y-3 overflow-auto rounded-panel border border-danger border-l-4 bg-danger-soft p-4 text-sm"
-    >
-      <p className="flex items-center gap-2 font-semibold text-danger">
-        <AlertTriangle size={16} aria-hidden="true" />
-        Xung đột phiên bản bản nháp
-        {conflictState.currentRevision !== undefined
-          ? ` (trên server là v${conflictState.currentRevision}, bạn đang sửa từ v${localRevision})`
-          : ""}
-      </p>
-      <p className="text-foreground">
-        {conflictState.message} Dữ liệu bạn đang chỉnh được giữ nguyên ở trình
-        duyệt.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={secondary}
-          disabled={loadLatestForCompare.isPending}
-          onClick={() => loadLatestForCompare.mutate()}
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          {loadLatestForCompare.isPending
-            ? "Đang tải bản mới…"
-            : "Tải bản mới để đối chiếu"}
-        </button>
-        {conflictState.latestDraft && (
-          <button
-            type="button"
-            className="inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-danger bg-danger px-3 text-sm font-medium text-white hover:opacity-90"
-            onClick={handleConfirmDiscardLocal}
-          >
-            Bỏ thay đổi local và dùng bản v{conflictState.latestDraft.revision}
-          </button>
-        )}
-      </div>
-      {conflictState.latestDraft && (
-        <div className="rounded-panel border border-line bg-surface p-3 text-xs">
-          <p className="font-semibold">
-            Bản nháp mới nhất trên server (v
-            {conflictState.latestDraft.revision})
-          </p>
-          <p className="mt-1 text-muted">
-            Múi giờ: {conflictState.latestDraft.graph.timeZone} · Số Segment:{" "}
-            {conflictState.latestDraft.graph.segmentIds.length} · Số node:{" "}
-            {conflictState.latestDraft.graph.nodes.length} · Cập nhật:{" "}
-            {formatInstantInTimeZone(
-              conflictState.latestDraft.updatedAt,
-              conflictState.latestDraft.graph.timeZone,
-            )}
-          </p>
-        </div>
-      )}
-    </section>
-  );
-  const back = (
+  const back = journey.data && (
     <Link href={`/campaigns/${journey.data.campaignId}`} className={secondary}>
-      <ArrowLeft size={15} aria-hidden="true" />
-      Về Campaign
+      <ArrowLeft size={15} aria-hidden="true" /> Về Campaign
     </Link>
   );
-  const publishedLink = journey.data.hasPublished && (
-    <>
-      <Link className={secondary} href={`/journeys/${journeyId}/published`}>
-        <Eye size={15} aria-hidden="true" />
-        Cấu hình đã phát hành
-      </Link>
-      <Link className={secondary} href={`/journeys/${journeyId}/runs`}>
-        <History size={15} aria-hidden="true" />
-        Lịch sử kỳ chạy
-      </Link>
-    </>
-  );
 
-  if (journey.data.hasDraft && draft.data && localGraph) {
-    const save = (
-      <button
-        type="button"
-        className={secondary}
-        disabled={saveDraft.isPending}
-        onClick={() => void handleSave()}
-      >
-        <Save size={15} aria-hidden="true" />
-        {saveDraft.isPending ? "Đang lưu…" : "Lưu nháp"}
-      </button>
-    );
-    const hasUnsavedChanges =
-      scheduleChanged ||
-      JSON.stringify(localGraph) !== JSON.stringify(draft.data.graph);
-
+  if (!journey.data || !journey.data.hasDraft || !draft.data || !localGraph) {
+    const error =
+      journey.error ?? (journey.data?.hasDraft ? draft.error : null);
     return (
-      <JourneyCanvas
-        graph={localGraph}
-        validationBlocked={scheduleChanged}
-        onChange={(graph) => {
-          if (!starter) {
-            const addedStarter = graph.nodes.find(
-              (item) => item.type === "SCHEDULED" || item.type === "RECURRING",
-            );
-            if (addedStarter)
-              setSchedule(
-                starterNodeToScheduleValue(addedStarter, graph.timeZone),
-              );
-          }
-          setLocalGraph(graph);
-        }}
-        toolbar={
-          <>
-            {status}
-            {back}
-            {publishedLink}
-            {save}
-          </>
-        }
-        footer={
-          <>
-            {conflict}
-            {save}
-            <JourneyPublication
-              key={draft.data.revision}
-              draft={draft.data}
-              disabled={
-                hasUnsavedChanges ||
-                saveDraft.isPending ||
-                Boolean(conflictState)
-              }
-            />
-          </>
-        }
-        starterFields={
-          <>
-            <JourneyScheduleFields
-              value={schedule}
-              onChange={(value) => {
-                setSchedule(value);
-                schedulePreview.reset();
-              }}
-              errors={scheduleErrors}
-              offsetOptions={offsetOptions}
-              disabled={saveDraft.isPending}
-            />
-
-            <div className="flex flex-wrap gap-2">
+      <div className="p-4 lg:p-6">
+        <AdminPage title={journey.data?.name ?? "Journey"} actions={back}>
+          {error ? (
+            <div className="space-y-2">
+              <Notice>{readJourneyProblem(error).message}</Notice>
               <button
                 type="button"
                 className={secondary}
-                disabled={schedulePreview.isPending}
-                onClick={() => schedulePreview.mutate()}
+                onClick={() =>
+                  void (journey.error ? journey.refetch() : draft.refetch())
+                }
               >
-                <Calendar size={15} aria-hidden="true" />
-                {schedulePreview.isPending
-                  ? "Đang tính lịch…"
-                  : "Xem các kỳ sắp tới"}
-              </button>
-              <button
-                type="button"
-                className={primary}
-                disabled={!scheduleChanged || saveDraft.isPending}
-                onClick={() => void handleSave(true)}
-              >
-                <Check size={15} aria-hidden="true" />
-                Áp dụng lịch vào sơ đồ
+                <RefreshCw size={15} aria-hidden="true" /> Thử lại
               </button>
             </div>
-
-            {schedulePreview.error && (
-              <Notice>
-                {readJourneyProblem(schedulePreview.error).message}
-              </Notice>
-            )}
-            {schedulePreview.data && (
-              <ul
-                className="space-y-1.5 rounded-panel border border-line bg-surface-subtle p-3 text-xs"
-                aria-label="Các kỳ sắp tới"
-              >
-                {schedulePreview.data.length === 0 && (
-                  <li className="text-muted">Không còn kỳ sắp tới.</li>
-                )}
-                {schedulePreview.data.map((occurrence) => (
-                  <li
-                    key={occurrence.utcIso}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-medium">
-                      <Calendar
-                        size={13}
-                        className="text-primary"
-                        aria-hidden="true"
-                      />
-                      {formatInstantInTimeZone(
-                        occurrence.utcIso,
-                        schedule.timeZone,
-                      )}
-                    </span>
-                    <span className="rounded bg-neutral-soft px-1.5 py-0.5 text-neutral">
-                      {occurrence.offset}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        }
-      />
+          ) : (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-sm text-muted"
+            >
+              <LoaderCircle
+                size={15}
+                className="motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+              {openPublished
+                ? "Đang mở cấu hình đã phát hành…"
+                : "Đang tải Journey…"}
+            </p>
+          )}
+        </AdminPage>
+      </div>
     );
   }
 
+  const { data: summary } = journey;
+  const savedDraft = draft.data;
+  const unsaved =
+    scheduleChanged ||
+    JSON.stringify(localGraph) !== JSON.stringify(savedDraft.graph);
+  const running = summary.status === "ACTIVE";
+  const result = checked?.graph === localGraph ? checked : undefined;
+  const issues = result?.issues ?? [];
+  const updatedAt = formatInstantInTimeZone(
+    savedDraft.updatedAt,
+    localGraph.timeZone,
+  );
+  // Backend chỉ nhận phát hành bản đã lưu, khi Journey không còn chạy.
+  const blocked = conflictState
+    ? "Xử lý xung đột trước khi phát hành"
+    : unsaved
+      ? "Lưu bản nháp trước khi phát hành"
+      : running
+        ? "Dừng Journey trước khi phát hành lại"
+        : undefined;
+
+  function show(nodeId: string) {
+    setFocus({ id: nodeId, at: Date.now() });
+  }
+
+  async function publishDraft() {
+    if (
+      await confirm({
+        status: "success",
+        title: "Phát hành Journey?",
+        message: `Hệ thống sẽ kiểm tra và phát hành cấu hình từ bản nháp v${localRevision} đã lưu.`,
+        confirmLabel: "Phát hành",
+      })
+    )
+      publish.mutate({ revision: localRevision, graph: localGraph! });
+  }
+
   return (
-    <div className="p-4 lg:p-6">
-      <AdminPage title={journey.data.name} actions={back}>
-        <div
-          className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}
+    <JourneyWorkspace
+      canvas={(insets) => (
+        <JourneyCanvas
+          ref={canvas}
+          graph={localGraph}
+          insets={insets}
+          focus={focus}
+          highlighted={sidebar && issues.length ? focus?.id : undefined}
+          interactionSources={result?.sources}
+          onChange={(graph) => {
+            if (!starter) {
+              const addedStarter = graph.nodes.find(
+                (item) =>
+                  item.type === "SCHEDULED" || item.type === "RECURRING",
+              );
+              if (addedStarter)
+                setSchedule(
+                  starterNodeToScheduleValue(addedStarter, graph.timeZone),
+                );
+            }
+            setLocalGraph(graph);
+          }}
+          starterFields={
+            <>
+              <JourneyScheduleFields
+                value={schedule}
+                onChange={(value) => {
+                  setSchedule(value);
+                  schedulePreview.reset();
+                }}
+                errors={scheduleErrors}
+                offsetOptions={offsetOptions}
+                disabled={saveDraft.isPending}
+              />
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={schedulePreview.isPending}
+                  onClick={() => schedulePreview.mutate()}
+                >
+                  <Calendar size={15} aria-hidden="true" />
+                  {schedulePreview.isPending
+                    ? "Đang tính lịch…"
+                    : "Xem các kỳ sắp tới"}
+                </button>
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={!scheduleChanged || saveDraft.isPending}
+                  onClick={() => void handleSave(true)}
+                >
+                  <Check size={15} aria-hidden="true" />
+                  Áp dụng lịch vào sơ đồ
+                </button>
+              </div>
+
+              {schedulePreview.error && (
+                <Notice>
+                  {readJourneyProblem(schedulePreview.error).message}
+                </Notice>
+              )}
+              {schedulePreview.data && (
+                <ul
+                  className="space-y-1.5 rounded-panel border border-line bg-surface-subtle p-3 text-xs"
+                  aria-label="Các kỳ sắp tới"
+                >
+                  {schedulePreview.data.length === 0 && (
+                    <li className="text-muted">Không còn kỳ sắp tới.</li>
+                  )}
+                  {schedulePreview.data.map((occurrence) => (
+                    <li
+                      key={occurrence.utcIso}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Calendar
+                          size={13}
+                          className="text-primary"
+                          aria-hidden="true"
+                        />
+                        {formatInstantInTimeZone(
+                          occurrence.utcIso,
+                          schedule.timeZone,
+                        )}
+                      </span>
+                      <span className="rounded bg-neutral-soft px-1.5 py-0.5 text-neutral">
+                        {occurrence.offset}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          }
+        />
+      )}
+      bar={
+        <WorkspaceBar
+          tone="draft"
+          tag={`Bản nháp v${localRevision}`}
+          icon={FileEdit}
+          title={summary.name}
+          badges={
+            running ? (
+              <StatusBadge icon={Activity} color="bg-success-soft text-success">
+                Đang chạy bản đã phát hành
+              </StatusBadge>
+            ) : summary.hasPublished ? (
+              <StatusBadge
+                icon={CirclePause}
+                color="bg-warning-soft text-warning"
+              >
+                Đang dừng
+              </StatusBadge>
+            ) : (
+              <StatusBadge icon={CircleDashed} color="bg-surface text-neutral">
+                Chưa phát hành
+              </StatusBadge>
+            )
+          }
+          actions={
+            <>
+              {summary.hasPublished && (
+                <>
+                  <IconAction
+                    icon={Eye}
+                    label="Xem cấu hình đã phát hành"
+                    href={`/journeys/${journeyId}/published`}
+                  />
+                  <IconAction
+                    icon={History}
+                    label="Lịch sử kỳ chạy"
+                    href={`/journeys/${journeyId}/runs`}
+                  />
+                  <span className="h-6 w-px bg-primary/20" aria-hidden="true" />
+                </>
+              )}
+              <IconAction
+                icon={Plus}
+                label="Thêm bước"
+                onClick={() => canvas.current?.addStep()}
+              />
+              <IconAction
+                icon={check.isPending ? LoaderCircle : ListChecks}
+                spinning={check.isPending}
+                label={
+                  scheduleChanged
+                    ? "Áp dụng lịch trong bước bắt đầu rồi mới kiểm tra"
+                    : "Kiểm tra sơ đồ"
+                }
+                disabled={check.isPending || scheduleChanged}
+                onClick={() => check.mutate(localGraph)}
+              />
+              <IconAction
+                icon={saveDraft.isPending ? LoaderCircle : Save}
+                spinning={saveDraft.isPending}
+                label={
+                  saveDraft.isPending
+                    ? "Đang lưu…"
+                    : unsaved
+                      ? "Lưu bản nháp"
+                      : "Đã lưu"
+                }
+                dot={unsaved}
+                disabled={!unsaved || saveDraft.isPending}
+                onClick={() => void handleSave()}
+              />
+              <button
+                type="button"
+                className={primary}
+                disabled={
+                  Boolean(blocked) || saveDraft.isPending || publish.isPending
+                }
+                title={blocked}
+                onClick={() => void publishDraft()}
+              >
+                <Rocket size={15} aria-hidden="true" />
+                {publish.isPending ? "Đang phát hành…" : "Phát hành"}
+              </button>
+            </>
+          }
+          pills={
+            <>
+              <JourneyPills
+                graph={localGraph}
+                campaignId={summary.campaignId}
+              />
+              <MetaPill icon={Clock} label="Lưu lần cuối">
+                {updatedAt}
+              </MetaPill>
+            </>
+          }
+          aside={
+            <>
+              {blocked && (
+                <span className="inline-flex items-center gap-1.5 font-medium text-warning">
+                  <CircleDot size={13} aria-hidden="true" />
+                  {blocked}
+                </span>
+              )}
+              {result &&
+                (issues.length ? (
+                  <button
+                    type="button"
+                    aria-expanded={sidebar}
+                    aria-controls="workspace-sidebar"
+                    onClick={() => setSidebar((open) => !open)}
+                    className="inline-flex items-center gap-1.5 font-medium text-warning hover:text-foreground"
+                  >
+                    <ListChecks size={13} aria-hidden="true" />
+                    {issues.length} mục cần xem
+                    <ChevronDown
+                      size={13}
+                      aria-hidden="true"
+                      className={sidebar ? "rotate-180" : ""}
+                    />
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-success">
+                    <CheckCircle2 size={13} aria-hidden="true" />
+                    Sơ đồ hợp lệ
+                  </span>
+                ))}
+            </>
+          }
         >
-          {status}
-          <div className="flex flex-wrap gap-2">{publishedLink}</div>
-        </div>
-        {journey.data.hasDraft ? (
-          draft.error ? (
-            <Notice>{readJourneyProblem(draft.error).message}</Notice>
-          ) : (
-            <p role="status" className="text-sm text-muted">
-              Đang tải bản nháp Journey…
-            </p>
-          )
-        ) : (
-          <Notice>Journey chưa có bản nháp.</Notice>
-        )}
-      </AdminPage>
-    </div>
+          {publish.error && (
+            <WorkspaceBanner tone="danger">
+              {readJourneyProblem(publish.error).message}
+            </WorkspaceBanner>
+          )}
+          {conflictState && (
+            <WorkspaceBanner tone="danger">
+              <p>
+                {conflictState.message} Máy chủ đang có
+                {conflictState.currentRevision !== undefined
+                  ? ` v${conflictState.currentRevision}`
+                  : " bản mới hơn"}
+                , bạn đang sửa từ v{localRevision}. Nội dung bạn đang sửa vẫn
+                được giữ trên trình duyệt.
+              </p>
+              {conflictState.latestDraft && (
+                <p className="mt-1 text-xs">
+                  Bản trên máy chủ có{" "}
+                  {conflictState.latestDraft.graph.nodes.length} bước,{" "}
+                  {conflictState.latestDraft.graph.segmentIds.length} Segment,
+                  lưu lúc{" "}
+                  {formatInstantInTimeZone(
+                    conflictState.latestDraft.updatedAt,
+                    conflictState.latestDraft.graph.timeZone,
+                  )}
+                  .
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {conflictState.latestDraft ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-danger bg-danger px-3 text-sm font-medium text-white hover:opacity-90"
+                    onClick={() => void handleConfirmDiscardLocal()}
+                  >
+                    Bỏ thay đổi của tôi, dùng v
+                    {conflictState.latestDraft.revision}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={secondary}
+                    disabled={loadLatestForCompare.isPending}
+                    onClick={() => loadLatestForCompare.mutate()}
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    {loadLatestForCompare.isPending
+                      ? "Đang tải…"
+                      : "Xem bản trên máy chủ"}
+                  </button>
+                )}
+              </div>
+            </WorkspaceBanner>
+          )}
+        </WorkspaceBar>
+      }
+      sidebarLabel="Kết quả kiểm tra"
+      sidebar={
+        sidebar &&
+        issues.length > 0 && (
+          <IssueList issues={issues} graph={localGraph} show={show} />
+        )
+      }
+    />
   );
 }

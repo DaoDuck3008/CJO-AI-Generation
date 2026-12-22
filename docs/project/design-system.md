@@ -34,6 +34,7 @@ Sử dụng trực tiếp Tailwind theme token đã khai báo trong `@theme` (kh
 | Thành công | `success`, `success-soft` | `#166534`, `#dcfce7` | Trạng thái hoàn tất/đã phát hành/đã chốt, nhóm node **Starter**, nút **Tiếp tục** (`RESUME`) |
 | Cảnh báo / Chờ | `warning`, `warning-soft` | `#92400e`, `#fef3c7` | Trạng thái bản nháp/chờ/bắt buộc, nhóm node **Wait**, nút **Tạm dừng** (`PAUSE`) |
 | Kiểm tra | `check`, `check-soft` | `#6b21a8`, `#f3e8ff` | Nhóm node **Check** (`CHECK_CONDITION`, `CHECK_INTERACTION`), badge chế độ khớp **Bất kỳ** (`ANY`) |
+| Nội dung AI | `ai`, `ai-soft` | `#5b21b6`, `#ede9fe` | Thanh nổi và nhãn ở trang đề xuất do AI tạo, giúp phân biệt với trang Journey thật. Không dùng cho nút thao tác |
 | Lỗi / Nguy hiểm | `danger`, `danger-soft` | `#991b1b`, `#fee2e2` | Lỗi form, xung đột `409`, nhánh **Kết thúc**, nút **Dừng hẳn** (`STOP`) |
 | Trung tính | `neutral`, `neutral-soft` | `#334155`, `#f1f5f9` | Badge chưa phát hành, tùy chọn, tag mã monospace |
 
@@ -69,6 +70,7 @@ Luôn tái sử dụng class từ `@/components/ui/styles`:
 - `primary`: CTA chính (tạo mới, lưu, phát hành, tiếp tục bước).
 - `secondary`: nút phụ, quay lại, hủy, làm mới, đặt lại bộ lọc.
 - `input`: `<input>` và `<select>` chuẩn (`min-h-9`, `rounded-control`).
+- `squareButton`: nút vuông có viền chỉ chứa icon. Không viết `${secondary} size-9 px-0` vì padding của `secondary` vẫn bóp icon.
 - `cell`: `<th>` và `<td>` của bảng (`border-b border-line px-4 py-3`).
 - `panel`: khung trắng viền nhẹ (`rounded-panel border border-line bg-surface`).
 
@@ -88,6 +90,7 @@ Với nút có ngữ nghĩa trạng thái đặc biệt, phân màu rõ ràng th
 | `Pagination` | `components/admin/Pagination.tsx` | **Không viết phân trang rời và không dùng chữ `"Trang trước"` / `"Trang sau"`.** Dùng icon `ChevronsLeft`, `ChevronLeft`, `ChevronRight`, `ChevronsRight`. Truyền `totalPages`, `totalItems`, `pageSize`, `onPageChange` khi biết tổng trang; truyền `first`, `previous`, `next` khi API dùng cursor/offset. |
 | `FlowSteps` | `components/admin/FlowSteps.tsx` | Thanh bước cho các luồng wizard nhiều bước. |
 | `Drawer` | `components/admin/Drawer.tsx` | Drawer trượt phải cho xem chi tiết nhanh hoặc cấu hình phụ. |
+| `JourneyWorkspace` | `components/journeys/JourneyWorkspace.tsx` | Khung cho trang có sơ đồ: canvas phủ kín, `WorkspaceBar` nổi phía trên và bảng phụ bên phải. Chọn `tone` là `ai` cho đề xuất AI, `draft` cho bản nháp, `published` cho cấu hình đã phát hành. Cùng file có `JourneyPills`, `MetaPill`, `StatusBadge`, `IconAction` (nút icon có nhãn khi rê chuột), `WorkspaceBanner` và `IssueList`. |
 | `Notice` | `components/ui/Notice.tsx` | Hiển thị lỗi API hoặc cảnh báo chuẩn trong form/bảng. |
 | `ConfirmDialog` | `components/ui/ConfirmDialog.tsx` | Dùng hook `useConfirm()` cho mọi thao tác phá hủy, phát hành hoặc thay đổi trạng thái vận hành. |
 

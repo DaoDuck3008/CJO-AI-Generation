@@ -6,10 +6,13 @@ import {
   memo,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type ReactNode,
+  type Ref,
+  type RefObject,
 } from "react";
 import {
   Background,
@@ -17,6 +20,7 @@ import {
   Handle,
   Position,
   ReactFlow,
+  useReactFlow,
   useUpdateNodeInternals,
   type Node,
   type NodeProps,
@@ -38,14 +42,13 @@ import {
 } from "lucide-react";
 import { Drawer } from "@/components/admin/Drawer";
 import { NodeFields } from "@/components/journeys/NodeFields";
-import { input, secondary } from "@/components/ui/styles";
-import {
-  journeyGraphApi,
-  type JourneyGraph,
-  type JourneyNode,
-  type NodeType,
-  type GraphValidation,
+import { input, secondary, squareButton } from "@/components/ui/styles";
+import type {
+  JourneyGraph,
+  JourneyNode,
+  NodeType,
 } from "@/lib/api/journeyGraph";
+import { edgeKey, type CanvasDiff, type DiffStatus } from "@/lib/journeyDiff";
 import { getOutputPorts } from "@/lib/journeyGraph";
 
 const labels: Record<NodeType, string> = {
@@ -106,9 +109,75 @@ type RuntimeNodeMetrics = { active: number; completed: number; failed: number };
 type CanvasNode = Node<{
   step: JourneyNode;
   metrics?: RuntimeNodeMetrics;
+  diff?: DiffStatus | "same";
   openPorts: string[];
   onAdd?: (branch: Branch) => void;
 }>;
+
+const diffStyles = {
+  added: { name: "Mới", card: "ring-2 ring-success", tag: "bg-success" },
+  changed: { name: "Đã sửa", card: "ring-2 ring-warning", tag: "bg-warning" },
+  removed: {
+    name: "Đã xóa",
+    card: "border-dashed opacity-70 ring-2 ring-danger/60",
+    tag: "bg-danger",
+  },
+};
+
+export type CanvasInsets = { top: number; right: number; bottom: number };
+export type CanvasFocus = { id: string; at: number };
+export type CanvasHandle = { addStep: () => void };
+
+/** Giữ sơ đồ trong vùng không bị thanh nổi che và đưa bước được chọn vào giữa. */
+function CanvasView({
+  insets,
+  focus,
+  touched,
+}: {
+  insets: CanvasInsets;
+  focus?: CanvasFocus;
+  touched: RefObject<boolean>;
+}) {
+  const { fitView } = useReactFlow();
+  const { top, right, bottom } = insets;
+  useEffect(() => {
+    // Người dùng đã tự di chuyển sơ đồ thì giữ nguyên góc nhìn của họ.
+    if (touched.current) return;
+    const frame = requestAnimationFrame(
+      () =>
+        void fitView({
+          padding: {
+            top: `${top}px`,
+            right: `${right}px`,
+            bottom: `${bottom}px`,
+            left: "24px",
+          },
+          minZoom: 0.2,
+          maxZoom: 1,
+        }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [fitView, touched, top, right, bottom]);
+  useEffect(() => {
+    if (!focus) return;
+    void fitView({
+      nodes: [{ id: focus.id }],
+      padding: {
+        top: `${top}px`,
+        right: `${right}px`,
+        bottom: `${bottom}px`,
+        left: "24px",
+      },
+      minZoom: 0.8,
+      maxZoom: 1,
+      duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0
+        : 300,
+    });
+    // Chỉ di chuyển khi người dùng chọn bước, không phải khi vùng nổi đổi kích thước.
+  }, [focus]);
+  return null;
+}
 
 const JourneyNodeCard = memo(function JourneyNodeCard({
   id,
@@ -124,10 +193,19 @@ const JourneyNodeCard = memo(function JourneyNodeCard({
   const isCondition = data.step.type === "CHECK_CONDITION";
   const visual = visuals[data.step.type];
   const Icon = visual.icon;
+  const changed =
+    data.diff && data.diff !== "same" ? diffStyles[data.diff] : undefined;
   return (
     <div
-      className={`relative min-w-44 rounded-lg border px-3 py-2 shadow-sm ${visual.color} ${isCondition ? "w-48" : ""} ${selected ? "ring-2 ring-primary" : ""}`}
+      className={`relative min-w-44 rounded-lg border px-3 py-2 shadow-sm ${visual.color} ${isCondition ? "w-48" : ""} ${changed?.card ?? ""} ${data.diff === "same" ? "opacity-60" : ""} ${selected ? "outline-2 outline-offset-4 outline-primary" : ""}`}
     >
+      {changed && (
+        <span
+          className={`absolute -top-2.5 right-2 rounded-full px-2 text-xs leading-5 font-medium text-white ${changed.tag}`}
+        >
+          {changed.name}
+        </span>
+      )}
       {data.step.type !== "SCHEDULED" && data.step.type !== "RECURRING" && (
         <Handle type="target" position={Position.Left} />
       )}
@@ -267,20 +345,32 @@ export function JourneyCanvas({
   onChange,
   readOnly = false,
   inspectReadOnly = false,
-  toolbar,
-  footer,
+  insets,
+  focus,
+  highlighted,
+  diff,
+  onInspect,
   starterFields,
-  validationBlocked = false,
+  interactionSources,
+  ref,
   runtimeMetrics,
 }: {
   graph: JourneyGraph;
   onChange?: (graph: JourneyGraph) => void;
   readOnly?: boolean;
   inspectReadOnly?: boolean;
-  toolbar?: ReactNode;
-  footer?: ReactNode;
+  /** Có giá trị khi sơ đồ phủ kín vùng chứa và bị các khối nổi che một phần. */
+  insets?: CanvasInsets;
+  focus?: CanvasFocus;
+  /** Bước đang chọn ở danh sách bên ngoài sơ đồ. */
+  highlighted?: string;
+  diff?: CanvasDiff;
+  /** Trả true khi trang tự xử lý bước được bấm thay cho drawer chi tiết. */
+  onInspect?: (nodeId: string) => boolean;
   starterFields?: ReactNode;
-  validationBlocked?: boolean;
+  /** Bước gửi nguồn do lần kiểm tra gần nhất suy ra. */
+  interactionSources?: Record<string, string>;
+  ref?: Ref<CanvasHandle>;
   runtimeMetrics?: Record<string, RuntimeNodeMetrics>;
 }) {
   const confirm = useConfirm();
@@ -322,14 +412,14 @@ export function JourneyCanvas({
     setActions(undefined);
     setPalette(branch);
   }, []);
-  const [validation, setValidation] = useState<{
-    graph: JourneyGraph;
-    result: GraphValidation;
-  }>();
-  const [error, setError] = useState("");
-  const [checking, setChecking] = useState(false);
+  useImperativeHandle(
+    ref,
+    () => ({ addStep: () => openPalette("standalone") }),
+    [openPalette],
+  );
+  const touched = useRef(false);
+  const wide = inspectReadOnly || Boolean(insets);
   const node = graph.nodes.find((item) => item.id === selected);
-  const issues = validation?.graph === graph ? validation.result.issues : [];
   const hasStarter = graph.nodes.some(
     (item) => item.type === "SCHEDULED" || item.type === "RECURRING",
   );
@@ -344,6 +434,7 @@ export function JourneyCanvas({
         data: {
           step: item,
           metrics: runtimeMetrics?.[item.id],
+          diff: diff && (diff.nodes[item.id] ?? "same"),
           openPorts: getOutputPorts(item)
             .filter(
               (port) =>
@@ -356,10 +447,19 @@ export function JourneyCanvas({
             .map((port) => port.branchKey),
           onAdd: readOnly ? undefined : openPalette,
         },
-        selected: item.id === selected,
+        selected: item.id === (selected || highlighted),
         draggable: !readOnly,
       })),
-    [graph.nodes, graph.edges, openPalette, readOnly, selected, runtimeMetrics],
+    [
+      graph.nodes,
+      graph.edges,
+      openPalette,
+      readOnly,
+      selected,
+      highlighted,
+      runtimeMetrics,
+      diff,
+    ],
   );
   // Vị trí trong lúc kéo chỉ thuộc canvas. Graph bản nháp cập nhật khi thả.
   const positionedNodes = dragPositions.size
@@ -415,6 +515,9 @@ export function JourneyCanvas({
           target: edge.targetNodeId,
           label:
             port?.kind === "NEXT" ? undefined : (port?.label ?? edge.branchKey),
+          style: diff?.addedEdges.has(edgeKey(edge))
+            ? { stroke: "var(--color-success)", strokeWidth: 2.5 }
+            : undefined,
         },
       ];
     });
@@ -425,8 +528,34 @@ export function JourneyCanvas({
       target: marker.id,
       selectable: false,
     }));
-    return { paths, flowEdges: [...connectedEdges, ...stubs] };
-  }, [graph.edges, graph.nodes, openPalette, readOnly]);
+    const removedEdges = (diff?.removedEdges ?? []).flatMap((edge) => {
+      const source = nodesById.get(edge.sourceNodeId);
+      if (!source || !edge.targetNodeId || !nodesById.has(edge.targetNodeId))
+        return [];
+      // Nhánh đã bị xóa khỏi bước thì vẽ từ cổng đầu tiên của bước.
+      const port = getOutputPorts(source).find(
+        (item) => item.branchKey === edge.branchKey,
+      );
+      return [
+        {
+          id: `removed:${edgeKey(edge)}`,
+          source: source.id,
+          sourceHandle: port?.branchKey ?? getOutputPorts(source)[0]?.branchKey,
+          target: edge.targetNodeId,
+          selectable: false,
+          style: {
+            stroke: "var(--color-danger)",
+            strokeWidth: 2,
+            strokeDasharray: "6 5",
+          },
+        },
+      ];
+    });
+    return {
+      paths,
+      flowEdges: [...removedEdges, ...connectedEdges, ...stubs],
+    };
+  }, [graph.edges, graph.nodes, openPalette, readOnly, diff]);
   const flowNodes = useMemo(
     () => [
       ...positionedNodes,
@@ -502,25 +631,6 @@ export function JourneyCanvas({
     setSelected(added.id);
   }
 
-  async function validate() {
-    setChecking(true);
-    setError("");
-    try {
-      setValidation({
-        graph,
-        result: await journeyGraphApi.validate(graph, "PUBLISH"),
-      });
-    } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Không thể kiểm tra hành trình.",
-      );
-    } finally {
-      setChecking(false);
-    }
-  }
-
   function setBranch(sourceNodeId: string, branchKey: string, target: string) {
     const edges = graph.edges.filter(
       (edge) =>
@@ -540,29 +650,14 @@ export function JourneyCanvas({
   return (
     <section
       className={
-        readOnly
-          ? "rounded-lg border border-line bg-surface p-4"
-          : "relative isolate flex min-h-0 flex-1 flex-col overflow-hidden border border-line bg-canvas"
+        insets
+          ? "absolute inset-0 isolate bg-canvas"
+          : "rounded-lg border border-line bg-surface p-4"
       }
     >
-      {!readOnly && (
-        <div className="z-10 flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2">
-          {toolbar}
-          <button
-            type="button"
-            className={secondary}
-            onClick={() => openPalette("standalone")}
-          >
-            <Plus size={16} aria-hidden="true" />
-            Thêm bước
-          </button>
-        </div>
-      )}
       <div
         className={
-          readOnly
-            ? "h-96 overflow-hidden rounded border border-line"
-            : "min-h-0 flex-1"
+          insets ? "h-full" : "h-96 overflow-hidden rounded border border-line"
         }
       >
         <ReactFlow
@@ -573,6 +668,7 @@ export function JourneyCanvas({
               ? undefined
               : (_, item) => {
                   if (item.type === "branchEnd") return;
+                  if (onInspect?.(item.id)) return;
                   setActions(undefined);
                   setEditing(false);
                   setSelected(item.id);
@@ -599,6 +695,9 @@ export function JourneyCanvas({
                 }
           }
           onPaneClick={() => setActions(undefined)}
+          onMoveStart={(event) => {
+            if (event) touched.current = true;
+          }}
           nodeDragThreshold={5}
           selectNodesOnDrag={false}
           onNodesChange={(changes) => {
@@ -611,7 +710,10 @@ export function JourneyCanvas({
                 change.position,
               );
             }
-            if (moving.size) setDragPositions(moving);
+            if (moving.size) {
+              touched.current = true;
+              setDragPositions(moving);
+            }
             if (settled.size) {
               setDragPositions(new Map());
               onChange?.({
@@ -638,19 +740,36 @@ export function JourneyCanvas({
               );
           }}
           deleteKeyCode={null}
-          minZoom={inspectReadOnly ? 0.2 : minZoom}
+          minZoom={wide ? 0.2 : minZoom}
           fitView
           fitViewOptions={{
-            minZoom: inspectReadOnly ? 0.2 : minZoom,
-            maxZoom: inspectReadOnly ? 1 : undefined,
+            minZoom: wide ? 0.2 : minZoom,
+            maxZoom: wide ? 1 : undefined,
           }}
         >
+          {insets && (
+            <CanvasView
+              // Chừa chỗ cho nút thêm bước ở cạnh phải khi đang sửa.
+              insets={
+                readOnly ? insets : { ...insets, right: insets.right + 32 }
+              }
+              focus={focus}
+              touched={touched}
+            />
+          )}
           <Background />
           <Controls
             showInteractive={false}
+            style={insets && { marginBottom: insets.bottom }}
             fitViewOptions={{
-              minZoom: inspectReadOnly ? 0.2 : minZoom,
-              maxZoom: inspectReadOnly ? 1 : undefined,
+              minZoom: wide ? 0.2 : minZoom,
+              maxZoom: wide ? 1 : undefined,
+              padding: insets && {
+                top: `${insets.top}px`,
+                right: `${insets.right}px`,
+                bottom: `${insets.bottom}px`,
+                left: "24px",
+              },
             }}
           />
         </ReactFlow>
@@ -667,7 +786,7 @@ export function JourneyCanvas({
             type="button"
             aria-label="Chỉnh sửa bước"
             title="Chỉnh sửa bước"
-            className={`${secondary} size-9 p-0`}
+            className={squareButton}
             onClick={() => {
               actionTrigger.current?.focus();
               setActions(undefined);
@@ -675,7 +794,7 @@ export function JourneyCanvas({
               setSelected(actionNode.id);
             }}
           >
-            <Pencil size={30} aria-hidden="true" />
+            <Pencil size={16} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -685,13 +804,13 @@ export function JourneyCanvas({
                 ? "Không thể xóa Starter"
                 : "Xóa bước"
             }
-            className={`${secondary} size-9 p-0 text-danger`}
+            className={`${squareButton} text-danger`}
             disabled={
               actionNode.type === "SCHEDULED" || actionNode.type === "RECURRING"
             }
             onClick={() => deleteNode(actionNode.id)}
           >
-            <Trash2 size={30} aria-hidden="true" />
+            <Trash2 size={16} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -727,6 +846,31 @@ export function JourneyCanvas({
           title={`${visuals[node.type].name} · ${editing ? "Chỉnh sửa" : "Chi tiết"}`}
           onClose={() => setSelected("")}
         >
+          {!readOnly && !editing && (
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => setEditing(true)}
+              >
+                <Pencil size={15} aria-hidden="true" /> Chỉnh sửa
+              </button>
+              {!starter && (
+                <button
+                  type="button"
+                  aria-label="Xóa bước"
+                  title="Xóa bước"
+                  className={`${squareButton} text-danger`}
+                  onClick={() => {
+                    setSelected("");
+                    void deleteNode(node.id);
+                  }}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
           <fieldset
             disabled={!editing}
             className="min-w-0 space-y-4 text-sm disabled:[&_button]:hidden disabled:[&_input]:bg-canvas disabled:[&_select]:bg-canvas"
@@ -748,16 +892,14 @@ export function JourneyCanvas({
                 }
               />
             </label>
-            {node.type === "CHECK_INTERACTION" &&
-              validation?.graph === graph && (
-                <p className="text-sm">
-                  Bước gửi nguồn:{" "}
-                  {graph.nodes.find(
-                    (step) =>
-                      step.id === validation.result.interactionSources[node.id],
-                  )?.label ?? "Chưa xác định"}
-                </p>
-              )}
+            {node.type === "CHECK_INTERACTION" && interactionSources && (
+              <p className="text-sm">
+                Bước gửi nguồn:{" "}
+                {graph.nodes.find(
+                  (step) => step.id === interactionSources[node.id],
+                )?.label ?? "Chưa xác định"}
+              </p>
+            )}
             {starter && starterFields}
             <NodeFields
               node={node}
@@ -846,57 +988,6 @@ export function JourneyCanvas({
             })}
           </fieldset>
         </Drawer>
-      )}
-      {!readOnly && (
-        <footer className="z-10 grid shrink-0 gap-2 border-t border-line bg-surface px-4 py-2">
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
-          {validationBlocked && (
-            <p className="text-sm text-muted">
-              Áp dụng lịch trong STARTER trước khi kiểm tra sơ đồ.
-            </p>
-          )}
-          {!validationBlocked && validation?.graph === graph && (
-            <ul
-              aria-live="polite"
-              className="max-h-24 space-y-1 overflow-auto text-sm"
-            >
-              {issues.length === 0 && <li>Sơ đồ hợp lệ.</li>}
-              {issues.map((issue, index) => (
-                <li key={index}>
-                  {issue.nodeId ? (
-                    <button
-                      className="text-danger underline"
-                      type="button"
-                      onClick={() => {
-                        setEditing(false);
-                        setSelected(issue.nodeId ?? "");
-                      }}
-                    >
-                      {issue.message}
-                    </button>
-                  ) : (
-                    issue.message
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              className={secondary}
-              onClick={validate}
-              disabled={checking || validationBlocked}
-            >
-              {checking ? "Đang kiểm tra…" : "Kiểm tra sơ đồ"}
-            </button>
-            {footer}
-          </div>
-        </footer>
       )}
     </section>
   );

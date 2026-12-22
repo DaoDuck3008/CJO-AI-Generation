@@ -596,13 +596,16 @@ function ProposalList({
               >
                 <Route size={15} aria-hidden="true" /> Xem đề xuất
               </Link>
-              <Link
-                className="flex flex-1 items-center justify-center gap-2 py-2 hover:bg-surface-subtle"
-                href={`${proposalPath(item.id)}/compare`}
-                onClick={onNavigate}
-              >
-                <GitCompareArrows size={15} aria-hidden="true" /> So sánh
-              </Link>
+              {/* Journey mới chưa có bản gốc để so sánh. */}
+              {item.kind === "UPDATE" && (
+                <Link
+                  className="flex flex-1 items-center justify-center gap-2 py-2 hover:bg-surface-subtle"
+                  href={`${proposalPath(item.id)}/compare`}
+                  onClick={onNavigate}
+                >
+                  <GitCompareArrows size={15} aria-hidden="true" /> So sánh
+                </Link>
+              )}
             </div>
           </article>
         );

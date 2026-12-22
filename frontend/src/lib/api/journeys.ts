@@ -30,6 +30,7 @@ export const journeySummarySchema = z.object({
   campaignId: z.string(),
   campaignName: z.string().optional(),
   name: z.string(),
+  status: z.string(),
   hasDraft: z.boolean(),
   hasPublished: z.boolean(),
   draftRevision: z.number(),

@@ -6,7 +6,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <AdminShell>
       {children}
-      <ToastContainer position="top-right" theme="colored" limit={3} />
+      <ToastContainer position="bottom-right" theme="colored" limit={3} />
     </AdminShell>
   );
 }
