@@ -13,18 +13,16 @@ import {
   ArrowRight,
   Bot,
   Check,
-  CheckCircle2,
   ChevronDown,
   CircleMinus,
   CirclePlus,
-  CircleX,
-  Clock,
   FileEdit,
   FilePlus2,
   GitCompareArrows,
   MessageSquare,
   PencilLine,
   RotateCcw,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-toastify";
@@ -43,7 +41,7 @@ import {
 } from "@/components/journeys/JourneyWorkspace";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { panel, primary, secondary } from "@/components/ui/styles";
-import { agentApi, proposalPath, proposalStatusLabel } from "@/lib/api/agent";
+import { agentApi, proposalPath } from "@/lib/api/agent";
 import { channelApi } from "@/lib/api/channelResources";
 import { ApiError } from "@/lib/api/client";
 import type { JourneyGraph } from "@/lib/api/journeyGraph";
@@ -58,12 +56,8 @@ import {
   type ResourceNames,
 } from "@/lib/journeyDiff";
 import { agentOpenEvent } from "./AgentPanel";
+import { ProposalStatusBadge, useRejectProposal } from "./proposalActions";
 
-const statusBadge = {
-  PENDING: { Icon: Clock, color: "bg-warning-soft text-warning" },
-  APPLIED: { Icon: CheckCircle2, color: "bg-success-soft text-success" },
-  REJECTED: { Icon: CircleX, color: "bg-neutral-soft text-neutral" },
-};
 const changeStyle = {
   added: { Icon: CirclePlus, color: "text-success", name: "Thêm" },
   changed: { Icon: PencilLine, color: "text-warning", name: "Sửa" },
@@ -120,6 +114,7 @@ export function ProposalReview({
     () => (before && after ? compareGraphs(before, after, names) : undefined),
     [before, after, names],
   );
+  const { reject, pending: rejecting } = useRejectProposal();
   const apply = useMutation({
     mutationFn: () => agentApi.apply(id),
     onSuccess: (result) => {
@@ -169,12 +164,13 @@ export function ProposalReview({
   const status = appliedId ? "APPLIED" : item.status;
   const conflict =
     apply.error instanceof ApiError && apply.error.status === 409;
-  const stale = !appliedId && (diff.data?.stale || conflict);
+  const stale = status === "PENDING" && (diff.data?.stale || conflict);
   const requestId =
     apply.error instanceof ApiError
       ? (apply.error.problem as { requestId?: unknown } | null)?.requestId
       : undefined;
   const path = proposalPath(id);
+  const title = item.payload.name || journey.data?.name || "Đề xuất Journey";
   const segmentNames = (graph: JourneyGraph) =>
     graph.segmentIds
       .map(
@@ -186,7 +182,6 @@ export function ProposalReview({
   const shown = comparison
     ? { diff: comparison.merged, before: before!, after }[view]
     : after;
-  const StatusIcon = statusBadge[status].Icon;
 
   async function applyDraft() {
     if (
@@ -252,12 +247,10 @@ export function ProposalReview({
           tone="ai"
           tag="Đề xuất AI"
           icon={Bot}
-          title={item.payload.name || journey.data?.name || "Đề xuất Journey"}
+          title={title}
           badges={
             <>
-              <StatusBadge icon={StatusIcon} color={statusBadge[status].color}>
-                {proposalStatusLabel[status]}
-              </StatusBadge>
+              <ProposalStatusBadge status={status} stale={Boolean(stale)} />
               <StatusBadge
                 icon={item.kind === "CREATE" ? FilePlus2 : FileEdit}
                 color="bg-surface text-ai"
@@ -281,6 +274,15 @@ export function ProposalReview({
                       }),
                     )
                   }
+                />
+              )}
+              {status === "PENDING" && (
+                <IconAction
+                  icon={X}
+                  label="Từ chối"
+                  color="text-danger"
+                  disabled={rejecting || apply.isPending}
+                  onClick={() => void reject(id, title)}
                 />
               )}
               {compare ? (

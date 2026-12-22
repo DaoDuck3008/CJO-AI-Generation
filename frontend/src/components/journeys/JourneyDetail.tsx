@@ -51,6 +51,7 @@ import {
   starterNodeToScheduleValue,
   type JourneyScheduleValue,
 } from "@/components/journeys/JourneyScheduleFields";
+import { PendingProposalsPill } from "@/components/agent/proposalActions";
 import { Notice } from "@/components/ui/Notice";
 import { primary, secondary } from "@/components/ui/styles";
 import {
@@ -618,6 +619,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
                 graph={localGraph}
                 campaignId={summary.campaignId}
               />
+              <PendingProposalsPill journeyId={journeyId} />
               <MetaPill icon={Clock} label="Lưu lần cuối">
                 {updatedAt}
               </MetaPill>

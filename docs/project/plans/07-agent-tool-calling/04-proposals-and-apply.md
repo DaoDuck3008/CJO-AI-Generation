@@ -23,6 +23,8 @@ Tool `propose_journey` nhận graph và tham chiếu, dùng cùng validator `DRA
 - `POST /api/v1/agent/proposals/{id}/apply` nhận request ID, trả Journey ID và revision. Khóa proposal, kiểm tra APPLIED để trả kết quả cũ cho retry; khóa Journey với UPDATE, kiểm tra revision, ghi graph, audit và APPLIED trong một transaction. Xung đột 409 trả revision hiện tại và hướng tạo lại đề xuất, giữ nguyên dữ liệu.
 - Dự kiến `AgentProposalService`, `AgentProposalController`, `AgentProposalRepositoryPort`, adapter MySQL; tái sử dụng `JourneyDraftService`, validator và repository graph. Refactor service để dùng lại transaction nghiệp vụ, tránh gọi HTTP nội bộ hoặc sao chép SQL ghi graph.
 
+- `GET /api/v1/agent/proposals` liệt kê đề xuất của mọi hội thoại, `POST /api/v1/agent/proposals/{id}/reject` từ chối đề xuất đang chờ. Hợp đồng ghi ở [plan giao diện](../frontend-journey-workspace.md#kết-quả-bước-3).
+
 ## Kiểm chứng
 
 Tạo mới và sửa graph có nhiều nhánh; xem diff, áp dụng hai lần cùng request và hai request đồng thời; sửa tay trước khi áp dụng nhận 409; lỗi validator và lỗi giữa transaction không ghi dở; template bị thay/xóa, campaign mất, draft chưa tồn tại, proposal đã áp dụng; xác minh published graph và runtime giữ trạng thái cho tới thao tác phát hành riêng. Kiểm tra trên MySQL thử riêng và ghi kết quả.

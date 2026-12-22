@@ -27,9 +27,7 @@ export function AdminHeader({
   const isProposalRoute = pathname.startsWith("/agent/proposals/");
   const effectiveSection = isJourneyRoute
     ? { href: "/campaigns", label: "Campaign" }
-    : isProposalRoute
-      ? { href: "/campaigns", label: "Campaign" }
-      : section;
+    : section;
   const isNested = effectiveSection && pathname !== effectiveSection.href;
   const resource = pathname.split("/")[2];
   const channelPage =
@@ -43,8 +41,8 @@ export function AdminHeader({
       : "Đợt nhập";
   const page = isProposalRoute
     ? pathname.endsWith("/compare")
-      ? "So sánh đề xuất"
-      : "Đề xuất AI"
+      ? "So sánh"
+      : "Chi tiết"
     : isJourneyRoute
       ? pathname.endsWith("/new")
         ? "Tạo Journey"

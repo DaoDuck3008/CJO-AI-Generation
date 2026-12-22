@@ -1,4 +1,5 @@
 import {
+  Bot,
   ContactRound,
   FileUp,
   Layers3,
@@ -23,7 +24,10 @@ export const adminGroups = [
   },
   {
     label: "Chiến dịch",
-    items: [{ href: "/campaigns", label: "Campaign", icon: Megaphone }],
+    items: [
+      { href: "/campaigns", label: "Campaign", icon: Megaphone },
+      { href: "/agent/proposals", label: "Đề xuất AI", icon: Bot },
+    ],
   },
   {
     label: "Kênh gửi",

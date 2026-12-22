@@ -34,6 +34,34 @@ const summary = z.object({
   warningCount: z.number().default(0),
   createdAt: z.string(),
 });
+const entry = z.object({
+  id,
+  conversationId: id.nullish(),
+  journeyId: id.nullish(),
+  campaignId: id,
+  name: z.string().nullish(),
+  campaignName: z.string(),
+  kind: proposalKind,
+  status: proposalStatus,
+  baseRevision: z.number().nullish(),
+  stale: z.boolean(),
+  warningCount: z.number(),
+  createdAt: z.string(),
+  appliedAt: z.string().nullish(),
+});
+const overview = z.object({
+  page: z.object({
+    items: z.array(entry),
+    page: z.number(),
+    pageSize: z.number(),
+    totalItems: z.number(),
+  }),
+  counts: z.object({
+    PENDING: z.number(),
+    APPLIED: z.number(),
+    REJECTED: z.number(),
+  }),
+});
 const graph = z
   .object({
     timeZone: z.string().nullish(),
@@ -108,6 +136,8 @@ const proposals = "/api/v1/agent/proposals";
 
 export type AgentMessage = z.infer<typeof message>;
 export type AgentTurn = z.infer<typeof turn>;
+export type ProposalStatus = z.infer<typeof proposalStatus>;
+export type ProposalEntry = z.infer<typeof entry>;
 export type ProposalSummary = z.infer<typeof summary>;
 export type ProposalChange = z.infer<typeof change>;
 export type AgentSubmission = {
@@ -196,6 +226,18 @@ export const agentApi = {
       if (result.nextOffset == null) return items;
       offset = result.nextOffset;
     }
+  },
+  /** Tìm đề xuất của mọi hội thoại. Giá trị rỗng được bỏ khỏi bộ lọc. */
+  async search(filter: Record<string, string | number | undefined>) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(filter))
+      if (value) query.set(key, String(value));
+    return overview.parse(
+      await apiRequest(`${proposals}?${query}`, { cache: "no-store" }),
+    );
+  },
+  async reject(proposalId: string) {
+    await apiRequest(`${proposals}/${proposalId}/reject`, { method: "POST" });
   },
   async proposal(proposalId: string) {
     return proposal.parse(await apiRequest(`${proposals}/${proposalId}`));

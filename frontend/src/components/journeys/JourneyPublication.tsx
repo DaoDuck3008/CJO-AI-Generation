@@ -21,6 +21,7 @@ import {
 } from "@/components/journeys/JourneyWorkspace";
 import { JourneyStatusBadge } from "@/components/journeys/runtimeDisplay";
 import { useJourneyRuntime } from "@/components/journeys/useJourneyRuntime";
+import { PendingProposalsPill } from "@/components/agent/proposalActions";
 import { Notice } from "@/components/ui/Notice";
 import { primary, secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
@@ -174,6 +175,7 @@ export function JourneyPublishedView({ id }: { id: string }) {
                 graph={graph}
                 campaignId={journey.data.campaignId}
               />
+              <PendingProposalsPill journeyId={id} />
               <MetaPill icon={Clock} label="Phát hành lúc">
                 {formatInstantInTimeZone(
                   publication.data.publishedAt,

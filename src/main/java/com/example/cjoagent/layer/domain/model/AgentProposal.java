@@ -27,6 +27,25 @@ public record AgentProposal(
             int warningCount,
             Instant createdAt) {}
 
+    /** Dòng trong trang quản lý. stale cho biết bản nháp đã đổi sau khi tạo đề xuất sửa. */
+    public record Entry(
+            UUID id,
+            UUID conversationId,
+            UUID journeyId,
+            UUID campaignId,
+            String name,
+            String campaignName,
+            Kind kind,
+            Status status,
+            Long baseRevision,
+            boolean stale,
+            int warningCount,
+            Instant createdAt,
+            Instant appliedAt) {}
+
+    /** Điều kiện lọc, giá trị rỗng nghĩa là không lọc. */
+    public record Filter(Status status, Kind kind, UUID campaignId, UUID journeyId) {}
+
     public enum Kind {
         CREATE,
         UPDATE

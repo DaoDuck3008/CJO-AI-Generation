@@ -24,6 +24,8 @@ import com.example.cjoagent.layer.domain.model.AgentTurn;
 import com.example.cjoagent.layer.domain.model.JourneyGraph;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation.Mode;
+import com.example.cjoagent.layer.domain.model.PageQuery;
+import com.example.cjoagent.layer.domain.model.PageResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -56,6 +58,32 @@ public class AgentProposalService {
     public record Applied(UUID journeyId, Long revision) {}
 
     public record ProposalPage(List<AgentProposal.Summary> items, Long nextOffset) {}
+
+    public record Overview(
+            PageResult<AgentProposal.Entry> page, Map<AgentProposal.Status, Long> counts) {}
+
+    /** Tìm đề xuất của mọi hội thoại cùng số lượng theo trạng thái. */
+    @Transactional(readOnly = true)
+    public Overview search(PageQuery page, AgentProposal.Filter filter) {
+        return new Overview(
+                proposals.search(page, filter), proposals.countByStatus(page.text(), filter));
+    }
+
+    /** Từ chối đề xuất đang chờ. Gọi lại với đề xuất đã từ chối không gây lỗi. */
+    @Transactional
+    public void reject(UUID id) {
+        var proposal = proposals.lockProposal(id).orElseThrow(AgentProposalService::missing);
+        if (proposal.status() == AgentProposal.Status.REJECTED) {
+            return;
+        }
+        if (!proposals.markProposalRejected(id)) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.CONFLICT,
+                    "PROPOSAL_NOT_PENDING",
+                    "Đề xuất đã được áp dụng nên không thể từ chối.",
+                    Map.of());
+        }
+    }
 
     /** Trả danh sách đề xuất để frontend phục hồi card khi mở lại chat. */
     public ProposalPage list(UUID conversationId, int offset, int limit) {

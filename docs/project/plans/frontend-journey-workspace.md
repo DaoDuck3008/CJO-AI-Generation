@@ -16,8 +16,8 @@
 | Bước | Nội dung | Trạng thái |
 | --- | --- | --- |
 | 1 | Khung chung, trang bản nháp Journey, pill ở trang đề xuất | Hoàn thành |
-| 2 | Trang đã phát hành, chi tiết và lịch sử kỳ chạy | Chưa làm |
-| 3 | Danh sách và quản lý đề xuất AI, API danh sách và từ chối | Chưa làm |
+| 2 | Trang đã phát hành, chi tiết và lịch sử kỳ chạy | Hoàn thành |
+| 3 | Danh sách và quản lý đề xuất AI, API danh sách và từ chối | Hoàn thành |
 | 4 | Danh sách và chi tiết Campaign, bổ sung số liệu Journey vào API danh sách | Chưa làm |
 | 5 | Chỉnh nhẹ trang tạo Journey | Chưa làm |
 
@@ -33,3 +33,17 @@ Route `/agent/proposals`, mục **Đề xuất AI** trong nhóm Chiến dịch. 
 - Trang bản nháp có tên Journey, trạng thái chạy, pill thông tin và một nút lưu. Nút Phát hành ghi rõ lý do bị khóa, gồm trường hợp Journey đang chạy. Lỗi kiểm tra và lỗi phát hành nằm ở bảng bên phải. Kết quả kiểm tra hết hiệu lực khi sơ đồ đổi.
 - Sơ đồ tự canh vừa khi mở và giữ góc nhìn sau khi người dùng tự di chuyển. Drawer chi tiết bước có nút Chỉnh sửa và Xóa.
 - Thông báo toast chuyển xuống góc phải dưới trên toàn ứng dụng.
+
+## Kết quả bước 2
+
+- Trang đã phát hành dùng `JourneyWorkspace` với màu xanh lá. `useJourneyRuntime.tsx` gom tạm dừng, bật lại, dừng hẳn và lần quét thủ công. Nút quét thủ công có nhãn **Bắt đầu ngay** hoặc **Cho khách qua chờ** để phân biệt với **Bật lại**.
+- Chi tiết kỳ chạy giữ dạng cuộn. Bốn số liệu chính và từng bước trên sơ đồ là bộ lọc của bảng khách. Tình trạng hàng đợi chỉ hiện khi khác 0.
+- Lịch sử kỳ chạy có tên Journey, số khách khớp, ghi danh, bỏ qua và thanh kết quả theo kỳ.
+- `runtimeDisplay.tsx` chứa nhãn trạng thái và thanh kết quả dùng chung. Breadcrumb của mọi trang con hiển thị tên Journey.
+
+## Kết quả bước 3
+
+- `GET /api/v1/agent/proposals` nhận `q`, `status`, `kind`, `campaignId`, `journeyId`, `page`, `pageSize`, trả `page` và `counts` theo trạng thái với cùng bộ lọc. Mỗi dòng có `stale` khi revision bản nháp khác revision gốc của đề xuất sửa.
+- `POST /api/v1/agent/proposals/{id}/reject` trả 204, gọi lặp không lỗi. Đề xuất đã áp dụng trả 409 `PROPOSAL_NOT_PENDING`. Không đổi schema.
+- `ProposalInbox.tsx` là trang quản lý, bộ lọc nằm trên URL. Nút từ chối có ở danh sách và hai trang chi tiết. Trang bản nháp và trang đã phát hành hiện pill số đề xuất đang chờ, bấm vào mở danh sách lọc theo Journey.
+- Liên kết từ trang Campaign thuộc bước 4.
