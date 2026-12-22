@@ -21,4 +21,9 @@ description: Plan, design, implement, and review frontend UI in cjo-ai-agent usi
 - Vận dụng tối đa khả năng của icon Lucide thay thế cho mô tả chữ thoogn thường. Ví dụ cho thao tác lặp như thêm, xóa và đổi thứ tự trong drawer thành các Icon mà màu sắc để thay vì ghi chữ dài. Nút chỉ có icon cần `aria-label` và nhãn khi rê chuột.
 - Đọc hợp đồng backend trước khi thiết kế tương tác. Với danh sách phân trang từ server, truy vấn tìm/lọc/sắp xếp toàn tập ở API khi chức năng cần phạm vi toàn bộ dữ liệu. Giữ `ProblemDetail`, lỗi tại field/dòng, mã tra cứu và toast theo hành động người dùng.
 - Dùng ảnh để xác định luồng trình bày. Tra plan đang thực thi và schema logic để quyết định các thực thể, trạng thái và ranh giới ghi dữ liệu. Giữ quy tắc publish, preview và runtime của CJO. Đưa các tính năng ngoài phạm vi vào đề xuất riêng.
-- Kiểm tra màn ở desktop và tablet, bằng bàn phím và với dữ liệu dài. Kiểm tra trạng thái loading, rỗng, lỗi, thử lại và hồi quy các hành động đang có. Chạy `format:check`, `typecheck` và production build khi sửa frontend.
+
+## Kiểm chứng
+
+- Bắt buộc: chạy `format:check` một lần ở cuối khi có sửa frontend.
+- Kiểm thử khác do agent tự quyết định theo thay đổi.
+- Khi bàn giao, ghi rõ bước nào đã chạy.

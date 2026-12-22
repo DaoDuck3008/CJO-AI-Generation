@@ -23,6 +23,8 @@
 
 Các bước triển khai theo thứ tự trong bảng.
 
+Bổ sung đang đề xuất: [07. Chỉnh sửa đề xuất và hỗ trợ người dùng](07-agent-tool-calling/07-proposal-editing.md).
+
 ## Nghiệm thu
 
 Agent tự tra Segment và mẫu Email, hỏi giờ còn thiếu, tiếp tục sau khi người dùng trả lời, tạo graph, kiểm tra và trình bày diff. Người dùng áp dụng vào bản nháp rồi phát hành riêng. Trợ lý đọc tiến độ Journey khác trong cùng hội thoại. Kiểm tra graph sai, revision cũ, yêu cầu lặp, model/tool lỗi, restart và hai lượt đồng thời. Kiểm thử provider giả trước; chỉ smoke DeepSeek thật khi được cấu hình. Mỗi bước ghi tệp thực tế, API, kết quả kiểm thử và phần còn thiếu vào plan bước đó.

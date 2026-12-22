@@ -9,7 +9,7 @@ description: Implement, refactor, or review Spring Boot backend in cjo-ai-agent 
 
 ## Java và Lombok
 
-- Dùng JDK 21. Chạy `mvn spotless:apply` rồi `mvn spotless:check` khi sửa Java. Cấu hình Maven dùng Google Java Format AOSP, căn lề 4 khoảng trắng, sắp import và bỏ import thừa. `mvn verify` kiểm tra format ở phase validate.
+- Dùng JDK 21. Chạy `mvn spotless:apply` khi sửa Java. Cấu hình Maven dùng Google Java Format AOSP, căn lề 4 khoảng trắng, sắp import và bỏ import thừa. `mvn verify` kiểm tra format ở phase validate.
 - Viết khối có dấu ngoặc cho if, else và vòng lặp. Giữ mỗi câu lệnh trên dòng riêng. Để formatter quyết định xuống dòng tham số, stream, lambda và chuỗi gọi method. Tách biểu thức khi người đọc cần theo dõi nhiều điều kiện hoặc nhiều bước xử lý.
 - Dùng `@RequiredArgsConstructor` cho constructor chỉ gán dependency final. Constructor dựng client, chuẩn hóa cấu hình hoặc có annotation tham số giữ phần khởi tạo tường minh. Dùng `@Slf4j` tại lớp ghi log.
 - Dùng record cho dữ liệu bất biến. `@Builder` phù hợp với đối tượng nhiều trường khiến constructor khó đọc. Chỉ thêm khi có caller sử dụng. Getter Lombok phải giữ tương thích chữ ký accessor và JSON đang dùng. JPA entity dùng getter và constructor protected khi cần; chọn equals, hashCode và toString dựa trên quan hệ và danh tính entity.
@@ -26,7 +26,7 @@ description: Implement, refactor, or review Spring Boot backend in cjo-ai-agent 
 ## Dữ liệu và giao dịch
 
 - Elasticsearch là kho chính của hồ sơ; MySQL giữ field, import metadata, Segment, template, Journey và dữ liệu vận hành. R2 giữ CSV gốc. Đọc [hợp đồng hồ sơ](../../profile-search.md) trước khi sửa đường ghi, import hoặc lọc.
-- Migration Flyway mới tiếp nối migration hiện có. Giữ nguyên migration đã áp dụng và bảo toàn dữ liệu nghiệp vụ. Kiểm tra trên DB thử riêng khi thay schema.
+- Migration Flyway mới tiếp nối migration hiện có. Giữ nguyên migration đã áp dụng và bảo toàn dữ liệu nghiệp vụ. Nếu chạy thử thay đổi schema thì dùng DB thử riêng.
 - Khóa dòng Journey trước thao tác sửa graph và tăng draft_revision trong cùng transaction. Revision dùng chống ghi đè. Mỗi Journey có một bản nháp và một cấu hình đang phát hành. Thay cấu hình chạy theo điều kiện đóng ghi danh và kết thúc các lượt đã chốt trong plan.
 - Ghi graph, revision và audit nhất quán trong một transaction. Phản hồi 409 giữ khả năng đối chiếu dữ liệu. Dùng ràng buộc FK/unique để bảo vệ quan hệ và thao tác lặp khi nhiều instance.
 - Giữ transaction MySQL ngắn khi gọi ES hoặc provider; xác minh lại trạng thái/dấu phát hành sau I/O theo hợp đồng thao tác. Retry gửi dùng cùng người nhận và nội dung đã chuẩn bị. Kết quả provider chưa rõ phải đối soát trước gửi lại.
@@ -34,8 +34,9 @@ description: Implement, refactor, or review Spring Boot backend in cjo-ai-agent 
 
 ## Kiểm chứng và bàn giao
 
-- Chạy `mvn verify` và các smoke phù hợp với thay đổi. Ghi rõ ca opt-in đã chạy hoặc bị bỏ qua. Dùng adapter mẫu và DB thử riêng; gửi thật cần người nhận thử được cấu hình và người dùng cho phép.
-- Theo quyết định của người dùng, `src/test` chỉ giữ `.gitkeep` trong Git. Tạo ca kiểm thử tạm khi cần, chạy và ghi bằng chứng vào plan, rồi xóa các file test tạm sau khi xác minh. Kiểm tra lại build sau khi dọn. Khi không có test trong checkout, ghi rõ số ca thực sự chạy.
+- Bắt buộc: chạy `mvn verify` một lần ở cuối khi có sửa backend. Lệnh này đã kiểm tra format.
+- Kiểm thử khác do agent tự quyết định theo thay đổi. Ghi rõ bước nào đã chạy. Nếu có chạy thử, dùng adapter mẫu và DB thử riêng; gửi thật cần người nhận thử được cấu hình và người dùng cho phép.
+- Theo quyết định của người dùng, `src/test` chỉ giữ `.gitkeep` trong Git. Nếu tạo ca kiểm thử tạm thì xóa sau khi chạy xong.
 - Sau mỗi bước, cập nhật plan với tệp/chức năng đã triển khai, API hoặc trang liên quan, kiểm chứng thực tế, giới hạn còn lại và phần bàn giao. Phân biệt kiểm tra HTTP với thao tác trình duyệt. Dọn tài nguyên thử do lượt làm việc tạo.
 
 ## Tham chiếu format

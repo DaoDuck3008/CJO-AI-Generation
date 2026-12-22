@@ -21,4 +21,4 @@ Chạy `mvn spotless:apply` sau khi sửa Java, dùng `mvn spotless:check` để
 
 ## Cập nhật quản lý test
 
-Theo yêu cầu của người dùng, đã dọn các Java test và fixture trong src/test. Git chỉ giữ src/test/.gitkeep và bỏ qua nội dung test tạo về sau. Những lần triển khai tiếp theo tạo test tạm khi cần, ghi kết quả vào plan rồi dọn sau khi kiểm chứng. Kết quả 19 ca ở trên thuộc lượt kiểm thử trước khi dọn. Build sau khi dọn xác minh biên dịch và đóng gói; checkout hiện không có bộ test tự động.
+Không lưu lại các file test smoke không phục vụ code chính

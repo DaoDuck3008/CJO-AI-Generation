@@ -139,11 +139,9 @@ Trước khi kết thúc task frontend, tự rà soát lại các điểm sau:
 2. Route mới đã được khai báo trong `navigation.ts` (nếu cần) và `AdminHeader.tsx` (breadcrumb) chưa?
 3. Đã dùng `Pagination` và `SearchField` dùng chung, không còn chữ `"Trang trước"` / `"Trang sau"` hay bảng thiếu `cell` chưa?
 4. Các nút hành động, badge trạng thái và KPI card đã có icon Lucide và màu ngữ nghĩa đúng token trong `globals.css` chưa?
-5. Đã chạy đủ 4 lệnh kiểm tra trong `frontend/` chưa?
+5. Đã kiểm tra format trong `frontend/` chưa? Xem [quy tắc kiểm chứng](skills/cjo-frontend-design/SKILL.md#kiểm-chứng).
 
 ```powershell
 npm run format
 npm run format:check
-npm run typecheck
-npm run build
 ```
