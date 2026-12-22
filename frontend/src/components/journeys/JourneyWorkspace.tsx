@@ -273,6 +273,7 @@ export function IconAction({
   disabled,
   spinning = false,
   dot = false,
+  color = "",
   ref,
 }: {
   icon: LucideIcon;
@@ -283,6 +284,8 @@ export function IconAction({
   spinning?: boolean;
   /** Chấm báo có việc cần làm. */
   dot?: boolean;
+  /** Màu icon cho thao tác có ngữ nghĩa như tạm dừng hoặc dừng. */
+  color?: string;
   ref?: Ref<HTMLButtonElement>;
 }) {
   const style = squareButton;
@@ -291,7 +294,7 @@ export function IconAction({
       <Icon
         size={16}
         aria-hidden="true"
-        className={spinning ? "motion-safe:animate-spin" : undefined}
+        className={`${color} ${spinning ? "motion-safe:animate-spin" : ""}`}
       />
       {dot && (
         <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-surface bg-warning" />

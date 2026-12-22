@@ -148,6 +148,7 @@ export const runtimeLabels: Record<string, string> = {
   DELIVERED: "Đã giao tin",
   SIMULATED_ACCEPTED: "Đối soát đã nhận",
   SIMULATED_RETRY: "Đối soát chưa nhận",
+  ES_UNAVAILABLE: "Chưa đọc được danh sách hồ sơ",
   OUTSIDE_CATCH_UP_WINDOW: "Quá cửa sổ chạy bù",
   SUPERSEDED: "Đã có kỳ mới hơn",
   PUBLICATION_REPLACED: "Cấu hình đã thay đổi",
@@ -184,6 +185,18 @@ export const runtimeLabels: Record<string, string> = {
 };
 export function runtimeLabel(value?: string) {
   return value ? (runtimeLabels[value] ?? value) : "—";
+}
+/** Mốc lịch và mốc phát hành chỉ cần đến phút. */
+export function runtimeMinute(value?: string | null) {
+  return value
+    ? new Date(value).toLocaleString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
 }
 export function runtimeTime(value?: string) {
   return value ? new Date(value).toLocaleString("vi-VN") : "—";

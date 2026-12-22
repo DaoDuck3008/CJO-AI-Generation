@@ -27,7 +27,9 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
+  AlertCircle,
   CalendarClock,
+  CheckCircle2,
   Repeat,
   Hourglass,
   Clock,
@@ -215,9 +217,30 @@ const JourneyNodeCard = memo(function JourneyNodeCard({
       </p>
       <p className="font-medium">{data.step.label || labels[data.step.type]}</p>
       {data.metrics && (
-        <p className="text-xs">
-          {data.metrics.active} chờ · {data.metrics.completed} qua ·{" "}
-          {data.metrics.failed} lỗi
+        <p className="mt-1 flex gap-2.5 text-xs font-medium">
+          <span
+            className="inline-flex items-center gap-1"
+            title="Khách đang ở bước này"
+          >
+            <Clock size={12} aria-label="Đang chờ" />
+            {data.metrics.active}
+          </span>
+          <span
+            className="inline-flex items-center gap-1"
+            title="Khách đã qua bước này"
+          >
+            <CheckCircle2 size={12} aria-label="Đã qua" />
+            {data.metrics.completed}
+          </span>
+          {data.metrics.failed > 0 && (
+            <span
+              className="inline-flex items-center gap-1 text-danger"
+              title="Khách lỗi ở bước này"
+            >
+              <AlertCircle size={12} aria-label="Lỗi" />
+              {data.metrics.failed}
+            </span>
+          )}
         </p>
       )}
       {isCondition &&

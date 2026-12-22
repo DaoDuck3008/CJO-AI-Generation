@@ -43,10 +43,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { id } = useParams<{ id?: string }>();
   const journeyId =
-    /^\/journeys\/[^/]+\/?$/.test(pathname) && id !== "new" ? id : undefined;
+    /^\/journeys\/[^/]+/.test(pathname) && id !== "new" ? id : undefined;
   // Các trang sơ đồ dùng trọn vùng nội dung, không cuộn theo trang.
   const fullBleed =
-    Boolean(journeyId) || /^\/agent\/proposals\/[^/]+/.test(pathname);
+    /^\/agent\/proposals\/[^/]+/.test(pathname) ||
+    (Boolean(journeyId) && !/^\/journeys\/[^/]+\/runs/.test(pathname));
   return (
     <div
       className={fullBleed ? "flex h-dvh overflow-hidden" : "flex min-h-dvh"}
@@ -105,11 +106,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           conversationId={conversation}
           select={selectConversation}
           close={closeAgent}
-          journeyId={
-            /^\/journeys\/[^/]+(?:\/|$)/.test(pathname) && id !== "new"
-              ? id
-              : undefined
-          }
+          journeyId={journeyId}
         />
       )}
     </div>

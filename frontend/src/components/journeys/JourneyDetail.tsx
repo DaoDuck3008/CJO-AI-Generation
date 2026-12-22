@@ -628,7 +628,16 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
               {blocked && (
                 <span className="inline-flex items-center gap-1.5 font-medium text-warning">
                   <CircleDot size={13} aria-hidden="true" />
-                  {blocked}
+                  {running && !unsaved && !conflictState ? (
+                    <Link
+                      href={`/journeys/${journeyId}/published`}
+                      className="underline underline-offset-2"
+                    >
+                      {blocked}
+                    </Link>
+                  ) : (
+                    blocked
+                  )}
                 </span>
               )}
               {result &&

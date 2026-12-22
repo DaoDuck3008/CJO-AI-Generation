@@ -3,74 +3,72 @@
 import {
   Activity,
   AlertCircle,
-  ArrowLeft,
+  CalendarClock,
   CheckCircle2,
-  Clock,
+  Eye,
   Filter,
-  GitBranch,
-  HelpCircle,
+  History,
+  LoaderCircle,
+  Play,
   RefreshCw,
-  ShieldAlert,
-  Square,
+  Route,
   User,
   UserCheck,
   Users,
   UserX,
   X,
 } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AdminPage } from "@/components/admin/AdminPage";
 import { Pagination } from "@/components/admin/Pagination";
 import { SearchField } from "@/components/admin/SearchField";
 import { JourneyCanvas } from "@/components/journeys/JourneyCanvas";
 import { JourneyEnrollmentDrawer } from "@/components/journeys/JourneyEnrollmentDrawer";
+import {
+  IconAction,
+  MetaPill,
+  WorkspaceBanner,
+  WorkspaceBar,
+} from "@/components/journeys/JourneyWorkspace";
+import {
+  RunProgress,
+  RuntimeBadge,
+} from "@/components/journeys/runtimeDisplay";
 import { Notice } from "@/components/ui/Notice";
 import { cell, input, panel, secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
-import { readJourneyProblem } from "@/lib/api/journeys";
+import { journeysApi, readJourneyProblem } from "@/lib/api/journeys";
 import {
   journeyRuntimePath,
   runtimeLabel,
+  runtimeMinute,
   runtimeTime,
   type Enrollment,
   type Page,
+  type Run,
   type RunDetail,
   type RunGraph,
   type RuntimeState,
 } from "@/lib/api/journeyRuntime";
 
-function EnrollmentBadge({ state }: { state: string }) {
-  const styles: Record<string, { cls: string; icon: typeof Activity }> = {
-    ACTIVE: { cls: "bg-primary-soft text-primary", icon: Activity },
-    COMPLETED: { cls: "bg-success-soft text-success", icon: CheckCircle2 },
-    FAILED: { cls: "bg-danger-soft text-danger", icon: AlertCircle },
-    STOPPED: { cls: "bg-neutral-soft text-neutral", icon: Square },
-  };
-  const cfg = styles[state] ?? {
-    cls: "bg-neutral-soft text-neutral",
-    icon: Clock,
-  };
-  const Icon = cfg.icon;
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.cls}`}
-    >
-      <Icon size={12} aria-hidden="true" />
-      {runtimeLabel(state)}
-    </span>
-  );
-}
+const canvasInsets = { top: 24, right: 24, bottom: 24 };
+const personStates = ["ACTIVE", "COMPLETED", "FAILED", "STOPPED"];
 
 export function JourneyRunDetail({ id, runId }: { id: string; runId: string }) {
-  const [node, setNode] = useState("");
-  const [state, setState] = useState("");
-  const [search, setSearch] = useState("");
-  const [offset, setOffset] = useState(0);
+  const [filters, setFilters] = useState({
+    node: "",
+    state: "",
+    search: "",
+    offset: 0,
+  });
+  const { node, state, search, offset } = filters;
   const [selected, setSelected] = useState("");
   const url = journeyRuntimePath(id);
   const base = `${url}/runs/${runId}` as const;
+  const journey = useQuery({
+    queryKey: ["journey", id],
+    queryFn: () => journeysApi.get(id),
+  });
   const stats = useQuery({
     queryKey: ["journey-run-detail", id, runId],
     queryFn: () => apiRequest<RunDetail>(base),
@@ -88,410 +86,408 @@ export function JourneyRunDetail({ id, runId }: { id: string; runId: string }) {
   const params = new URLSearchParams({ state, search, offset: String(offset) });
   if (node) params.set("node", node);
   const people = useQuery({
-    queryKey: [
-      "journey-run-enrollments",
-      id,
-      runId,
-      node,
-      state,
-      search,
-      offset,
-    ],
+    queryKey: ["journey-run-enrollments", id, runId, filters],
     queryFn: () =>
       apiRequest<Page<Enrollment>>(`${base}/enrollments?${params}`),
     refetchInterval: 3000,
   });
+  const canvasGraph = useMemo(
+    () => graph.data && { ...graph.data, ...graph.data.metadata },
+    [graph.data],
+  );
+  const metrics = useMemo(
+    () =>
+      Object.fromEntries(
+        (graph.data?.nodes ?? []).map((item) => [
+          item.id,
+          stats.data?.nodes.find((metric) => metric.nodeId === item.id) ?? {
+            active: 0,
+            completed: 0,
+            failed: 0,
+          },
+        ]),
+      ),
+    [graph.data, stats.data],
+  );
   const labels = Object.fromEntries(
     graph.data?.nodes.map((item) => [item.id, item.label || item.type]) ?? [],
   );
   const run = stats.data?.run;
-  const queue = stats.data?.queue;
-  const currentPage = Math.floor(offset / 20) + 1;
+  const nextOffset = people.data?.nextOffset;
+  const error = stats.error ?? graph.error;
 
-  const kpis = run
-    ? [
-        {
-          label: "Hồ sơ khớp",
-          count: run.matched,
-          icon: Users,
-          tone: "bg-primary-soft text-primary",
-        },
-        {
-          label: "Ghi danh",
-          count: run.enrolled,
-          icon: UserCheck,
-          tone: "bg-success-soft text-success",
-        },
-        {
-          label: "Bỏ qua",
-          count: run.skipped,
-          icon: UserX,
-          tone:
-            run.skipped > 0
-              ? "bg-warning-soft text-warning"
-              : "bg-neutral-soft text-neutral",
-        },
-        {
-          label: "Đang chạy",
-          count: run.active,
-          icon: Activity,
-          tone: "bg-primary-soft text-primary",
-        },
-        {
-          label: "Hoàn tất",
-          count: run.completed,
-          icon: CheckCircle2,
-          tone: "bg-success-soft text-success",
-        },
-        {
-          label: "Lỗi",
-          count: run.failed,
-          icon: AlertCircle,
-          tone:
-            run.failed > 0
-              ? "bg-danger-soft text-danger"
-              : "bg-neutral-soft text-neutral",
-        },
-        {
-          label: "Đã dừng",
-          count: run.stopped,
-          icon: Square,
-          tone: "bg-neutral-soft text-neutral",
-        },
-        {
-          label: "Đến hạn chưa chạy",
-          count: queue?.overdue ?? 0,
-          icon: Clock,
-          tone:
-            (queue?.overdue ?? 0) > 0
-              ? "bg-warning-soft text-warning"
-              : "bg-neutral-soft text-neutral",
-        },
-        {
-          label: "Lease hết hạn",
-          count: queue?.expiredLeases ?? 0,
-          icon: ShieldAlert,
-          tone:
-            (queue?.expiredLeases ?? 0) > 0
-              ? "bg-danger-soft text-danger"
-              : "bg-neutral-soft text-neutral",
-        },
-        {
-          label: "Gửi chờ đối soát",
-          count: queue?.unknownSends ?? 0,
-          icon: HelpCircle,
-          tone:
-            (queue?.unknownSends ?? 0) > 0
-              ? "bg-warning-soft text-warning"
-              : "bg-neutral-soft text-neutral",
-        },
-      ]
-    : [];
+  /** Đổi bộ lọc luôn đưa bảng khách về trang đầu. */
+  function filter(next: Partial<typeof filters>) {
+    setFilters((current) => ({ ...current, offset: 0, ...next }));
+  }
 
   return (
-    <AdminPage
-      title={
-        run ? `Kỳ chạy ${runtimeTime(run.scheduledAt)}` : "Chi tiết kỳ chạy"
-      }
-      actions={
-        <div className="flex flex-wrap gap-2">
-          <Link className={secondary} href={`/journeys/${id}/runs`}>
-            <ArrowLeft size={15} aria-hidden="true" />
-            Về lịch sử kỳ chạy
-          </Link>
+    <div className="space-y-4">
+      <WorkspaceBar
+        tone="published"
+        tag={run ? `Kỳ ${runtimeMinute(run.scheduledAt)}` : "Kỳ chạy"}
+        icon={CalendarClock}
+        title={journey.data?.name ?? "Journey"}
+        badges={run && <RuntimeBadge state={run.state} onBar />}
+        actions={
+          <>
+            <IconAction
+              icon={RefreshCw}
+              label="Làm mới"
+              spinning={stats.isRefetching}
+              onClick={() => {
+                void stats.refetch();
+                void people.refetch();
+              }}
+            />
+            <IconAction
+              icon={History}
+              label="Lịch sử kỳ chạy"
+              href={`/journeys/${id}/runs`}
+            />
+            <IconAction
+              icon={Eye}
+              label="Cấu hình đã phát hành"
+              href={`/journeys/${id}/published`}
+            />
+          </>
+        }
+        pills={
+          run && (
+            <>
+              {run.startedAt && (
+                <MetaPill icon={Play} label="Bắt đầu lúc">
+                  {runtimeMinute(run.startedAt)}
+                </MetaPill>
+              )}
+              <MetaPill icon={Users} label="Hồ sơ khớp Segment">
+                {run.matched} khớp
+              </MetaPill>
+              {run.skipped > 0 && (
+                <MetaPill icon={UserX} label="Bỏ qua vì còn ở kỳ trước">
+                  {run.skipped} bỏ qua
+                </MetaPill>
+              )}
+              {run.reason && (
+                <MetaPill icon={AlertCircle} label="Ghi chú">
+                  {runtimeLabel(run.reason)}
+                </MetaPill>
+              )}
+            </>
+          )
+        }
+      >
+        <Warnings queue={stats.data?.queue} />
+      </WorkspaceBar>
+
+      {error && (
+        <div className="space-y-2">
+          <Notice>{readJourneyProblem(error).message}</Notice>
           <button
             type="button"
             className={secondary}
             onClick={() => {
               void stats.refetch();
-              void people.refetch();
+              void graph.refetch();
             }}
           >
-            <RefreshCw size={14} aria-hidden="true" />
-            Làm mới
+            <RefreshCw size={14} aria-hidden="true" /> Thử lại
           </button>
         </div>
-      }
-    >
-      <div className="space-y-4">
-        {stats.isPending && (
-          <p role="status" className="text-sm text-muted">
-            Đang tải kỳ chạy…
+      )}
+      {stats.isPending && <Loading>Đang tải kỳ chạy…</Loading>}
+
+      {run && (
+        <Results
+          run={run}
+          state={state}
+          pick={(next) => filter({ state: next === state ? "" : next })}
+        />
+      )}
+
+      {canvasGraph && (
+        <section aria-label="Sơ đồ của kỳ" className={panel}>
+          <p className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-xs text-muted">
+            <Route size={14} aria-hidden="true" />
+            Bấm vào một bước để lọc khách hiện ở bước đó
           </p>
-        )}
-        {(stats.error || graph.error) && (
-          <div className="space-y-2">
-            <Notice>
-              {readJourneyProblem(stats.error || graph.error).message}
-            </Notice>
+          <div className="relative h-80 overflow-hidden rounded-b-panel">
+            <JourneyCanvas
+              readOnly
+              inspectReadOnly
+              insets={canvasInsets}
+              highlighted={node}
+              onInspect={(next) => {
+                filter({ node: next === node ? "" : next });
+                return true;
+              }}
+              graph={canvasGraph}
+              runtimeMetrics={metrics}
+            />
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Khách trong kỳ" className={panel}>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4 text-sm">
+          <h2 className="mr-auto flex items-center gap-2 text-base font-semibold">
+            <Users size={17} className="text-primary" aria-hidden="true" />
+            Khách trong kỳ
+          </h2>
+          <SearchField
+            ariaLabel="Tìm theo mã hồ sơ"
+            placeholder="Mã hồ sơ"
+            className="w-52"
+            value={search}
+            onChange={(value) => filter({ search: value })}
+          />
+          <Filter size={15} className="text-muted" aria-hidden="true" />
+          <select
+            aria-label="Lọc theo bước"
+            className={`${input} max-w-48`}
+            value={node}
+            onChange={(event) => filter({ node: event.target.value })}
+          >
+            <option value="">Mọi bước</option>
+            {graph.data?.nodes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {labels[item.id]}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Lọc trạng thái khách"
+            className={`${input} max-w-44`}
+            value={state}
+            onChange={(event) => filter({ state: event.target.value })}
+          >
+            <option value="">Mọi trạng thái</option>
+            {personStates.map((item) => (
+              <option key={item} value={item}>
+                {runtimeLabel(item)}
+              </option>
+            ))}
+          </select>
+          {(node || state || search) && (
+            <IconAction
+              icon={X}
+              label="Bỏ bộ lọc"
+              onClick={() => filter({ node: "", state: "", search: "" })}
+            />
+          )}
+        </div>
+
+        {people.isPending ? (
+          <Loading>Đang tải khách…</Loading>
+        ) : people.error ? (
+          <div className="space-y-2 p-4">
+            <Notice>{readJourneyProblem(people.error).message}</Notice>
             <button
               type="button"
               className={secondary}
-              onClick={() => {
-                void stats.refetch();
-                void graph.refetch();
-              }}
+              onClick={() => void people.refetch()}
             >
-              <RefreshCw size={14} aria-hidden="true" />
-              Thử lại
+              <RefreshCw size={14} aria-hidden="true" /> Thử lại
             </button>
           </div>
-        )}
-        {run && (
-          <section className={`${panel} space-y-4 p-4`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
-                {runtimeLabel(run.state)}
-              </span>
-              {run.reason && (
-                <span className="text-xs text-muted">
-                  · {runtimeLabel(run.reason)}
-                </span>
-              )}
-            </div>
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {kpis.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.label}
-                    className="flex items-center gap-3 rounded-panel border border-line bg-surface-subtle p-3"
-                  >
-                    <span
-                      className={`grid size-9 shrink-0 place-items-center rounded-control ${item.tone}`}
-                    >
-                      <Icon size={17} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <dt className="truncate text-xs text-muted">
-                        {item.label}
-                      </dt>
-                      <dd className="text-lg font-bold leading-tight text-foreground">
-                        {item.count}
-                      </dd>
-                    </div>
-                  </div>
-                );
-              })}
-            </dl>
-          </section>
-        )}
-
-        {graph.data && (
-          <section className={`${panel} space-y-3 p-4`}>
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <GitBranch
-                size={17}
-                className="text-primary"
-                aria-hidden="true"
-              />
-              Sơ đồ của kỳ
-            </h2>
-            <JourneyCanvas
-              readOnly
-              graph={{ ...graph.data, ...graph.data.metadata }}
-              runtimeMetrics={Object.fromEntries(
-                graph.data.nodes.map((item) => [
-                  item.id,
-                  stats.data?.nodes.find(
-                    (metric) => metric.nodeId === item.id,
-                  ) ?? { active: 0, completed: 0, failed: 0 },
-                ]),
-              )}
-            />
-            <div
-              className="flex flex-wrap gap-2 pt-1"
-              aria-label="Lọc khách theo node"
-            >
-              {graph.data.nodes.map((n) => {
-                const metric = stats.data?.nodes.find(
-                  (item) => item.nodeId === n.id,
-                );
-                const selectedNode = node === n.id;
-                return (
-                  <button
-                    className={`inline-flex items-center gap-2 rounded-control border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      selectedNode
-                        ? "border-primary bg-primary-soft text-primary"
-                        : "border-line bg-surface text-foreground hover:bg-canvas"
-                    }`}
-                    type="button"
-                    key={n.id}
-                    aria-pressed={selectedNode}
-                    onClick={() => {
-                      setNode(selectedNode ? "" : n.id);
-                      setOffset(0);
-                    }}
-                  >
-                    <span>{labels[n.id]}</span>
-                    <span className="rounded bg-primary-soft px-1.5 py-0.5 text-primary">
-                      {metric?.active ?? 0} chờ
-                    </span>
-                    <span className="rounded bg-success-soft px-1.5 py-0.5 text-success">
-                      {metric?.completed ?? 0} qua
-                    </span>
-                    {(metric?.failed ?? 0) > 0 && (
-                      <span className="rounded bg-danger-soft px-1.5 py-0.5 text-danger">
-                        {metric?.failed} lỗi
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        <section className={panel}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <Users size={17} className="text-primary" aria-hidden="true" />
-              Khách trong kỳ
-            </h2>
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <SearchField
-                ariaLabel="Tìm theo mã hồ sơ"
-                placeholder="Tìm mã hồ sơ..."
-                className="w-56"
-                value={search}
-                onChange={(value) => {
-                  setSearch(value);
-                  setOffset(0);
-                }}
-              />
-              <label className="flex items-center gap-2 font-medium">
-                <Filter size={15} className="text-muted" aria-hidden="true" />
-                <select
-                  aria-label="Lọc trạng thái khách"
-                  className={`${input} w-auto`}
-                  value={state}
-                  onChange={(e) => {
-                    setState(e.target.value);
-                    setOffset(0);
-                  }}
-                >
-                  <option value="">Tất cả trạng thái</option>
-                  {["ACTIVE", "COMPLETED", "FAILED", "STOPPED"].map((item) => (
-                    <option key={item} value={item}>
-                      {runtimeLabel(item)}
-                    </option>
+        ) : people.data?.items.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted">
+            {node || state || search
+              ? "Không có khách phù hợp bộ lọc."
+              : "Kỳ này chưa có khách ghi danh."}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  {[
+                    "Mã hồ sơ",
+                    "Trạng thái",
+                    "Bước hiện tại",
+                    "Đến hạn",
+                    "Kết quả",
+                  ].map((label) => (
+                    <th className={cell} scope="col" key={label}>
+                      {label}
+                    </th>
                   ))}
-                </select>
-              </label>
-              {node && (
-                <button
-                  type="button"
-                  className={secondary}
-                  onClick={() => {
-                    setNode("");
-                    setOffset(0);
-                  }}
-                >
-                  <X size={14} aria-hidden="true" />
-                  Bỏ lọc {labels[node]}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {people.isPending ? (
-            <p role="status" className="p-4 text-sm text-muted">
-              Đang tải khách…
-            </p>
-          ) : people.error ? (
-            <div className="space-y-2 p-4">
-              <Notice>{readJourneyProblem(people.error).message}</Notice>
-              <button
-                type="button"
-                className={secondary}
-                onClick={() => void people.refetch()}
-              >
-                <RefreshCw size={14} aria-hidden="true" />
-                Thử lại
-              </button>
-            </div>
-          ) : people.data?.items.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted">
-              Không có khách trong bộ lọc này.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr>
-                    {[
-                      "Mã hồ sơ",
-                      "Trạng thái",
-                      "Bước hiện tại",
-                      "Đến hạn",
-                      "Kết quả",
-                    ].map((label) => (
-                      <th className={cell} scope="col" key={label}>
-                        {label}
-                      </th>
-                    ))}
+                </tr>
+              </thead>
+              <tbody>
+                {people.data?.items.map((person) => (
+                  <tr key={person.id}>
+                    <td className={cell}>
+                      <button
+                        type="button"
+                        title={`Xem hành trình của ${person.profileId}`}
+                        className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-primary hover:underline"
+                        onClick={() => setSelected(person.id)}
+                      >
+                        <User size={14} aria-hidden="true" />
+                        {person.profileId.length > 16
+                          ? `${person.profileId.slice(0, 16)}…`
+                          : person.profileId}
+                      </button>
+                    </td>
+                    <td className={cell}>
+                      <RuntimeBadge state={person.state} />
+                    </td>
+                    <td className={cell}>
+                      {labels[person.nodeId ?? ""] || "—"}
+                    </td>
+                    <td className={`${cell} text-muted`}>
+                      {person.state === "ACTIVE"
+                        ? runtimeTime(person.dueAt)
+                        : "—"}
+                    </td>
+                    <td className={`${cell} text-muted`}>
+                      {runtimeLabel(person.reason)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {people.data?.items.map((person) => (
-                    <tr key={person.id}>
-                      <td className={`${cell} max-w-xs break-all`}>
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1.5 text-left font-medium text-primary hover:underline"
-                          onClick={() => setSelected(person.id)}
-                        >
-                          <User size={14} aria-hidden="true" />
-                          {person.profileId}
-                        </button>
-                      </td>
-                      <td className={cell}>
-                        <EnrollmentBadge state={person.state} />
-                      </td>
-                      <td className={cell}>
-                        {labels[person.nodeId ?? ""] || "—"}
-                      </td>
-                      <td className={`${cell} text-muted`}>
-                        {person.state === "ACTIVE"
-                          ? runtimeTime(person.dueAt)
-                          : "—"}
-                      </td>
-                      <td className={`${cell} text-muted`}>
-                        {runtimeLabel(person.reason)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pagination
+          page={Math.floor(offset / 20) + 1}
+          first={offset > 0 ? () => filter({}) : undefined}
+          previous={
+            offset > 0
+              ? () => filter({ offset: Math.max(0, offset - 20) })
+              : undefined
+          }
+          next={
+            nextOffset != null
+              ? () => filter({ offset: nextOffset })
+              : undefined
+          }
+        />
+      </section>
 
-          <Pagination
-            page={currentPage}
-            first={offset > 0 ? () => setOffset(0) : undefined}
-            previous={
-              offset > 0 ? () => setOffset(Math.max(0, offset - 20)) : undefined
-            }
-            next={
-              people.data?.nextOffset != null
-                ? () => setOffset(people.data!.nextOffset!)
-                : undefined
-            }
-          />
-        </section>
+      {selected && (
+        <JourneyEnrollmentDrawer
+          key={selected}
+          id={id}
+          runId={runId}
+          enrollmentId={selected}
+          close={() => setSelected("")}
+          simulation={Boolean(runtime.data?.simulation)}
+          nodeLabels={labels}
+        />
+      )}
+    </div>
+  );
+}
 
-        {selected && (
-          <JourneyEnrollmentDrawer
-            key={selected}
-            id={id}
-            runId={runId}
-            enrollmentId={selected}
-            close={() => setSelected("")}
-            simulation={Boolean(runtime.data?.simulation)}
-            nodeLabels={labels}
-          />
+/** Bốn số liệu chính. Bấm vào để lọc bảng khách theo trạng thái. */
+function Results({
+  run,
+  state,
+  pick,
+}: {
+  run: Run;
+  state: string;
+  pick: (state: string) => void;
+}) {
+  const items = [
+    {
+      state: "",
+      label: "Ghi danh",
+      value: run.enrolled,
+      icon: UserCheck,
+      color: "text-foreground",
+    },
+    {
+      state: "ACTIVE",
+      label: "Đang chạy",
+      value: run.active,
+      icon: Activity,
+      color: "text-primary",
+    },
+    {
+      state: "COMPLETED",
+      label: "Hoàn tất",
+      value: run.completed,
+      icon: CheckCircle2,
+      color: "text-success",
+    },
+    {
+      state: "FAILED",
+      label: "Lỗi",
+      value: run.failed,
+      icon: AlertCircle,
+      color: run.failed ? "text-danger" : "text-muted",
+    },
+  ];
+  return (
+    <section aria-label="Kết quả của kỳ" className={panel}>
+      <div className="grid grid-cols-2 divide-line max-sm:[&>*:nth-child(-n+2)]:border-b sm:grid-cols-4 sm:divide-x">
+        {items.map(
+          ({ state: value, label, value: count, icon: Icon, color }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={state === value}
+              onClick={() => pick(value)}
+              className={`flex items-center gap-3 border-line px-5 py-4 text-left hover:bg-surface-subtle ${state === value ? "bg-surface-subtle" : ""}`}
+            >
+              <Icon size={20} className={color} aria-hidden="true" />
+              <span>
+                <span
+                  className={`block text-2xl leading-7 font-semibold ${color}`}
+                >
+                  {count}
+                </span>
+                <span className="text-xs text-muted">{label}</span>
+              </span>
+            </button>
+          ),
         )}
       </div>
-    </AdminPage>
+      <div className="border-t border-line px-5 py-3">
+        <RunProgress run={run} counts={false} />
+        {run.stopped > 0 && (
+          <p className="mt-1.5 text-xs text-muted">
+            {run.stopped} khách bị dừng giữa chừng.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Tình trạng hàng đợi cần người vận hành để ý, chỉ hiện khi có. */
+function Warnings({ queue }: { queue?: RunDetail["queue"] }) {
+  if (!queue) return null;
+  const items = [
+    queue.overdue > 0 &&
+      `${queue.overdue} bước đã đến hạn, sẽ chạy ở lượt quét kế tiếp.`,
+    queue.expiredLeases > 0 &&
+      `${queue.expiredLeases} bước bị gián đoạn khi đang xử lý, hệ thống sẽ nhận lại.`,
+    queue.unknownSends > 0 &&
+      `${queue.unknownSends} lần gửi chưa rõ kết quả, cần đối soát.`,
+  ].filter((text): text is string => Boolean(text));
+  if (!items.length) return null;
+  return (
+    <WorkspaceBanner tone="warning">
+      {items.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+    </WorkspaceBanner>
+  );
+}
+
+function Loading({ children }: { children: string }) {
+  return (
+    <p role="status" className="flex items-center gap-2 p-4 text-sm text-muted">
+      <LoaderCircle
+        size={15}
+        className="motion-safe:animate-spin"
+        aria-hidden="true"
+      />
+      {children}
+    </p>
   );
 }
