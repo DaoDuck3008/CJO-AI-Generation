@@ -111,6 +111,7 @@ const proposal = z.object({
     journeyId: id.nullish(),
     conversationId: id.nullish(),
     baseRevision: z.number().nullish(),
+    revision: z.number(),
     appliedJourneyId: id.nullish(),
     kind: proposalKind,
     status: proposalStatus,
@@ -242,6 +243,18 @@ export const agentApi = {
   async proposal(proposalId: string) {
     return proposal.parse(await apiRequest(`${proposals}/${proposalId}`));
   },
+  /** Lưu sơ đồ người dùng chỉnh, đúng phiên bản đề xuất đang xem. */
+  async update(
+    proposalId: string,
+    payload: { revision: number; graph: JourneyGraph },
+  ) {
+    return proposal.parse(
+      await apiRequest(`${proposals}/${proposalId}`, {
+        ...write(payload),
+        method: "PUT",
+      }),
+    );
+  },
   async diff(proposalId: string) {
     return diff.parse(
       await apiRequest(`${proposals}/${proposalId}/diff`, {
@@ -249,12 +262,15 @@ export const agentApi = {
       }),
     );
   },
-  async apply(proposalId: string) {
-    return z.object({ journeyId: id, revision: z.number().nullish() }).parse(
-      await apiRequest(`${proposals}/${proposalId}/apply`, {
-        method: "POST",
-      }),
-    );
+  async apply(proposalId: string, revision: number) {
+    return z
+      .object({ journeyId: id, revision: z.number().nullish() })
+      .parse(
+        await apiRequest(
+          `${proposals}/${proposalId}/apply`,
+          write({ revision }),
+        ),
+      );
   },
 };
 

@@ -28,6 +28,7 @@ import com.example.cjoagent.layer.domain.model.PageQuery;
 import com.example.cjoagent.layer.domain.model.PageResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -200,6 +201,38 @@ public class AgentProposalService {
         return new ProposalView(proposal, validator.validate(graph, Mode.DRAFT));
     }
 
+    /**
+     * Lưu graph người dùng chỉnh tay. Snapshot gốc và revision bản nháp giữ nguyên để trang so
+     * sánh vẫn đúng.
+     */
+    @Transactional
+    public ProposalView update(UUID id, long revision, JsonNode input) {
+        var proposal = proposals.lockProposal(id).orElseThrow(AgentProposalService::missing);
+        requirePending(proposal);
+        requireRevision(proposal, revision);
+        if (proposal.kind() == AgentProposal.Kind.UPDATE) {
+            long current = drafts.get(proposal.journeyId()).draftRevision();
+            if (current != proposal.baseRevision()) {
+                throw conflict(current);
+            }
+        }
+        var validation = validator.validate(reader.readGraph(input), Mode.DRAFT);
+        if (!validation.valid()) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.UNPROCESSABLE,
+                    "JOURNEY_GRAPH_INVALID",
+                    "Sơ đồ còn lỗi nên chưa lưu được.",
+                    Map.of("issues", validation.issues()));
+        }
+        ObjectNode payload = proposal.payload().deepCopy();
+        payload.set("graph", input);
+        payload.set("issues", json.valueToTree(validation.issues()));
+        if (!proposals.updateProposalPayload(id, revision, payload)) {
+            throw new IllegalStateException("Không thể cập nhật đề xuất.");
+        }
+        return new ProposalView(proposals.findProposal(id).orElseThrow(), validation);
+    }
+
     /** So sánh với snapshot gốc đã lưu, kể cả khi bản nháp hiện hành đã thay đổi. */
     public Diff diff(UUID id) {
         var proposal = proposals.findProposal(id).orElseThrow(AgentProposalService::missing);
@@ -234,18 +267,14 @@ public class AgentProposalService {
 
     /** Áp dụng proposal và ghi trạng thái cùng transaction với graph và audit. */
     @Transactional
-    public Applied apply(UUID id, String requestId) {
+    public Applied apply(UUID id, long expected, String requestId) {
         var proposal = proposals.lockProposal(id).orElseThrow(AgentProposalService::missing);
         if (proposal.status() == AgentProposal.Status.APPLIED) {
             return new Applied(proposal.appliedJourneyId(), proposal.appliedRevision());
         }
-        if (proposal.status() != AgentProposal.Status.PENDING) {
-            throw new JourneyRequestException(
-                    JourneyRequestException.Kind.CONFLICT,
-                    "PROPOSAL_NOT_PENDING",
-                    "Đề xuất không còn chờ áp dụng.",
-                    Map.of());
-        }
+        requirePending(proposal);
+        // Người dùng chỉ áp dụng đúng nội dung đã xem.
+        requireRevision(proposal, expected);
         var graph = reader.readGraph(proposal.payload().get("graph"));
         UUID journeyId;
         long revision;
@@ -306,6 +335,26 @@ public class AgentProposalService {
                 graph.nodes(),
                 "edges",
                 graph.edges());
+    }
+
+    private static void requirePending(AgentProposal proposal) {
+        if (proposal.status() != AgentProposal.Status.PENDING) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.CONFLICT,
+                    "PROPOSAL_NOT_PENDING",
+                    "Đề xuất không còn chờ áp dụng.",
+                    Map.of());
+        }
+    }
+
+    private static void requireRevision(AgentProposal proposal, long revision) {
+        if (proposal.revision() != revision) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.CONFLICT,
+                    "PROPOSAL_REVISION_CONFLICT",
+                    "Đề xuất đã được sửa ở nơi khác. Tải bản mới để đối chiếu.",
+                    Map.of("currentRevision", proposal.revision()));
+        }
     }
 
     private JourneyRequestException conflict(long revision) {

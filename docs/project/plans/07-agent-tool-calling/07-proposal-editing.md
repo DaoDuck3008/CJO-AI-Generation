@@ -104,3 +104,11 @@ Cập nhật [bước 4](04-proposals-and-apply.md), [bước 5](05-assistant-ui
 - `system-prompt.txt` thêm quy tắc trả lời người không chuyên, hỏi trước khi mở bản nháp, không tự phát hành.
 - Kiểm chứng: `mvn spotless:apply` và `mvn verify` đạt. Repo không có test nên chưa chạy thử ba tool và chưa hỏi thử model thật.
 - Còn lại: ô **Sự kiện** và bảng **Thêm bước** trên giao diện vẫn hiện tên tiếng Anh dạng mã. Hướng dẫn đang ghi theo đúng tên đó, đổi giao diện thì sửa cùng `user-guide.md`.
+
+### Đợt 2 — 22/12/2026
+
+- Migration `V22` thêm `agent_proposals.revision`. `PUT /api/v1/agent/proposals/{id}` lưu graph theo phiên bản; `POST /{id}/apply` bắt buộc gửi `{revision}`.
+- `useStarterSchedule` dùng chung cho `JourneyDetail` và trang đề xuất.
+- `ProposalReview` có Chỉnh sửa, Lưu, Hủy, báo khi đề xuất đã đổi ở nơi khác và khóa Áp dụng khi còn bản đang sửa. `lib/proposalDrafts.ts` giữ bản chưa lưu trong `sessionStorage`, lưu kèm `conversationId` cho đợt 3.
+- `user-guide.md` bổ sung cách chỉnh sửa đề xuất.
+- Kiểm chứng: `mvn clean verify` và `typecheck` đạt (lần build không `clean` trước đó bỏ sót lỗi biên dịch ở `AgentProposalController`, đã sửa); các file đã sửa đạt Prettier. `format:check` toàn frontend còn báo 21 file không thuộc thay đổi này. Chưa chạy migration trên DB và chưa thao tác trên trình duyệt.

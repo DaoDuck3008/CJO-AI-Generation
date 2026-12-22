@@ -1,0 +1,1 @@
+ALTER TABLE agent_proposals ADD COLUMN revision BIGINT NOT NULL DEFAULT 1;

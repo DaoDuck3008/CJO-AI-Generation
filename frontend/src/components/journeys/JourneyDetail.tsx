@@ -3,8 +3,6 @@
 import {
   Activity,
   ArrowLeft,
-  Calendar,
-  Check,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
@@ -46,11 +44,13 @@ import {
 import { AdminPage } from "@/components/admin/AdminPage";
 import {
   defaultScheduleValue,
-  JourneyScheduleFields,
-  resolveScheduleConfiguration,
-  starterNodeToScheduleValue,
   type JourneyScheduleValue,
 } from "@/components/journeys/JourneyScheduleFields";
+import {
+  findStarter,
+  scheduleOf,
+  useStarterSchedule,
+} from "@/components/journeys/useStarterSchedule";
 import { PendingProposalsPill } from "@/components/agent/proposalActions";
 import { Notice } from "@/components/ui/Notice";
 import { primary, secondary } from "@/components/ui/styles";
@@ -98,12 +98,6 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
   const [schedule, setSchedule] = useState<JourneyScheduleValue>(() =>
     defaultScheduleValue(),
   );
-  const [scheduleErrors, setScheduleErrors] = useState<Record<string, string>>(
-    {},
-  );
-  const [offsetOptions, setOffsetOptions] = useState<Record<string, string[]>>(
-    {},
-  );
   const [conflictState, setConflictState] = useState<{
     message: string;
     currentRevision?: number;
@@ -116,12 +110,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     if (!localGraph) {
       setLocalGraph(draft.data.graph);
       setLocalRevision(draft.data.revision);
-      const starter = draft.data.graph.nodes.find(
-        (n) => n.type === "SCHEDULED" || n.type === "RECURRING",
-      );
-      setSchedule(
-        starterNodeToScheduleValue(starter, draft.data.graph.timeZone),
-      );
+      setSchedule(scheduleOf(draft.data.graph));
     }
   }, [draft.data, localGraph]);
 
@@ -139,14 +128,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
       void client.invalidateQueries({ queryKey: ["journey", journeyId] });
       setLocalGraph(saved.graph);
       setLocalRevision(saved.revision);
-      setSchedule(
-        starterNodeToScheduleValue(
-          saved.graph.nodes.find(
-            (node) => node.type === "SCHEDULED" || node.type === "RECURRING",
-          ),
-          saved.graph.timeZone,
-        ),
-      );
+      setSchedule(scheduleOf(saved.graph));
       setConflictState(null);
       toast.success(
         saved.issues.length > 0
@@ -231,97 +213,29 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     },
   });
 
-  const schedulePreview = useMutation({
-    mutationFn: async () => {
-      const resolved = await resolveScheduleConfiguration(schedule);
-      if (!resolved.ok) {
-        throw new Error(
-          resolved.errors.map((issue) => issue.message).join(" "),
-        );
-      }
-      return apiRequest<{ utcIso: string; offset: string }[]>(
-        "/api/v1/journey-graphs/schedule-preview",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            timeZone: schedule.timeZone,
-            starter: resolved.configuration,
-          }),
-        },
-      );
+  const starter = findStarter(localGraph);
+  const starterSchedule = useStarterSchedule({
+    graph: localGraph,
+    value: schedule,
+    onChange: setSchedule,
+    onApply: (graph, value) => {
+      setLocalGraph(graph);
+      setSchedule(value);
     },
+    disabled: saveDraft.isPending,
   });
+  const scheduleChanged = starterSchedule.changed;
 
-  const starter = localGraph?.nodes.find(
-    (node) => node.type === "SCHEDULED" || node.type === "RECURRING",
-  );
-  const scheduleChanged =
-    localGraph !== null &&
-    JSON.stringify(schedule) !==
-      JSON.stringify(starterNodeToScheduleValue(starter, localGraph.timeZone));
-
-  async function handleSave(applyOnly = false) {
+  async function handleSave() {
     if (!localGraph || saveDraft.isPending) return;
-    if (!scheduleChanged) {
-      saveDraft.mutate({ revision: localRevision, graph: localGraph });
+    const graph = await starterSchedule.resolve();
+    if (!graph) {
+      toast.error("Kiểm tra lại cấu hình lịch trong bước STARTER.");
       return;
     }
-    setScheduleErrors({});
-    setOffsetOptions({});
-    const resolved = await resolveScheduleConfiguration(schedule);
-    if (!resolved.ok) {
-      if (!applyOnly)
-        toast.error("Kiểm tra lại cấu hình lịch trong bước STARTER.");
-      const nextErrors: Record<string, string> = {};
-      const nextOffsets: Record<string, string[]> = {};
-      for (const err of resolved.errors) {
-        nextErrors[err.field] = err.message;
-        if (err.availableOffsets) {
-          nextOffsets[err.field] = err.availableOffsets;
-        }
-      }
-      setScheduleErrors(nextErrors);
-      setOffsetOptions(nextOffsets);
-      return;
-    }
-
-    // Giữ nguyên ID, vị trí và cạnh NEXT của Starter khi đổi kiểu lịch.
-    const existingStarter = localGraph.nodes.find(
-      (n) => n.type === "SCHEDULED" || n.type === "RECURRING",
-    );
-    const updatedStarter =
-      resolved.configuration.type === "SCHEDULED"
-        ? {
-            id: existingStarter?.id ?? crypto.randomUUID(),
-            type: "SCHEDULED" as const,
-            label: existingStarter?.label ?? "Bắt đầu theo lịch",
-            position: existingStarter?.position ?? { x: 160, y: 120 },
-            configuration: resolved.configuration.configuration,
-          }
-        : {
-            id: existingStarter?.id ?? crypto.randomUUID(),
-            type: "RECURRING" as const,
-            label: existingStarter?.label ?? "Bắt đầu định kỳ",
-            position: existingStarter?.position ?? { x: 160, y: 120 },
-            configuration: resolved.configuration.configuration,
-          };
-
-    const nextNodes = existingStarter
-      ? localGraph.nodes.map((node) =>
-          node.id === existingStarter.id ? updatedStarter : node,
-        )
-      : [updatedStarter, ...localGraph.nodes];
-
-    const nextGraph: JourneyGraph = {
-      ...localGraph,
-      timeZone: schedule.timeZone,
-      nodes: nextNodes,
-    };
-    setLocalGraph(nextGraph);
-    setSchedule(starterNodeToScheduleValue(updatedStarter, nextGraph.timeZone));
-    if (!applyOnly)
-      saveDraft.mutate({ revision: localRevision, graph: nextGraph });
+    setLocalGraph(graph);
+    setSchedule(scheduleOf(graph));
+    saveDraft.mutate({ revision: localRevision, graph });
   }
 
   async function handleConfirmDiscardLocal() {
@@ -339,10 +253,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     client.setQueryData(["journey-draft", journeyId], latest);
     setLocalGraph(latest.graph);
     setLocalRevision(latest.revision);
-    const starter = latest.graph.nodes.find(
-      (n) => n.type === "SCHEDULED" || n.type === "RECURRING",
-    );
-    setSchedule(starterNodeToScheduleValue(starter, latest.graph.timeZone));
+    setSchedule(scheduleOf(latest.graph));
     setConflictState(null);
     toast.success(`Đã nạp bản nháp v${latest.revision}`);
   }
@@ -440,92 +351,10 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
           highlighted={sidebar && issues.length ? focus?.id : undefined}
           interactionSources={result?.sources}
           onChange={(graph) => {
-            if (!starter) {
-              const addedStarter = graph.nodes.find(
-                (item) =>
-                  item.type === "SCHEDULED" || item.type === "RECURRING",
-              );
-              if (addedStarter)
-                setSchedule(
-                  starterNodeToScheduleValue(addedStarter, graph.timeZone),
-                );
-            }
+            if (!starter && findStarter(graph)) setSchedule(scheduleOf(graph));
             setLocalGraph(graph);
           }}
-          starterFields={
-            <>
-              <JourneyScheduleFields
-                value={schedule}
-                onChange={(value) => {
-                  setSchedule(value);
-                  schedulePreview.reset();
-                }}
-                errors={scheduleErrors}
-                offsetOptions={offsetOptions}
-                disabled={saveDraft.isPending}
-              />
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={secondary}
-                  disabled={schedulePreview.isPending}
-                  onClick={() => schedulePreview.mutate()}
-                >
-                  <Calendar size={15} aria-hidden="true" />
-                  {schedulePreview.isPending
-                    ? "Đang tính lịch…"
-                    : "Xem các kỳ sắp tới"}
-                </button>
-                <button
-                  type="button"
-                  className={primary}
-                  disabled={!scheduleChanged || saveDraft.isPending}
-                  onClick={() => void handleSave(true)}
-                >
-                  <Check size={15} aria-hidden="true" />
-                  Áp dụng lịch vào sơ đồ
-                </button>
-              </div>
-
-              {schedulePreview.error && (
-                <Notice>
-                  {readJourneyProblem(schedulePreview.error).message}
-                </Notice>
-              )}
-              {schedulePreview.data && (
-                <ul
-                  className="space-y-1.5 rounded-panel border border-line bg-surface-subtle p-3 text-xs"
-                  aria-label="Các kỳ sắp tới"
-                >
-                  {schedulePreview.data.length === 0 && (
-                    <li className="text-muted">Không còn kỳ sắp tới.</li>
-                  )}
-                  {schedulePreview.data.map((occurrence) => (
-                    <li
-                      key={occurrence.utcIso}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Calendar
-                          size={13}
-                          className="text-primary"
-                          aria-hidden="true"
-                        />
-                        {formatInstantInTimeZone(
-                          occurrence.utcIso,
-                          schedule.timeZone,
-                        )}
-                      </span>
-                      <span className="rounded bg-neutral-soft px-1.5 py-0.5 text-neutral">
-                        {occurrence.offset}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          }
+          starterFields={starterSchedule.fields}
         />
       )}
       bar={

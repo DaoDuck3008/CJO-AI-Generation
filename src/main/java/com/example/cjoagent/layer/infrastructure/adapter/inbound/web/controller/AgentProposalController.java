@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.cjoagent.layer.application.agent.AgentProposalService;
 import com.example.cjoagent.layer.domain.model.AgentProposal;
 import com.example.cjoagent.layer.domain.model.PageQuery.Direction;
+import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AgentProposalController {
     private final AgentProposalService proposals;
+    private final JourneyGraphRequestReader reader;
 
     /** Liệt kê đề xuất theo tên Journey và bộ lọc, mới nhất trước. */
     @GetMapping
@@ -53,6 +57,21 @@ public class AgentProposalController {
         return proposals.get(id);
     }
 
+    /** Lưu graph người dùng chỉnh, đúng phiên bản đề xuất đang xem. */
+    @PutMapping("/{id}")
+    public AgentProposalService.ProposalView update(
+            @PathVariable UUID id, @RequestBody JsonNode body) {
+        var input = reader.read(body, UpdateRequest.class, "");
+        if (input == null || input.revision() == null) {
+            throw reader.invalidJson("revision", null);
+        }
+        // Trả 400 ngay khi graph sai định dạng, giống API bản nháp.
+        reader.readGraph(input.graph());
+        var view = proposals.update(id, input.revision(), input.graph());
+        LocalOperationLog.completed("update", "agent-proposal", id);
+        return view;
+    }
+
     /** So sánh graph đề xuất với snapshot bản nháp gốc. */
     @GetMapping("/{id}/diff")
     public AgentProposalService.Diff diff(@PathVariable UUID id) {
@@ -61,7 +80,15 @@ public class AgentProposalController {
 
     /** Áp dụng đề xuất vào bản nháp và trả Journey cùng revision. */
     @PostMapping("/{id}/apply")
-    public AgentProposalService.Applied apply(@PathVariable UUID id) {
-        return proposals.apply(id, MDC.get("requestId"));
+    public AgentProposalService.Applied apply(@PathVariable UUID id, @RequestBody JsonNode body) {
+        var input = reader.read(body, ApplyRequest.class, "");
+        if (input == null || input.revision() == null) {
+            throw reader.invalidJson("revision", null);
+        }
+        return proposals.apply(id, input.revision(), MDC.get("requestId"));
     }
+
+    private record UpdateRequest(Long revision, JsonNode graph) {}
+
+    private record ApplyRequest(Long revision) {}
 }

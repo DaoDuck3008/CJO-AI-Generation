@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   useMutation,
   useQueries,
@@ -20,8 +20,11 @@ import {
   FilePlus2,
   GitCompareArrows,
   MessageSquare,
+  Pencil,
   PencilLine,
+  Plus,
   RotateCcw,
+  Save,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -29,7 +32,14 @@ import { toast } from "react-toastify";
 import {
   JourneyCanvas,
   type CanvasFocus,
+  type CanvasHandle,
 } from "@/components/journeys/JourneyCanvas";
+import { defaultScheduleValue } from "@/components/journeys/JourneyScheduleFields";
+import {
+  findStarter,
+  scheduleOf,
+  useStarterSchedule,
+} from "@/components/journeys/useStarterSchedule";
 import {
   IconAction,
   IssueList,
@@ -55,6 +65,7 @@ import {
   type FactChange,
   type ResourceNames,
 } from "@/lib/journeyDiff";
+import { setProposalDraft, useProposalDraft } from "@/lib/proposalDrafts";
 import { agentOpenEvent } from "./AgentPanel";
 import { ProposalStatusBadge, useRejectProposal } from "./proposalActions";
 
@@ -66,7 +77,7 @@ const changeStyle = {
 const views = {
   diff: "Thay đổi",
   before: "Bản gốc",
-  after: "Bản AI",
+  after: "Bản đề xuất",
 } as const;
 const noGraph: JourneyGraph = {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -116,7 +127,7 @@ export function ProposalReview({
   );
   const { reject, pending: rejecting } = useRejectProposal();
   const apply = useMutation({
-    mutationFn: () => agentApi.apply(id),
+    mutationFn: (revision: number) => agentApi.apply(id, revision),
     onSuccess: (result) => {
       toast.success("Đã áp dụng vào bản nháp");
       void client.invalidateQueries({ queryKey: ["agent"] });
@@ -129,10 +140,46 @@ export function ProposalReview({
       void client.invalidateQueries({ queryKey: ["journeys"] });
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.status === 409)
+      if (error instanceof ApiError && error.status === 409) {
+        void proposal.refetch();
         void diff.refetch();
+      }
     },
   });
+
+  const canvas = useRef<CanvasHandle>(null);
+  const draft = useProposalDraft(id);
+  const editing = !compare && item?.status === "PENDING" ? draft : undefined;
+  const save = useMutation({
+    mutationFn: (payload: { revision: number; graph: JourneyGraph }) =>
+      agentApi.update(id, payload),
+    onSuccess: async () => {
+      // Tải xong bản mới rồi mới bỏ bản đang sửa để sơ đồ không nhảy về bản cũ.
+      await client.invalidateQueries({ queryKey: ["agent"] });
+      setProposalDraft(id, undefined);
+      toast.success("Đã lưu đề xuất");
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        void proposal.refetch();
+        void diff.refetch();
+      }
+    },
+  });
+  const starterSchedule = useStarterSchedule({
+    graph: editing?.graph ?? null,
+    value: editing?.schedule ?? defaultScheduleValue(),
+    onChange: (schedule) =>
+      editing && setProposalDraft(id, { ...editing, schedule }),
+    onApply: (graph, schedule) =>
+      editing && setProposalDraft(id, { ...editing, graph, schedule }),
+    disabled: save.isPending,
+  });
+  // Đề xuất đã đóng ở nơi khác thì bản đang sửa không còn lưu được.
+  const closed = item && item.status !== "PENDING";
+  useEffect(() => {
+    if (closed && draft) setProposalDraft(id, undefined);
+  }, [closed, draft, id]);
 
   const error = proposal.error ?? (compare ? diff.error : null);
   if (error)
@@ -162,9 +209,20 @@ export function ProposalReview({
   const { issues, valid } = proposal.data!.validation;
   const appliedId = apply.data?.journeyId ?? item.appliedJourneyId;
   const status = appliedId ? "APPLIED" : item.status;
+  const applyProblem = apply.error && readJourneyProblem(apply.error);
   const conflict =
-    apply.error instanceof ApiError && apply.error.status === 409;
+    apply.error instanceof ApiError &&
+    apply.error.status === 409 &&
+    applyProblem?.code !== "PROPOSAL_REVISION_CONFLICT";
   const stale = status === "PENDING" && (diff.data?.stale || conflict);
+  const outdated =
+    editing && !save.isPending && editing.revision !== item.revision;
+  const dirty = Boolean(
+    editing &&
+    (starterSchedule.changed ||
+      JSON.stringify(editing.graph) !== JSON.stringify(after)),
+  );
+  const saveProblem = save.error ? readJourneyProblem(save.error) : undefined;
   const requestId =
     apply.error instanceof ApiError
       ? (apply.error.problem as { requestId?: unknown } | null)?.requestId
@@ -179,9 +237,11 @@ export function ProposalReview({
           `Segment ${segmentId}`,
       )
       .join(", ") || "Chưa chọn Segment";
-  const shown = comparison
-    ? { diff: comparison.merged, before: before!, after }[view]
-    : after;
+  const shown =
+    editing?.graph ??
+    (comparison
+      ? { diff: comparison.merged, before: before!, after }[view]
+      : after);
 
   async function applyDraft() {
     if (
@@ -195,7 +255,46 @@ export function ProposalReview({
         confirmLabel: "Áp dụng",
       })
     )
-      apply.mutate();
+      apply.mutate(item!.revision);
+  }
+
+  function startEditing() {
+    save.reset();
+    setSelected("");
+    setProposalDraft(id, {
+      proposalId: id,
+      conversationId: item!.conversationId ?? undefined,
+      name: title,
+      revision: item!.revision,
+      graph: after!,
+      schedule: scheduleOf(after!),
+    });
+  }
+
+  async function cancelEditing() {
+    if (
+      dirty &&
+      !(await confirm({
+        status: "alert",
+        title: "Bỏ thay đổi chưa lưu?",
+        message: "Đề xuất sẽ trở về bản đã lưu gần nhất.",
+        confirmLabel: "Bỏ thay đổi",
+      }))
+    )
+      return;
+    save.reset();
+    setProposalDraft(id, undefined);
+  }
+
+  async function saveEditing() {
+    if (!editing) return;
+    const graph = await starterSchedule.resolve();
+    if (!graph) {
+      toast.error("Kiểm tra lại cấu hình lịch trong bước STARTER.");
+      return;
+    }
+    setProposalDraft(id, { ...editing, graph, schedule: scheduleOf(graph) });
+    save.mutate({ revision: editing.revision, graph });
   }
 
   /** Đưa sơ đồ tới bước, chuyển về sơ đồ gộp nếu bản đang xem không có bước đó. */
@@ -205,16 +304,37 @@ export function ProposalReview({
     setFocus({ id: nodeId, at: Date.now() });
   }
 
-  const issueList = issues.length > 0 && (
-    <IssueList issues={issues} graph={after} show={show} />
+  // Đang sửa thì chỉ hiện lỗi của lần lưu gần nhất, cảnh báo cũ có thể không còn đúng.
+  const listed = editing ? (saveProblem?.issues ?? []) : issues;
+  const issueList = listed.length > 0 && (
+    <IssueList issues={listed} graph={shown} show={show} />
   );
-  const hasSidebar = Boolean(comparison) || issues.length > 0;
+  const hasSidebar = Boolean(comparison) || listed.length > 0;
 
   return (
     <JourneyWorkspace
       canvas={(insets) =>
-        shown.nodes.length > 0 ? (
+        editing ? (
           <JourneyCanvas
+            key="edit"
+            ref={canvas}
+            graph={editing.graph}
+            insets={insets}
+            focus={focus}
+            highlighted={selected}
+            onChange={(graph) => {
+              const added = !findStarter(editing.graph) && findStarter(graph);
+              setProposalDraft(id, {
+                ...editing,
+                graph,
+                schedule: added ? scheduleOf(graph) : editing.schedule,
+              });
+            }}
+            starterFields={starterSchedule.fields}
+          />
+        ) : shown.nodes.length > 0 ? (
+          <JourneyCanvas
+            key="view"
             graph={shown}
             readOnly
             inspectReadOnly
@@ -276,7 +396,47 @@ export function ProposalReview({
                   }
                 />
               )}
-              {status === "PENDING" && (
+              {editing && (
+                <>
+                  <IconAction
+                    icon={Plus}
+                    label="Thêm bước"
+                    onClick={() => canvas.current?.addStep()}
+                  />
+                  <button
+                    type="button"
+                    className={secondary}
+                    disabled={save.isPending}
+                    onClick={() => void cancelEditing()}
+                  >
+                    <X size={15} aria-hidden="true" /> Hủy
+                  </button>
+                  <button
+                    type="button"
+                    className={primary}
+                    disabled={
+                      !dirty ||
+                      save.isPending ||
+                      Boolean(outdated) ||
+                      Boolean(stale)
+                    }
+                    onClick={() => void saveEditing()}
+                  >
+                    <Save size={15} aria-hidden="true" />
+                    {save.isPending ? "Đang lưu…" : "Lưu"}
+                  </button>
+                </>
+              )}
+              {!editing && !compare && status === "PENDING" && !stale && (
+                <button
+                  type="button"
+                  className={secondary}
+                  onClick={startEditing}
+                >
+                  <Pencil size={15} aria-hidden="true" /> Chỉnh sửa
+                </button>
+              )}
+              {!editing && status === "PENDING" && (
                 <IconAction
                   icon={X}
                   label="Từ chối"
@@ -285,7 +445,7 @@ export function ProposalReview({
                   onClick={() => void reject(id, title)}
                 />
               )}
-              {compare ? (
+              {editing ? null : compare ? (
                 <Link className={secondary} href={path}>
                   <ArrowLeft size={15} aria-hidden="true" /> Xem đề xuất
                 </Link>
@@ -301,12 +461,17 @@ export function ProposalReview({
                   <FileEdit size={15} aria-hidden="true" /> Mở bản nháp
                 </Link>
               ) : (
+                !editing &&
                 item.status === "PENDING" && (
                   <button
                     type="button"
                     className={primary}
                     onClick={() => void applyDraft()}
+                    title={
+                      draft ? "Lưu hoặc hủy bản đang sửa trước" : undefined
+                    }
                     disabled={
+                      Boolean(draft) ||
                       Boolean(stale) ||
                       diff.isPending ||
                       diff.isError ||
@@ -321,7 +486,12 @@ export function ProposalReview({
               )}
             </>
           }
-          pills={<JourneyPills graph={after} campaignId={item.campaignId} />}
+          pills={
+            <JourneyPills
+              graph={editing?.graph ?? after}
+              campaignId={item.campaignId}
+            />
+          }
           aside={
             <>
               {comparison && (
@@ -373,6 +543,37 @@ export function ProposalReview({
               được. Mở hội thoại và yêu cầu AI tạo lại từ bản nháp hiện tại.
             </WorkspaceBanner>
           )}
+          {editing && !outdated && (
+            <WorkspaceBanner tone="neutral">
+              Đang chỉnh sửa. Thay đổi chỉ được lưu khi bạn bấm Lưu.
+            </WorkspaceBanner>
+          )}
+          {outdated && (
+            <WorkspaceBanner tone="danger">
+              Đề xuất đã được sửa ở nơi khác nên không lưu đè được. Bản bạn đang
+              sửa vẫn được giữ.{" "}
+              <button
+                type="button"
+                className="font-medium underline"
+                onClick={() => void cancelEditing()}
+              >
+                Bỏ bản của tôi, dùng bản mới
+              </button>
+            </WorkspaceBanner>
+          )}
+          {compare && draft && (
+            <WorkspaceBanner tone="warning">
+              Đề xuất này còn thay đổi chưa lưu nên tạm khóa nút áp dụng.{" "}
+              <Link className="font-medium underline" href={path}>
+                Mở bản đang sửa
+              </Link>
+            </WorkspaceBanner>
+          )}
+          {saveProblem && !outdated && (
+            <WorkspaceBanner tone="danger">
+              {saveProblem.message}
+            </WorkspaceBanner>
+          )}
           {apply.error && !conflict && (
             <WorkspaceBanner tone="danger">
               {readJourneyProblem(apply.error).message}
@@ -401,7 +602,7 @@ export function ProposalReview({
       sidebarLabel={comparison ? "Danh sách thay đổi" : "Kết quả kiểm tra"}
       sidebar={
         hasSidebar &&
-        sidebar && (
+        (sidebar || Boolean(editing)) && (
           <>
             {comparison && (
               <>

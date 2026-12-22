@@ -232,6 +232,21 @@ public class MySqlAgentProposalRepository implements AgentProposalRepositoryPort
                 .findFirst();
     }
 
+    /** Thay nội dung đề xuất đang chờ khi phiên bản còn khớp, rồi tăng phiên bản. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean updateProposalPayload(UUID id, long revision, JsonNode payload) {
+        return jdbc.update(
+                        """
+                        UPDATE agent_proposals SET proposal_payload = ?, revision = revision + 1
+                        WHERE id = ? AND revision = ? AND status = 'PENDING'
+                        """,
+                        encode(payload),
+                        id.toString(),
+                        revision)
+                == 1;
+    }
+
     /** Đóng đề xuất đang chờ, giữ lại nội dung để tra cứu. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
@@ -274,7 +289,8 @@ public class MySqlAgentProposalRepository implements AgentProposalRepositoryPort
                 row.getTimestamp("created_at").toInstant(),
                 applied == null ? null : applied.toInstant(),
                 readId(row, "applied_journey_id"),
-                row.getObject("applied_revision", Long.class));
+                row.getObject("applied_revision", Long.class),
+                row.getLong("revision"));
     }
 
     private UUID readId(ResultSet row, String column) throws SQLException {

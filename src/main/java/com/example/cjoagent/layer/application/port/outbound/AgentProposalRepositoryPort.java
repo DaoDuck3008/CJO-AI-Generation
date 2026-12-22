@@ -8,6 +8,7 @@ import java.util.UUID;
 import com.example.cjoagent.layer.domain.model.AgentProposal;
 import com.example.cjoagent.layer.domain.model.PageQuery;
 import com.example.cjoagent.layer.domain.model.PageResult;
+import com.fasterxml.jackson.databind.JsonNode;
 
 public interface AgentProposalRepositoryPort {
     List<AgentProposal.Summary> listByConversation(UUID conversationId, int offset, int limit);
@@ -25,6 +26,8 @@ public interface AgentProposalRepositoryPort {
     Optional<AgentProposal> lockProposal(UUID id);
 
     boolean markProposalRejected(UUID id);
+
+    boolean updateProposalPayload(UUID id, long revision, JsonNode payload);
 
     boolean markProposalApplied(UUID id, UUID journeyId, long revision);
 }

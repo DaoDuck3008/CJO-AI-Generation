@@ -17,7 +17,8 @@ public record AgentProposal(
         Instant createdAt,
         Instant appliedAt,
         UUID appliedJourneyId,
-        Long appliedRevision) {
+        Long appliedRevision,
+        long revision) {
     public record Summary(
             UUID id,
             String name,
