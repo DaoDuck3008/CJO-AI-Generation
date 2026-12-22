@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
 import {
   AlertTriangle,
@@ -264,7 +267,50 @@ export function JourneyPills({
   );
 }
 
-/** Nút chỉ có icon, nhãn hiện khi rê chuột hoặc focus. */
+/** Nhãn nằm ở top layer nên không bị vùng cuộn chứa nút cắt mất hoặc sinh thêm thanh cuộn. */
+function IconHint({
+  anchor,
+  label,
+  onClose,
+}: {
+  anchor: RefObject<HTMLSpanElement | null>;
+  label: string;
+  onClose: () => void;
+}) {
+  const hint = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const element = hint.current;
+    if (!element || !anchor.current) return;
+    element.showPopover();
+    const gap = 6;
+    const button = anchor.current.getBoundingClientRect();
+    const { width, height } = element.getBoundingClientRect();
+    const below = button.bottom + gap;
+    const fits = below + height <= window.innerHeight;
+    element.style.top = `${fits ? below : button.top - gap - height}px`;
+    element.style.left = `${Math.max(gap, button.right - width)}px`;
+  }, [anchor, label]);
+
+  // Nhãn đặt theo màn hình nên đóng khi trang hoặc bảng cuộn.
+  useEffect(() => {
+    window.addEventListener("scroll", onClose, true);
+    return () => window.removeEventListener("scroll", onClose, true);
+  }, [onClose]);
+
+  return (
+    <span
+      ref={hint}
+      popover="manual"
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-auto m-0 w-max max-w-56 rounded-control bg-foreground px-2 py-1 text-xs text-white"
+    >
+      {label}
+    </span>
+  );
+}
+
+/** Nút chỉ có icon, nhãn hiện khi rê chuột hoặc focus bằng bàn phím. */
 export function IconAction({
   icon: Icon,
   label,
@@ -289,6 +335,9 @@ export function IconAction({
   ref?: Ref<HTMLButtonElement>;
 }) {
   const style = squareButton;
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [hinted, setHinted] = useState(false);
+  const closeHint = useCallback(() => setHinted(false), []);
   const content = (
     <>
       <Icon
@@ -302,7 +351,19 @@ export function IconAction({
     </>
   );
   return (
-    <span className="group relative inline-flex">
+    <span
+      ref={anchor}
+      className="relative inline-flex"
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") setHinted(true);
+      }}
+      onPointerLeave={closeHint}
+      onFocus={(event) => {
+        if (event.target.matches(":focus-visible")) setHinted(true);
+      }}
+      onBlur={closeHint}
+      onClick={closeHint}
+    >
       {href ? (
         <Link href={href} aria-label={label} className={style}>
           {content}
@@ -319,12 +380,7 @@ export function IconAction({
           {content}
         </button>
       )}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-full right-0 z-20 mt-1.5 hidden w-max max-w-56 rounded-control bg-foreground px-2 py-1 text-xs text-white group-focus-within:block group-hover:block"
-      >
-        {label}
-      </span>
+      {hinted && <IconHint anchor={anchor} label={label} onClose={closeHint} />}
     </span>
   );
 }
