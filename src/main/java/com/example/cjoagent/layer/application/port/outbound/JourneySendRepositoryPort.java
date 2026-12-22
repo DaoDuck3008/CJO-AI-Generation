@@ -1,12 +1,21 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.example.cjoagent.layer.domain.model.NodeTask;
+import com.example.cjoagent.layer.domain.model.TrackingLink;
 
 public interface JourneySendRepositoryPort {
-    record Prepared(long connector, long template, int version, String recipient, String payload) {}
+    record Prepared(
+            long connector,
+            long template,
+            int version,
+            String recipient,
+            String payload,
+            List<TrackingLink> links) {}
 
     enum Outcome {
         ACCEPTED,
@@ -40,6 +49,9 @@ public interface JourneySendRepositoryPort {
     void record(UUID attempt, JourneyChannelSenderPort.Result result, Instant now);
 
     Signal signal(NodeTask task, UUID sourceNode, String type, String expected);
+
+    /** Ghi sự kiện của khách theo token và trả link đã lưu. Token lạ trả rỗng. */
+    Optional<TrackingLink> track(String token, TrackingLink.Kind kind, Instant now);
 
     UUID testEvent(
             UUID journey,

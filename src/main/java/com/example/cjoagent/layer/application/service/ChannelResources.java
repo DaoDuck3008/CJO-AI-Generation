@@ -346,6 +346,9 @@ public class ChannelResources {
         }
         var fields =
                 profiles.fields().stream().collect(Collectors.toMap(CdpField::id, field -> field));
+        if (channel == Channel.EMAIL) {
+            EmailTracking.validateTemplate(content.body());
+        }
         var vars = new java.util.HashSet<String>();
         if (content.variables() == null || content.variables().size() > 50) {
             throw new Invalid("variables", "Cần danh sách tối đa 50 biến.");

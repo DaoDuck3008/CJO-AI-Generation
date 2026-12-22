@@ -34,8 +34,8 @@ public sealed interface JourneyNodeConfig {
     }
 
     enum EventType {
-        EMAIL_CLICKED,
-        BUSINESS_CONFIRMED,
+        VIEWED,
+        CLICKED,
         SEND_RESULT
     }
 

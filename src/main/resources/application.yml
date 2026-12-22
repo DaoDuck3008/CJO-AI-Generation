@@ -44,6 +44,9 @@ management:
 
 cjo:
   frontend-url: http://127.0.0.1:3000
+  public:
+    base-url: ${CJO_PUBLIC_BASE_URL:}
+    port: ${CJO_PUBLIC_PORT:8086}
   runtime:
     enabled: true
     cron: "${CJO_RUNTIME_CRON:0 0 * * * *}"

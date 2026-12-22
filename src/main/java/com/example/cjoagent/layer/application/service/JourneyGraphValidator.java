@@ -45,6 +45,7 @@ public class JourneyGraphValidator {
     private final SegmentService segments;
     private final ProfileService profiles;
     private final ChannelResources channels;
+    private final EmailTracking tracking;
 
     /** Kiểm tra graph và các tham chiếu MySQL. Các mục chưa hoàn chỉnh chỉ chặn phát hành. */
     @Transactional(readOnly = true)
@@ -629,6 +630,46 @@ public class JourneyGraphValidator {
             return;
         }
         report.sources.put(id, source.id());
+        if (node.configuration() instanceof CheckInteraction config
+                && (config.eventType() == EventType.VIEWED
+                        || config.eventType() == EventType.CLICKED)
+                && nodes.get(source.id()).configuration() instanceof JourneyNodeConfig.Send send) {
+            validateTracking(id, config.eventType(), send, report);
+        }
+    }
+
+    /** Chặn phát hành khi email nguồn không thể tạo ra sự kiện mà node đang chờ. */
+    private void validateTracking(
+            UUID id, EventType event, JourneyNodeConfig.Send send, Report report) {
+        if (send.connectorId() == null
+                || send.templateId() == null
+                || send.templateVersion() == null) {
+            return;
+        }
+        try {
+            if (event == EventType.CLICKED
+                    && !EmailTracking.hasButton(
+                            channels.template(send.templateId(), send.templateVersion())
+                                    .content()
+                                    .body())) {
+                report.incomplete(
+                        "TRACKING_BUTTON_REQUIRED",
+                        "Mẫu Email của bước gửi nguồn chưa có nút theo dõi.",
+                        id,
+                        null,
+                        "configuration.eventType");
+            }
+            if (!tracking.enabled() && !channels.connection(send.connectorId()).demo()) {
+                report.incomplete(
+                        "TRACKING_URL_REQUIRED",
+                        "Cần cấu hình URL công khai để theo dõi email gửi thật.",
+                        id,
+                        null,
+                        "configuration.eventType");
+            }
+        } catch (ProfileImports.Missing ignored) {
+            // Lỗi tham chiếu đã được báo tại bước gửi.
+        }
     }
 
     private boolean isStarter(Node node) {

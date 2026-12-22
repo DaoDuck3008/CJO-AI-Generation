@@ -5,8 +5,14 @@
 1. Chốt Email provider theo tài nguyên thực tế. Ưu tiên Resend nếu tên miền xác thực và thử được nhiều hộp thư. Dùng Brevo dự phòng. Tích hợp gửi email có biến và phản hồi trạng thái. Lưu ID provider và đối chiếu với attempt nội bộ.
 2. Tích hợp Zalo trực tiếp theo hợp đồng đã kiểm tra. Dùng template đã duyệt, kiểm tra tham số và số thử trước khi gửi. Lưu ID tin nhắn và lấy trạng thái bằng webhook hoặc truy vấn theo khả năng tài khoản/provider.
 3. Xây HTTPS endpoint nhận webhook, xác thực theo cơ chế provider, kiểm tra sự kiện trùng hoặc đến sai thứ tự. Phân biệt tiếp nhận, giao tin, lỗi và tương tác. Khi chưa rõ đã gửi hay chưa, đối soát trước khi gửi lại. Dùng idempotency key nếu provider hỗ trợ.
-4. Thêm link theo dõi click và hành động xác nhận lịch. Liên kết tới đúng khách, lượt và tin nhắn. Ghi nhận click riêng với xác nhận đã lưu. Khi kiểm thử, thao tác **Bỏ qua thời gian chờ** chạy node tiếp theo sau khi sự kiện đã xuất hiện.
+4. Thêm ảnh theo dõi mở thư (`VIEWED`) và một nút theo dõi mỗi email (`CLICKED`). Nút có trang đích tùy chọn. Liên kết tới đúng khách, lượt và tin nhắn. Khi kiểm thử, thao tác **Bỏ qua thời gian chờ** chạy node tiếp theo sau khi sự kiện đã xuất hiện.
 5. Nối màn hình tài nguyên với preview, gửi thử và trạng thái thực tế. Khi nghiệm thu thật, chọn Segment chỉ chứa hồ sơ nhận thử được phép. Dùng secret và cấu hình riêng cho local/host. Ghi lại tên mẫu có thể dùng và cách vận hành mà không ghi credential.
+
+## Các bước triển khai
+
+| Plan | Trạng thái |
+| --- | --- |
+| [06.1. Theo dõi mở thư, bấm nút và trạng thái giao Email](06-live-channels-and-events/01-email-tracking-and-webhook.md) | Đang thực hiện, xong bước 1–4 và 6 |
 
 ## Chạy Email Resend
 
@@ -37,7 +43,7 @@ Trạng thái của cả hai mẫu là **chưa xác minh trên tài khoản**. �
 
 Để đối soát ZBS, lưu `msg_id` khi Zalo tiếp nhận và dùng `tracking_id` làm mã đối chiếu nội bộ. Webhook nhận tin cung cấp `delivery_time` khi tin tới thiết bị. API truy vấn trạng thái là đường đối soát theo mã tin nhắn khi chưa có webhook. Chỉ dùng `tracking_id` để đối chiếu. [API gửi qua SĐT](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-gui-tin-qua-sdt/api-gui-tin) · [Webhook nhận tin](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/webhook-gui-tin-qua-sdt/su-kien-nguoi-dung-nhan-tin-qua-sdt) · [API trạng thái](https://docs.zaloplatforms.com/docs/ZBS/gui-tin-template-qua-sdt/api-truy-xuat-thong-tin-gui-tin-qua-sdt/api-lay-thong-tin-trang-thai-gui-tin-qua-sdt)
 
-**Điều kiện qua phase:** có ca qua worker nhận email ở hộp thư thật và nhận ZNS trên thiết bị thật, cùng bản ghi tương ứng trong UI. Xác minh một sự kiện click và một xác nhận nghiệp vụ được dùng đúng khi rẽ nhánh. Kiểm tra Callback lặp/không hợp lệ và ca phản hồi gửi chưa rõ bằng dữ liệu thử. Bằng chứng thật được ghi khi có quyền gửi, xác nhận trên thiết bị và đối chiếu phản hồi provider.
+**Điều kiện qua phase:** có ca qua worker nhận email ở hộp thư thật và nhận ZNS trên thiết bị thật, cùng bản ghi tương ứng trong UI. Xác minh `VIEWED` và `CLICKED` được dùng đúng khi rẽ nhánh, gồm nút có và không có trang đích. Kiểm tra Callback lặp/không hợp lệ và ca phản hồi gửi chưa rõ bằng dữ liệu thử. Bằng chứng thật được ghi khi có quyền gửi, xác nhận trên thiết bị và đối chiếu phản hồi provider.
 
 **Bằng chứng Resend.** Ba ca HTTP giả lập kiểm tra hai cấu hình key trên cùng adapter, payload, idempotency, 429, 403 và 503. Một smoke test worker trên MySQL và ES thử kiểm tra lưu ID nhà cung cấp trong lịch sử. Frontend typecheck và production build qua. Chưa gửi email thật.
 

@@ -104,6 +104,7 @@ export type Timeline = {
     id: string;
     operationId: string;
     eventType: string;
+    source: string;
     occurredAt: string;
   }[];
 };
@@ -143,9 +144,11 @@ export const runtimeLabels: Record<string, string> = {
   IN_FLIGHT: "Đang gửi",
   PREPARED: "Đã chuẩn bị",
   UNKNOWN: "Chờ đối soát",
-  EMAIL_CLICKED: "Click Email",
-  BUSINESS_CONFIRMED: "Xác nhận nghiệp vụ",
+  VIEWED: "Đã mở email",
+  CLICKED: "Đã bấm nút trong email",
   DELIVERED: "Đã giao tin",
+  LINK: "Từ email của khách",
+  SIMULATION: "Giả lập",
   SIMULATED_ACCEPTED: "Đối soát đã nhận",
   SIMULATED_RETRY: "Đối soát chưa nhận",
   ES_UNAVAILABLE: "Chưa đọc được danh sách hồ sơ",

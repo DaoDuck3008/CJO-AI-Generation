@@ -1,12 +1,28 @@
 "use client";
 
 import { html } from "@codemirror/lang-html";
-import CodeMirror from "@uiw/react-codemirror";
-import { useState } from "react";
+import CodeMirror, { type EditorView } from "@uiw/react-codemirror";
+import { MousePointerClick } from "lucide-react";
+import { useRef, useState } from "react";
 import { Notice } from "@/components/ui/Notice";
 import { secondary } from "@/components/ui/styles";
+import { TrackedButtonForm } from "./TrackedButtonForm";
 
 const extensions = [html()];
+
+/** Vị trí chèn theo con trỏ, đẩy ra ngoài thẻ đang đứng. Chưa đặt con trỏ thì chèn cuối thư. */
+function insertPosition(view: EditorView) {
+  const text = view.state.doc.toString();
+  const cursor = view.state.selection.main.to;
+  if (cursor === 0) {
+    const end = text.search(/<\/body\s*>/i);
+    return end < 0 ? text.length : end;
+  }
+  const before = text.slice(0, cursor);
+  if (before.lastIndexOf("<") <= before.lastIndexOf(">")) return cursor;
+  const close = text.indexOf(">", cursor);
+  return close < 0 ? text.length : close + 1;
+}
 
 export function HtmlEditor({
   value,
@@ -17,6 +33,22 @@ export function HtmlEditor({
 }) {
   const [formatting, setFormatting] = useState(false);
   const [error, setError] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const editor = useRef<EditorView | null>(null);
+  const tracked = /\sdata-cjo-track(?=[\s=>])/i.test(value);
+
+  function insertButton(button: string) {
+    const view = editor.current;
+    if (!view) return;
+    const from = insertPosition(view);
+    view.dispatch({
+      changes: { from, insert: button },
+      selection: { anchor: from + button.length },
+      scrollIntoView: true,
+    });
+    view.focus();
+    setAdding(false);
+  }
 
   async function formatHtml() {
     setFormatting(true);
@@ -53,15 +85,40 @@ export function HtmlEditor({
         <h2 className="text-base font-semibold" id="email-editor-heading">
           Nội dung HTML
         </h2>
-        <button
-          className={secondary}
-          type="button"
-          disabled={formatting || !value.trim()}
-          onClick={() => void formatHtml()}
-        >
-          {formatting ? "Đang định dạng…" : "Định dạng HTML"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {tracked ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-muted">
+              <MousePointerClick size={15} aria-hidden="true" />
+              Đã có nút theo dõi
+            </span>
+          ) : (
+            <button
+              className={secondary}
+              type="button"
+              disabled={formatting}
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              <MousePointerClick size={15} aria-hidden="true" />
+              Chèn nút theo dõi
+            </button>
+          )}
+          <button
+            className={secondary}
+            type="button"
+            disabled={formatting || !value.trim()}
+            onClick={() => void formatHtml()}
+          >
+            {formatting ? "Đang định dạng…" : "Định dạng HTML"}
+          </button>
+        </div>
       </div>
+      {adding && !tracked && (
+        <TrackedButtonForm
+          onInsert={insertButton}
+          onClose={() => setAdding(false)}
+        />
+      )}
       <CodeMirror
         className="h-96 overflow-hidden rounded-control border border-line"
         aria-labelledby="email-editor-heading"
@@ -70,6 +127,9 @@ export function HtmlEditor({
         extensions={extensions}
         readOnly={formatting}
         onChange={onChange}
+        onCreateEditor={(view) => {
+          editor.current = view;
+        }}
       />
       {error && (
         <Notice>

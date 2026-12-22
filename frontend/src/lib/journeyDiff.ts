@@ -50,8 +50,8 @@ const frequencies = {
   MONTHLY: "hằng tháng",
 };
 const events = {
-  EMAIL_CLICKED: "Khách bấm liên kết trong email",
-  BUSINESS_CONFIRMED: "Khách đã xác nhận",
+  VIEWED: "Khách mở email",
+  CLICKED: "Khách bấm nút trong email",
   SEND_RESULT: "Kết quả gửi",
 };
 const sendResults = { SUCCESS: "Thành công", FAILED: "Thất bại" };

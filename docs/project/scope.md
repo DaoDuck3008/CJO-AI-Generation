@@ -29,7 +29,7 @@
 - Tạm dừng ngừng nhận khách mới và ngừng khởi chạy bước tiếp theo. Giữ nguyên mốc chờ. Khi tiếp tục, các bước đã đến hạn chạy ở lượt quét theo giờ kế. Scheduler xét kỳ mới trước, sau đó worker chạy bước đến hạn. Ghi danh lấy hồ sơ từ ES, tiến độ các lượt đã có đọc từ MySQL.
 - Dừng hẳn hủy các kỳ chưa bắt đầu và kết thúc những lượt còn hoạt động. Yêu cầu gửi đã chuyển ra ngoài vẫn được cập nhật khi có phản hồi.
 - Sau khi hệ thống hoặc Elasticsearch sẵn sàng trở lại, chỉ chạy bù kỳ bị lỡ gần nhất còn trong cửa sổ cho phép. Cửa sổ tính từ giờ dự kiến, mặc định 3 giờ và cấu hình theo môi trường. Áp dụng cả cho kỳ chưa chốt danh sách vì truy vấn ES tạm lỗi. Ghi lý do cho các kỳ bị bỏ qua. Lượt đang chạy tiếp tục từ tiến độ đã lưu.
-- Luồng chuẩn là gửi → chờ → kiểm tra tương tác ngay khi tới node → rẽ nhánh. Ghi nhận click email và sự kiện nghiệp vụ xác nhận riêng, đúng khách và lượt. Trạng thái giao tin được theo dõi riêng.
+- Luồng chuẩn là gửi → chờ → kiểm tra tương tác ngay khi tới node → rẽ nhánh. Tương tác Email gồm `VIEWED` khi thư được mở và `CLICKED` khi khách bấm nút theo dõi, ghi đúng khách và lượt. Mỗi email có tối đa một nút theo dõi. Nút có thể đưa khách tới trang đích hoặc hiện trang xác nhận của CJO. `VIEWED` là tín hiệu gần đúng vì phụ thuộc việc ứng dụng mail tải ảnh. Trạng thái giao tin được theo dõi riêng.
 - Người vận hành có thể mở sớm kỳ của Journey đang hoạt động hoặc cho kỳ đang chờ tiếp tục ngay. Lần quét thủ công giữ định danh kỳ theo lịch, cho qua WAIT và đánh giá CHECK với dữ liệu hiện hành. Lịch định kỳ và quy tắc đối soát kết quả gửi vẫn áp dụng.
 - Thử lại có giới hạn với lỗi tạm thời. Với lỗi không thể thử lại hoặc hết lần thử, kết thúc lượt của khách và ghi lý do. Khách khác tiếp tục. Kết quả gửi chưa xác định cần được đối soát trước khi gửi lại.
 
@@ -41,8 +41,8 @@ Agent có thể tra segment, thuộc tính và template, hỏi thông tin thiế
 
 ## Nghiệm thu
 
-1. **Nhắc lịch bảo dưỡng.** Gửi email thật có link xác nhận. Sau thời gian chờ, khách đã xác nhận kết thúc, khách chưa xác nhận đi nhánh gửi ZNS. UI thể hiện sự kiện và lý do đi nhánh.
-2. **Nhắc lịch tư vấn.** Gửi email thật có link xem lịch. Sau thời gian chờ, khách chưa có click đi nhánh ZNS. UI thể hiện click và kết quả theo từng khách. Nội dung ZNS của cả hai kịch bản phải phù hợp với template đã duyệt có thể dùng.
+1. **Nhắc lịch bảo dưỡng.** Gửi email thật có nút **Xác nhận lịch**. Sau thời gian chờ, khách đã bấm nút (`CLICKED`) kết thúc, khách chưa bấm đi nhánh gửi ZNS. UI thể hiện sự kiện và lý do đi nhánh.
+2. **Nhắc lịch tư vấn.** Gửi email thật có nút **Xem lịch**. Sau thời gian chờ, khách chưa có `CLICKED` đi nhánh ZNS. UI thể hiện sự kiện và kết quả theo từng khách. Nội dung ZNS của cả hai kịch bản phải phù hợp với template đã duyệt có thể dùng.
 3. Kiểm thử riêng đủ tám node, lịch định kỳ, chạy bù, thay cấu hình sau khi dừng hẳn hoặc sau khi các lượt kết thúc và Journey đã tạm dừng, ghi danh lại, pause/resume/stop, xử lý chờ qua lần quét, lỗi gửi, webhook lặp, khôi phục sau restart và nhiều instance. Đối chiếu tin tới người thử và phản hồi của nhà cung cấp. Phân biệt tiếp nhận yêu cầu, giao tin và tương tác.
 
 Khi nghiệm thu, người trình bày thao tác trên máy local của mình và các thành viên khác xem demo trên máy đó. Webhook và link theo dõi dùng URL HTTPS công khai riêng. Mỗi môi trường là một workspace độc lập với cấu hình và danh sách liên hệ thử riêng.

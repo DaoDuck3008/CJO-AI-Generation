@@ -22,6 +22,7 @@ mvn spring-boot:run
 | Dịch vụ | Địa chỉ local | Cấu hình cổng |
 | --- | --- | --- |
 | Spring Boot | `http://127.0.0.1:8085` | `CJO_SERVER_PORT` |
+| Link theo dõi email | `http://127.0.0.1:8086` | `CJO_PUBLIC_PORT` |
 | MySQL | `127.0.0.1:33306` | `CJO_DB_PORT` |
 | Elasticsearch | `http://127.0.0.1:39200` | `CJO_ES_PORT` |
 | Redis | `127.0.0.1:36379` | `CJO_REDIS_PORT` |
@@ -39,7 +40,7 @@ npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run dev
 ```
 
-Mở `http://127.0.0.1:3000`. Frontend chuyển tiếp `/api` tới Spring Boot ở `http://127.0.0.1:8085` theo mặc định. Nếu đổi địa chỉ hoặc cổng backend, đặt `CJO_API_ORIGIN` trước khi chạy dev hoặc build, ví dụ `$env:CJO_API_ORIGIN = 'http://127.0.0.1:8086'`. Để thử bản build, chạy `npm.cmd --prefix frontend run build` rồi `npm.cmd --prefix frontend run start`.
+Mở `http://127.0.0.1:3000`. Frontend chuyển tiếp `/api` tới Spring Boot ở `http://127.0.0.1:8085` theo mặc định. Nếu đổi địa chỉ hoặc cổng backend, đặt `CJO_API_ORIGIN` trước khi chạy dev hoặc build, ví dụ `$env:CJO_API_ORIGIN = 'http://127.0.0.1:8087'`. Để thử bản build, chạy `npm.cmd --prefix frontend run build` rồi `npm.cmd --prefix frontend run start`.
 
 ### Kiểm tra cảnh báo hydration khi phát triển UI
 
@@ -52,6 +53,12 @@ Root layout chấp nhận khác biệt thuộc tính trên thẻ `html` bằng `
 Đặt `$env:CJO_RUNTIME_ENABLED='true'` trước khi khởi động backend với MySQL, Elasticsearch và Redis. Runtime mặc định xét các Journey ACTIVE đầu mỗi giờ. Worker xử lý các bước đến hạn trong cùng lượt quét. Ví dụ WAIT đến 09:12 sẽ được xử lý trong lượt 10:00. Xem trạng thái và timeline từ **Lịch sử kỳ chạy** trong Journey.
 
 Backend áp dụng Flyway V13 khi khởi động. Migration chuyển graph lịch sử, tiến độ và lần gửi sang schema mới rồi dọn các bảng runtime cũ. Dùng `SPRING_DATASOURCE_URL` để trỏ rõ tới DB thử khi kiểm tra với profile local.
+
+### Theo dõi mở thư và bấm nút
+
+Đặt `CJO_PUBLIC_BASE_URL` để gắn ảnh và nút theo dõi vào email. Để trống thì email được gửi nguyên bản. Khi thử trên máy với kết nối giả lập, dùng `http://127.0.0.1:8086`. Khi gửi thật, dùng URL HTTPS của tunnel trỏ vào cổng 8086. Không trỏ tunnel vào cổng 8085 vì API quản trị không có đăng nhập. Khi chạy nhiều instance trên một máy, đặt `CJO_PUBLIC_PORT` khác nhau.
+
+Dùng **Chèn nút theo dõi** trong trình soạn mẫu Email, hoặc tự đánh dấu tối đa một nút trong HTML, ví dụ `<a data-cjo-track href="https://...">Xác nhận lịch</a>`. Bỏ `href` để hiện trang "Đã xác nhận" của CJO.
 
 ### Nhập hồ sơ
 

@@ -23,7 +23,7 @@
 | Dữ liệu và UI | CSV tải lên, báo lỗi, segment đúng, nhật ký thao tác, canvas chỉnh tay và áp dụng diff AI |
 | Hành trình và lịch | Đủ 8 node, 2 kiểu starter và 2 kiểu chờ, hai kiểu kiểm tra, chốt segment đầu kỳ, chạy bù và quy tắc vào lại |
 | Phát hành và điều khiển | Chặn thay graph khi còn lượt hoạt động. Ngừng ghi danh và chạy hết hoặc dừng hẳn trước khi thay graph. Kiểm tra pause/resume, bỏ qua chờ từng khách, restart và hai instance. |
-| Gửi và phản hồi | Email/ZNS tới người thử, trạng thái đối chiếu được, click và xác nhận tách biệt, webhook lặp và retry có giới hạn |
+| Gửi và phản hồi | Email/ZNS tới người thử, trạng thái đối chiếu được, `VIEWED` và `CLICKED` đúng khách, webhook lặp và retry có giới hạn |
 | Vận hành | Theo dõi lượt/node/khách, nhìn thấy lỗi và lý do đi nhánh, hướng dẫn chạy local/host, sao lưu và thử khôi phục |
 
 **Điều kiện bàn giao:** chạy được cả hai kịch bản trong buổi demo local, có bằng chứng gửi thật và từng nhánh, tất cả tiêu chí bắt buộc được kiểm tra. Việc chưa đủ quyền hoặc template phải ghi là chưa nghiệm thu. Hồ sơ bàn giao ghi URL công khai phục vụ webhook và theo dõi, commit/tag được nghiệm thu, hướng dẫn chạy local và nơi xem bằng chứng.

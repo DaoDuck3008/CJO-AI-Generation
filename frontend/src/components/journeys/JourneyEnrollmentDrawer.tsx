@@ -29,7 +29,7 @@ export function JourneyEnrollmentDrawer({
   nodeLabels: Record<string, string>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [type, setType] = useState("EMAIL_CLICKED");
+  const [type, setType] = useState("CLICKED");
   const [operation, setOperation] = useState("");
   const client = useQueryClient();
   const base = `${journeyRuntimePath(id)}/runs/${runId}` as const;
@@ -175,6 +175,10 @@ export function JourneyEnrollmentDrawer({
                 <p key={item.id}>
                   {runtimeTime(item.occurredAt)} ·{" "}
                   {runtimeLabel(item.eventType)}
+                  <span className="text-muted">
+                    {" "}
+                    · {runtimeLabel(item.source)}
+                  </span>
                 </p>
               ))}
             </section>
@@ -212,8 +216,8 @@ export function JourneyEnrollmentDrawer({
                     onChange={(e) => setType(e.target.value)}
                   >
                     {[
-                      "EMAIL_CLICKED",
-                      "BUSINESS_CONFIRMED",
+                      "VIEWED",
+                      "CLICKED",
                       "DELIVERED",
                       "SIMULATED_ACCEPTED",
                       "SIMULATED_RETRY",

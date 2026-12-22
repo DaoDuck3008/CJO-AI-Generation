@@ -28,7 +28,7 @@ Gửi graph phẳng theo API editor. Các trường `metadata`, `segmentSnapshot
 | `WAIT_DURATION`     | `amount` là số nguyên dương. `unit` là `MINUTES`, `HOURS`, `DAYS`, `WEEKS` hoặc `MONTHS`.                                                                                                                            | `NEXT`                                                       |
 | `WAIT_UNTIL_TIME`   | `untilAt` là thời điểm tuyệt đối theo cùng định dạng với `startAt`.                                                                                                                                                  | `NEXT`                                                       |
 | `CHECK_CONDITION`   | `paths` có 1–10 mục `{id, label, expression}`. ID UUID duy nhất trong node. Backend xét theo thứ tự mảng và chọn nhánh đầu tiên khớp.                                                                                | Mỗi `paths[].id` và `NOT_MATCHING` khi không nhánh nào khớp. |
-| `CHECK_INTERACTION` | `eventType` là `EMAIL_CLICKED`, `BUSINESS_CONFIRMED` hoặc `SEND_RESULT`. Chỉ `SEND_RESULT` cần `sendStatus` là `SUCCESS` hoặc `FAILED`. Bỏ `sourceSendNodeId` trong graph agent tạo để backend suy ra.               | `TRUE` và `FALSE`                                            |
+| `CHECK_INTERACTION` | `eventType` là `VIEWED`, `CLICKED` hoặc `SEND_RESULT`. Chỉ `SEND_RESULT` cần `sendStatus` là `SUCCESS` hoặc `FAILED`. Bỏ `sourceSendNodeId` trong graph agent tạo để backend suy ra.               | `TRUE` và `FALSE`                                            |
 | `EMAIL`, `ZNS`      | `connectorId`, `templateId` và `templateVersion` là số nguyên dương. Kết nối và mẫu phải đúng kênh, đúng phiên bản và bản mẫu phải gắn với kết nối đã chọn. Dùng trạng thái cấu hình và chế độ giả lập theo catalog. | `NEXT`                                                       |
 
 Thời gian nhập theo giờ Việt Nam như 10:30 ngày 25/01/2027 được biểu diễn thành `2027-01-25T10:30:00+07:00` hoặc `2027-01-25T03:30:00Z`. Với lịch lặp, `timeZone` được dùng để tính kỳ theo giờ địa phương. Khi người dùng nói thời điểm tương đối, tính từ “Thời điểm hiện tại” trong tin mới nhất hoặc hỏi lại nếu chưa rõ.
@@ -51,7 +51,7 @@ Mã hóa số trong chuỗi, ví dụ `"3"` hoặc `"10.5"`, boolean `"true"` ho
 1. Graph hoàn chỉnh có đúng một Starter thuộc loại `SCHEDULED` hoặc `RECURRING`. Starter không có cạnh đi vào. Các node còn lại phải đi tới được từ Starter. Luồng thực thi theo cạnh, độc lập với thứ tự trong mảng `nodes` và tọa độ.
 2. ID node duy nhất. Hai đầu cạnh phải thuộc graph. Mỗi cặp `(sourceNodeId, branchKey)` có tối đa một cạnh. Graph không có chu trình hoặc cạnh tự nối.
 3. Cạnh đi tiếp có `terminal: false` và `targetNodeId` là UUID đích. Cạnh kết thúc có `terminal: true` và `targetNodeId: null`. Các cổng CHECK cần khai báo một trong hai. Với các node có cổng `NEXT`, bỏ cạnh ra thể hiện node cuối.
-4. Với `CHECK_INTERACTION`, backend lần ngược từng đường đi và lấy bước gửi gần nhất. Mọi đường phải có cùng một bước gửi nguồn. Cả `EMAIL_CLICKED` và `BUSINESS_CONFIRMED` yêu cầu nguồn `EMAIL`. `SEND_RESULT` hỗ trợ nguồn `EMAIL` hoặc `ZNS`.
+4. Với `CHECK_INTERACTION`, backend lần ngược từng đường đi và lấy bước gửi gần nhất. Mọi đường phải có cùng một bước gửi nguồn. `VIEWED` (khách mở email, chỉ là tín hiệu gần đúng) và `CLICKED` (khách bấm nút theo dõi) yêu cầu nguồn `EMAIL`. Với `CLICKED`, mẫu của bước nguồn phải có nút theo dõi `data-cjo-track` thì mới phát hành được. `SEND_RESULT` hỗ trợ nguồn `EMAIL` hoặc `ZNS`.
 
 ## Ví dụ graph đầy đủ
 
@@ -92,7 +92,7 @@ Giả sử tool tra được Segment 12, kết nối Email 3 và mẫu Email 20 
       "type": "CHECK_INTERACTION",
       "label": "Kiểm tra khách đã click",
       "position": { "x": 1200, "y": 0 },
-      "configuration": { "eventType": "EMAIL_CLICKED" }
+      "configuration": { "eventType": "CLICKED" }
     }
   ],
   "edges": [

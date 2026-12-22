@@ -22,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 public class JourneyNodeExecutionService {
     private final JourneyRetryPolicy retry;
     private final SendPayloads payloads;
+    private final EmailTracking tracking;
     private final JourneyRuntimeRepositoryPort runtime;
     private final JourneySendRepositoryPort sending;
     private final JourneyChannelSenderPort sender;
@@ -195,6 +196,14 @@ public class JourneyNodeExecutionService {
                 fail(task, "TEMPLATE_VARIABLE_INVALID");
                 return;
             }
+            List<TrackingLink> links = List.of();
+            if (template.channel() == ChannelResources.Channel.EMAIL && tracking.enabled()) {
+                var tracked = tracking.apply(preview.body());
+                preview =
+                        new ChannelResources.Preview(
+                                preview.title(), tracked.html(), preview.values());
+                links = tracked.links();
+            }
             prepared =
                     new Prepared(
                             config.connectorId(),
@@ -204,7 +213,8 @@ public class JourneyNodeExecutionService {
                             payloads.encode(
                                     preview,
                                     template.content().providerTemplateCode(),
-                                    channels.connection(config.connectorId())));
+                                    channels.connection(config.connectorId())),
+                            links);
         }
         var result = sending.reserve(task, prepared, clock.instant());
         if (result.action() == Action.SEND) {

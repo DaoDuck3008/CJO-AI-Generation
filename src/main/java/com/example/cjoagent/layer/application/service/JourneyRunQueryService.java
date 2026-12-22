@@ -188,7 +188,7 @@ public class JourneyRunQueryService {
         var events =
                 jdbc.queryForList(
                         """
-                        SELECT id,operation_id AS operationId,event_type AS eventType,occurred_at AS occurredAt,received_at AS receivedAt
+                        SELECT id,operation_id AS operationId,event_type AS eventType,source,occurred_at AS occurredAt,received_at AS receivedAt
                         FROM journey_events WHERE enrollment_id=? ORDER BY received_at,id
                         """,
                         id);

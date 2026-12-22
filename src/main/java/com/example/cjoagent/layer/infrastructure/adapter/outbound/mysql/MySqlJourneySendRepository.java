@@ -63,6 +63,19 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
                     prepared.payload(),
                     id.toString(),
                     Timestamp.from(now));
+            for (var link : prepared.links()) {
+                jdbc.update(
+                        """
+                        INSERT INTO tracking_links (id,token,operation_id,kind,target_url,created_at)
+                        VALUES (?,?,?,?,?,?)
+                        """,
+                        UUID.randomUUID().toString(),
+                        link.token(),
+                        id.toString(),
+                        link.kind().name(),
+                        link.targetUrl(),
+                        Timestamp.from(now));
+            }
             op = load("id", id);
         }
         if ("ACCEPTED".equals(op.state())) {
@@ -176,6 +189,51 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
         return new Signal(events.isEmpty() ? null : events.getFirst(), !events.isEmpty());
     }
 
+    /** Mỗi lần gửi giữ lần mở và lần bấm đầu tiên. Bấm nút cũng tính là đã mở vì ảnh có thể bị chặn. */
+    @Override
+    @Transactional
+    public Optional<TrackingLink> track(String token, TrackingLink.Kind kind, Instant now) {
+        // Khóa lần gửi để ảnh và nút mở cùng lúc không gây deadlock khi ghi sự kiện.
+        var rows =
+                jdbc.queryForList(
+                        """
+                        SELECT l.operation_id,l.target_url,p.enrollment_id FROM tracking_links l
+                        JOIN send_operations o ON o.id=l.operation_id
+                        JOIN journey_node_profile_status p ON p.id=o.task_id
+                        WHERE l.token=? AND l.kind=? FOR UPDATE OF o
+                        """,
+                        token,
+                        kind.name());
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        var row = rows.getFirst();
+        var enrollment = row.get("enrollment_id").toString();
+        var operation = row.get("operation_id").toString();
+        linkEvent(enrollment, operation, "view:", "VIEWED", now);
+        if (kind == TrackingLink.Kind.CLICK) {
+            linkEvent(enrollment, operation, "click:", "CLICKED", now);
+        }
+        return Optional.of(new TrackingLink(kind, token, (String) row.get("target_url")));
+    }
+
+    private void linkEvent(
+            String enrollment, String operation, String prefix, String type, Instant now) {
+        jdbc.update(
+                """
+                INSERT INTO journey_events
+                    (id,enrollment_id,operation_id,source,source_event_id,event_type,occurred_at,received_at)
+                VALUES (?,?,?,'LINK',?,?,?,?) ON DUPLICATE KEY UPDATE id=id
+                """,
+                UUID.randomUUID().toString(),
+                enrollment,
+                operation,
+                prefix + operation,
+                type,
+                Timestamp.from(now),
+                Timestamp.from(now));
+    }
+
     @Override
     @Transactional
     public UUID testEvent(
@@ -193,8 +251,8 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
                 || key.length() > 128
                 || type == null
                 || !Set.of(
-                                "EMAIL_CLICKED",
-                                "BUSINESS_CONFIRMED",
+                                "VIEWED",
+                                "CLICKED",
                                 "DELIVERED",
                                 "SIMULATED_ACCEPTED",
                                 "SIMULATED_RETRY")

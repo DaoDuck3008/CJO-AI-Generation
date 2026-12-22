@@ -25,7 +25,7 @@ Bản nháp là bản đang soạn, chưa chạy. Chỉ bản đã phát hành m
 
 ## mau-tin
 
-Vào **Tài nguyên gửi**. Cần có kết nối gửi (Email hoặc ZNS), sau đó tạo mẫu tin: đặt tên, soạn nội dung, **Thêm biến** cho phần thay theo từng khách, xem phần **Xem trước**, rồi **Lưu mẫu**. **Gửi thử** dùng dữ liệu của hồ sơ đang chọn, kết nối thật chỉ gửi tới địa chỉ được cho phép. Kết nối có nút **Kiểm tra cấu hình**. Mẫu xem được các phiên bản cũ. Gửi ZNS thật hiện chưa dùng được.
+Vào **Tài nguyên gửi**. Cần có kết nối gửi (Email hoặc ZNS), sau đó tạo mẫu tin: đặt tên, soạn nội dung, **Thêm biến** cho phần thay theo từng khách, xem phần **Xem trước**, rồi **Lưu mẫu**. Với Email, bấm **Chèn nút theo dõi** để thêm nút như "Xác nhận lịch": nhập chữ trên nút và trang đích. Để trống trang đích thì khách thấy trang "Đã xác nhận". Mỗi email có tối đa một nút theo dõi. **Gửi thử** dùng dữ liệu của hồ sơ đang chọn, kết nối thật chỉ gửi tới địa chỉ được cho phép. Kết nối có nút **Kiểm tra cấu hình**. Mẫu xem được các phiên bản cũ. Gửi ZNS thật hiện chưa dùng được.
 
 ## tao-journey
 
@@ -60,7 +60,9 @@ Tên trong ngoặc là tên hiện trên bảng **Thêm bước**.
 - **Chờ theo thời lượng** (WAIT DURATION): chờ một khoảng, ví dụ 2 ngày.
 - **Chờ tới thời điểm** (WAIT UNTIL TIME): chờ đến đúng ngày giờ.
 - **Kiểm tra điều kiện** (CHECK CONDITION): chia khách theo thông tin hồ sơ. Khách đi theo nhánh khớp đầu tiên, không khớp nhánh nào thì theo nhánh **Mặc định**.
-- **Kiểm tra tương tác** (CHECK INTERACTION): xét khách phản hồi thế nào với tin đã gửi trước đó, rồi chia hai nhánh **Đúng** và **Sai**. Ô **Sự kiện** có ba lựa chọn: EMAIL_CLICKED là khách bấm link trong email; BUSINESS_CONFIRMED là khách đã được xác nhận hoàn tất việc cần làm; SEND_RESULT là kết quả gửi tin, chọn thêm SUCCESS (thành công) hoặc FAILED (thất bại).
+- **Kiểm tra tương tác** (CHECK INTERACTION): xét khách phản hồi thế nào với tin đã gửi trước đó, rồi chia hai nhánh **Đúng** và **Sai**. Ô **Sự kiện** có ba lựa chọn: VIEWED là khách đã mở email, chỉ là tín hiệu gần đúng vì phụ thuộc ứng dụng mail có tải ảnh hay không; CLICKED là khách đã bấm nút theo dõi trong email, ví dụ nút xác nhận lịch, nên dùng cho nhánh quan trọng; SEND_RESULT là kết quả gửi tin, chọn thêm SUCCESS (thành công) hoặc FAILED (thất bại).
+
+Để dùng CLICKED, mẫu Email cần đúng một nút theo dõi. Thêm nút bằng **Chèn nút theo dõi** khi sửa mẫu, rồi chọn phiên bản mẫu mới ở bước gửi.
 
 Nên đặt một bước chờ trước khi kiểm tra tương tác, để khách có thời gian phản hồi.
 

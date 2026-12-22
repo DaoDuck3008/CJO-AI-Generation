@@ -28,8 +28,8 @@ export const waitUnits = [
 export type WaitUnit = (typeof waitUnits)[number];
 
 export const interactionEventTypes = [
-  "EMAIL_CLICKED",
-  "BUSINESS_CONFIRMED",
+  "VIEWED",
+  "CLICKED",
   "SEND_RESULT",
 ] as const;
 export type InteractionEventType = (typeof interactionEventTypes)[number];
