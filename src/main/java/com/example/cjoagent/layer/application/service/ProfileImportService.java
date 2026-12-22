@@ -93,10 +93,15 @@ public class ProfileImportService {
         return repository.batch(id);
     }
 
-    /** Lấy danh sách các đợt nhập gần nhất để hiển thị lịch sử. */
-    public List<Batch> recent() {
-        return repository.recent();
+    /** Đọc một trang lịch sử đợt nhập, đánh số từ 1. */
+    public History history(int page, int size) {
+        if (page < 1 || page > 100_000 || size < 1 || size > 100) {
+            throw new Invalid("page", "Trang hoặc kích thước trang không hợp lệ.");
+        }
+        return new History(repository.recent((page - 1) * size, size), repository.count());
     }
+
+    public record History(List<Batch> items, int total) {}
 
     /** Đọc theo số dòng. Khi còn xem trước, giải mã thuộc tính từ CSV gốc đã đối chiếu. */
     public Rows rows(UUID id, int after, String status) {

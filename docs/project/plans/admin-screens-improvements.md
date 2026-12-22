@@ -24,9 +24,14 @@ Bổ sung thao tác quản lý và thông tin còn thiếu ở Hồ sơ, Thuộc
 
 Chạy trên MySQL tạm, chỉ mục Elasticsearch tạm, tắt runtime và gửi thật: HTTP cho các API mới, thao tác trình duyệt cho các màn chính. `mvn clean verify` dùng JDK 21 (JDK 25 làm Lombok không chạy). `tsc --noEmit` đạt. Chưa gửi email thật, chưa thử ở bề rộng tablet và bằng bàn phím.
 
+## Đợt hai
+
+- Hồ sơ: lọc theo thuộc tính, tổng số, xóa nhiều, chọn cột, lịch sử hành trình (`POST /profiles/search`, `POST /profiles/delete`, `GET /profiles/{id}/journeys`).
+- Trang xem Segment (`/segments/{id}`, sửa ở `/segments/{id}/edit`), phiên bản mẫu, phân trang lịch sử nhập, hỏi lại khi rời trang chưa lưu, trang Tổng quan (người dùng yêu cầu làm cùng các phần còn lại).
+- Sửa lỗi không cuộn được bản xem trước email. Cập nhật hướng dẫn cho trợ lý.
+
+Kiểm chứng đợt hai: `mvn clean verify`, `tsc --noEmit` và một lượt gọi API trên DB tạm đạt. Trình duyệt chỉ kiểm tra cuộn bản xem trước. Các màn mới còn lại chưa xem.
+
 ## Còn lại
 
-- Hồ sơ: lọc theo thuộc tính bất kỳ, tổng số, xóa nhiều, chọn cột, lịch sử hành trình của một khách.
-- Trang chi tiết Segment chỉ xem. Lịch sử phiên bản mẫu trên giao diện. Lịch sử nhập quá 30 đợt.
-- Cảnh báo chưa lưu khi bấm liên kết trong ứng dụng (hiện chỉ có nút Hủy và khi đóng hoặc tải lại tab).
-- Trang tổng quan (ngoài phạm vi đã chốt).
+- Nút Back của trình duyệt chưa hỏi lại khi còn thay đổi chưa lưu.

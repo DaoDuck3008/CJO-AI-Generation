@@ -40,6 +40,16 @@ public interface ProfileIndex {
 
     record SearchResult(List<Document> documents, long total) {}
 
+    /** Tìm như {@link #search} kèm điều kiện thuộc tính tùy chọn, trả cả tổng số khớp. */
+    SearchResult find(
+            String text,
+            ContactFilter contact,
+            Sort sort,
+            Filter attributes,
+            List<CdpField> fields,
+            String after,
+            int size);
+
     SearchResult matchAny(List<Filter> filters, String after, int size);
 
     /** Duyệt ID đối tượng từ một PIT, phát từng trang cho bên ghi danh. */

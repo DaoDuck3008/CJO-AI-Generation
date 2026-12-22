@@ -23,4 +23,4 @@ Kế hoạch xuyên phase [Thiết kế lại frontend CJO theo tham chiếu CDP
 
 Kế hoạch [Cải thiện các màn quản trị còn lại](admin-screens-improvements.md) đang ở trạng thái **Đang thực hiện**.
 
-Mỗi plan cần ghi mục tiêu, phạm vi, quyết định đang áp dụng, phụ thuộc còn mở, các bước. Sau mỗi bước, cập nhật cùng file phần kết quả triển khai, trang và chức năng, phần chưa triển khai. Khi người dùng đổi một quyết định chung, cập nhật cả tài liệu phạm vi hoặc kiến trúc tương ứng.
+Mỗi plan cần ghi mục tiêu, phạm vi, quyết định đang áp dụng, phụ thuộc còn mở, các bước. Sau mỗi bước, cập nhật cùng file phần kết quả triển khai và phần chưa triển khai. Khi người dùng đổi một quyết định chung, cập nhật cả tài liệu phạm vi hoặc kiến trúc tương ứng.

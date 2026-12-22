@@ -98,11 +98,19 @@ public class MySqlProfileImports implements ProfileImports {
                 .orElseThrow(Missing::new);
     }
 
-    /** Lấy tối đa 30 đợt mới nhất cho màn lịch sử. */
+    /** Đọc một trang đợt nhập, mới nhất trước. */
     @Override
-    public List<Batch> recent() {
+    public List<Batch> recent(int offset, int limit) {
         return jdbc.query(
-                BATCH_SELECT + " ORDER BY created_at DESC, id DESC LIMIT 30", this::mapBatch);
+                BATCH_SELECT + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                this::mapBatch,
+                limit,
+                offset);
+    }
+
+    @Override
+    public int count() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM profile_imports", Integer.class);
     }
 
     /** Đọc các dòng sau số dòng của cursor để giữ thứ tự trong CSV gốc. */

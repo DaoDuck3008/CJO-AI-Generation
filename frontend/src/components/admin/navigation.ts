@@ -3,12 +3,17 @@ import {
   ContactRound,
   FileUp,
   Layers3,
+  LayoutDashboard,
   Megaphone,
   Send,
   SlidersHorizontal,
 } from "lucide-react";
 
 export const adminGroups = [
+  {
+    label: "Chung",
+    items: [{ href: "/overview", label: "Tổng quan", icon: LayoutDashboard }],
+  },
   {
     label: "Đối tượng",
     items: [

@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.cjoagent.layer.application.service.ProfileService;
+import com.example.cjoagent.layer.application.service.ResourceUsage;
 import com.example.cjoagent.layer.application.service.SegmentService;
 import com.example.cjoagent.layer.domain.model.SegmentFilter;
 
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SegmentController {
     private final SegmentService segments;
+    private final ResourceUsage usage;
 
     /** Lấy các Segment đã lưu cùng biểu thức lọc hiện tại. */
     @GetMapping
@@ -45,6 +47,13 @@ public class SegmentController {
         var saved = segments.save(id, draft);
         LocalOperationLog.completed("update", "segment", saved.id());
         return saved;
+    }
+
+    /** Liệt kê nơi đang dùng Segment. */
+    @GetMapping("/{id}/usages")
+    public List<String> usages(@PathVariable long id) {
+        segments.get(id);
+        return usage.segment(id);
     }
 
     /** Xóa Segment chưa được Journey nào chọn. */

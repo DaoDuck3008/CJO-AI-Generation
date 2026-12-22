@@ -18,13 +18,14 @@ Bản nháp là bản đang soạn, chưa chạy. Chỉ bản đã phát hành m
 
 ## khach-hang
 
-- **Hồ sơ**: xem khách hàng, **Thêm hồ sơ** để nhập từng người, **Nhập CSV** để nhập cả danh sách (tải tệp, xem trước, rồi xác nhận).
-- **Thuộc tính**: các thông tin của khách dùng để lọc. **Thêm thuộc tính** khi cần thông tin mới.
-- **Segment**: nhóm khách theo điều kiện. Các bước: đặt thông tin, thêm điều kiện lọc (**Thêm điều kiện**), **Xem trước** để xem ai khớp, rồi **Lưu Segment**.
+- **Tổng quan**: số hồ sơ, Segment, Campaign và mẫu gửi.
+- **Hồ sơ**: xem khách hàng, **Lọc theo thuộc tính**, chọn **Cột hiển thị**, tích chọn để xóa nhiều hồ sơ. Bấm mã hồ sơ để xem lịch sử hành trình. **Thêm hồ sơ** để nhập từng người, **Nhập CSV** để nhập cả danh sách (tải tệp, xem trước, rồi xác nhận). Đợt nhập có dòng lỗi thì tải được danh sách dòng lỗi.
+- **Thuộc tính**: các thông tin của khách dùng để lọc. **Thêm thuộc tính** khi cần thông tin mới. Sửa được tên hiển thị, xóa được khi không còn nơi nào dùng.
+- **Segment**: nhóm khách theo điều kiện. Các bước: đặt thông tin, thêm điều kiện lọc (**Thêm điều kiện**), **Xem trước** để xem ai khớp, rồi **Lưu Segment**. Trong danh sách có nút nhân bản và xóa. Segment đang được Journey chọn thì không xóa được.
 
 ## mau-tin
 
-Vào **Tài nguyên gửi**. Cần có kết nối gửi (Email hoặc ZNS), sau đó tạo mẫu tin: đặt tên, soạn nội dung, **Thêm biến** cho phần thay theo từng khách, xem phần **Xem trước**, rồi **Lưu mẫu**. Gửi ZNS thật hiện chưa dùng được.
+Vào **Tài nguyên gửi**. Cần có kết nối gửi (Email hoặc ZNS), sau đó tạo mẫu tin: đặt tên, soạn nội dung, **Thêm biến** cho phần thay theo từng khách, xem phần **Xem trước**, rồi **Lưu mẫu**. **Gửi thử** dùng dữ liệu của hồ sơ đang chọn, kết nối thật chỉ gửi tới địa chỉ được cho phép. Kết nối có nút **Kiểm tra cấu hình**. Mẫu xem được các phiên bản cũ. Gửi ZNS thật hiện chưa dùng được.
 
 ## tao-journey
 

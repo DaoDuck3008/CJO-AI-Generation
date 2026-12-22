@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
@@ -176,6 +177,80 @@ public class ProfileService {
         return new Page(items, documents.size() > limit ? items.getLast().externalId() : null);
     }
 
+    /** Tìm kèm điều kiện thuộc tính theo cùng quy tắc với Segment, trả thêm tổng số hồ sơ khớp. */
+    public SearchPage find(SearchQuery query) {
+        var limit = query.limit() == null ? 25 : query.limit();
+        if (limit < 1 || limit > 100) {
+            throw new Invalid("limit", "limit cần nằm trong khoảng 1–100.");
+        }
+        var text = query.q() == null ? "" : query.q().strip();
+        if (text.length() > 255) {
+            throw new Invalid("q", "Từ khóa tối đa 255 ký tự.");
+        }
+        if (query.after() != null && (query.after().isBlank() || query.after().length() > 255)) {
+            throw new Invalid("after", "Cursor không hợp lệ.");
+        }
+        ProfileIndex.Filter attributes = null;
+        if (query.expression() != null) {
+            var encoded =
+                    ProfileConditionValidator.encode(
+                            query.expression(),
+                            () ->
+                                    fields().stream()
+                                            .collect(
+                                                    Collectors.toMap(
+                                                            CdpField::id, field -> field)));
+            attributes = new ProfileIndex.Filter(query.expression().mode(), encoded);
+        }
+        var fields = repository.fields(false);
+        index.ensureMapping(fields);
+        var result =
+                index.find(
+                        text,
+                        query.contact() == null ? ProfileIndex.ContactFilter.ALL : query.contact(),
+                        query.sort() == null ? ProfileIndex.Sort.EXTERNAL_ASC : query.sort(),
+                        attributes,
+                        fields,
+                        query.after(),
+                        limit + 1);
+        var items =
+                result.documents().stream()
+                        .limit(limit)
+                        .map(document -> profile(document, fields))
+                        .toList();
+        return new SearchPage(
+                items,
+                result.documents().size() > limit ? items.getLast().externalId() : null,
+                result.total());
+    }
+
+    /** Xóa nhiều hồ sơ trong một lần giữ khóa. Hồ sơ không còn tồn tại được bỏ qua. */
+    public int deleteAll(List<String> ids) {
+        if (ids == null || ids.isEmpty() || ids.size() > 100) {
+            throw new Invalid("ids", "Chọn từ 1 đến 100 hồ sơ.");
+        }
+        if (ids.stream().anyMatch(id -> id == null || !id.matches("[a-f0-9]{64}"))) {
+            throw new Invalid("ids", "ID hồ sơ không hợp lệ.");
+        }
+        return manualWrite(
+                work -> {
+                    index.ensureMapping(repository.fields(false));
+                    var deleted = 0;
+                    for (var id : ids) {
+                        var previous = index.find(id).orElse(null);
+                        if (previous == null) {
+                            continue;
+                        }
+                        requireLock(work);
+                        if (!index.delete(previous)) {
+                            throw changed();
+                        }
+                        deleted++;
+                    }
+                    return deleted;
+                });
+    }
+
     /** Chạy các điều kiện Segment đã được chuyển sang kiểu dữ liệu của ES. */
     public Page match(
             SegmentFilter.Mode mode,
@@ -333,6 +408,16 @@ public class ProfileService {
     public record Profile(String id, String externalId, Map<String, Object> attributes) {}
 
     public record Page(List<Profile> items, String nextCursor) {}
+
+    public record SearchQuery(
+            String q,
+            ProfileIndex.ContactFilter contact,
+            ProfileIndex.Sort sort,
+            SegmentFilter expression,
+            String after,
+            Integer limit) {}
+
+    public record SearchPage(List<Profile> items, String nextCursor, long total) {}
 
     public static class Conflict extends RuntimeException {
         public Conflict(String message) {

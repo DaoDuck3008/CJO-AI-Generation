@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { SegmentEditor } from "@/components/segments/SegmentEditor";
 import { ExistingSegment } from "@/components/segments/ExistingSegment";
+import { SegmentView } from "@/components/segments/SegmentView";
 
 export const metadata: Metadata = { title: "Segment" };
 
@@ -30,8 +31,8 @@ export default async function Page({
   if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(Number(id)))
     notFound();
   return (
-    <AdminPage title="Chỉnh sửa Segment">
-      <ExistingSegment id={Number(id)} />
+    <AdminPage title="Chi tiết Segment">
+      <SegmentView id={Number(id)} />
     </AdminPage>
   );
 }

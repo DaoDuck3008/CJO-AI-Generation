@@ -95,6 +95,12 @@ public class ChannelResourceController {
         return resources.template(id, version);
     }
 
+    /** Liệt kê số phiên bản của một mẫu. */
+    @GetMapping("/message-templates/{id}/versions")
+    public List<Integer> versions(@PathVariable long id) {
+        return resources.versions(id);
+    }
+
     /** Tạo mẫu gửi và phiên bản đầu tiên sau khi kiểm tra kết nối, nội dung và biến. */
     @PostMapping("/message-templates")
     @ResponseStatus(HttpStatus.CREATED)

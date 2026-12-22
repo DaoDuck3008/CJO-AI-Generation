@@ -94,6 +94,8 @@ export const channelApi = {
     request<Template>(
       `/api/v1/message-templates/${id}${version == null ? "" : `?version=${version}`}`,
     ),
+  versions: (id: number) =>
+    request<number[]>(`/api/v1/message-templates/${id}/versions`),
   saveTemplate: (draft: TemplateInput, id?: number) =>
     id === undefined
       ? request<Template>("/api/v1/message-templates", draft)

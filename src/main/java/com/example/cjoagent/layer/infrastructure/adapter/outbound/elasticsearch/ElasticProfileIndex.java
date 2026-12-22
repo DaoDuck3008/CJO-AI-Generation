@@ -235,6 +235,18 @@ public class ElasticProfileIndex implements ProfileIndex {
             List<CdpField> fields,
             String after,
             int size) {
+        return find(text, contact, sort, null, fields, after, size).documents();
+    }
+
+    @Override
+    public SearchResult find(
+            String text,
+            ContactFilter contact,
+            Sort sort,
+            Filter attributes,
+            List<CdpField> fields,
+            String after,
+            int size) {
         var paths =
                 fields.stream()
                         .filter(field -> field.type() == CdpField.Type.TEXT)
@@ -276,11 +288,19 @@ public class ElasticProfileIndex implements ProfileIndex {
                     filters.add(Map.of("bool", Map.of("must_not", List.of(email, phone))));
             case ALL -> {}
         }
-        return searchPage(
-                Map.of("bool", Map.of("filter", filters)),
-                after,
-                size,
-                Map.of("external_id", sort == Sort.EXTERNAL_ASC ? "asc" : "desc"));
+        if (attributes != null) {
+            filters.add(audienceQuery(List.of(attributes)));
+        }
+        var request = new HashMap<String, Object>();
+        request.put("query", Map.of("bool", Map.of("filter", filters)));
+        request.put("size", size);
+        request.put("track_total_hits", true);
+        request.put(
+                "sort", List.of(Map.of("external_id", sort == Sort.EXTERNAL_ASC ? "asc" : "desc")));
+        if (after != null) {
+            request.put("search_after", List.of(after));
+        }
+        return searchResult(request);
     }
 
     private static Map<String, ?> exists(String path) {

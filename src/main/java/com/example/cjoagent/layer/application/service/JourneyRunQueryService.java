@@ -79,6 +79,24 @@ public class JourneyRunQueryService {
         return page(query, args, " ORDER BY r.scheduled_at DESC,r.id DESC", offset, limit);
     }
 
+    /** Các lượt của một hồ sơ, mỗi lượt lấy trạng thái ở bước mới nhất. */
+    public List<Map<String, Object>> history(String profileId) {
+        return jdbc.queryForList(
+                """
+                SELECT p.enrollment_id AS enrollmentId,j.id AS journeyId,j.name AS journeyName,
+                       r.id AS runId,r.scheduled_at AS scheduledAt,p.reason_code AS reason,
+                """
+                        + PERSON_STATE
+                        + """
+                         AS state FROM journey_node_profile_status p
+                         JOIN journey_runs r ON r.id=p.journey_run_id
+                         JOIN journeys j ON j.id=r.journey_id WHERE p.profile_id=? AND
+                        """
+                        + LATEST
+                        + " ORDER BY r.scheduled_at DESC,p.enrollment_id LIMIT 50",
+                profileId);
+    }
+
     public Detail detail(UUID journey, UUID run) {
         var row = findRun(journey, run);
         var nodes =

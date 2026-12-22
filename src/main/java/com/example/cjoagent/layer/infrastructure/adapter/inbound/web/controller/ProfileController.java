@@ -26,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.ContactFilter;
 import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Sort;
+import com.example.cjoagent.layer.application.service.JourneyRunQueryService;
 import com.example.cjoagent.layer.application.service.ProfileImportService;
 import com.example.cjoagent.layer.application.service.ProfileService;
 import com.example.cjoagent.layer.domain.model.CdpField;
@@ -39,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 public class ProfileController {
     private final ProfileService profiles;
     private final ProfileImportService imports;
+    private final JourneyRunQueryService runs;
 
     /**
      * Liệt kê hoặc tìm hồ sơ theo bộ lọc và thứ tự yêu cầu.
@@ -72,6 +74,30 @@ public class ProfileController {
                 after,
                 limit);
     }
+
+    /** Tìm hồ sơ kèm điều kiện thuộc tính, trả tổng số khớp. */
+    @PostMapping("/search")
+    public ProfileService.SearchPage search(@RequestBody ProfileService.SearchQuery query) {
+        return profiles.find(query);
+    }
+
+    /** Xóa nhiều hồ sơ đã chọn. */
+    @PostMapping("/delete")
+    public Deleted deleteAll(@RequestBody DeleteInput input) {
+        var deleted = profiles.deleteAll(input.ids());
+        LocalOperationLog.completed("delete_many", "profile", deleted);
+        return new Deleted(deleted);
+    }
+
+    /** Liệt kê các lượt Journey đã ghi nhận của một hồ sơ. */
+    @GetMapping("/{id}/journeys")
+    public List<Map<String, Object>> journeys(@PathVariable String id) {
+        return runs.history(profileId(id));
+    }
+
+    public record DeleteInput(List<String> ids) {}
+
+    public record Deleted(int deleted) {}
 
     /** Đọc chi tiết theo ID hồ sơ dạng SHA-256 trong Elasticsearch. */
     @GetMapping("/{id}")
@@ -123,10 +149,12 @@ public class ProfileController {
         return field;
     }
 
-    /** Lấy 30 đợt nhập gần đây để hiển thị lịch sử nhập hồ sơ. */
+    /** Trả một trang lịch sử đợt nhập cùng tổng số đợt. */
     @GetMapping("/imports")
-    public List<ProfileImports.Batch> recent() {
-        return imports.recent();
+    public ProfileImportService.History imports(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return imports.history(page, size);
     }
 
     /** Nhận CSV và trả đợt ở trạng thái xem trước để người dùng kiểm tra lỗi trước khi xác nhận. */

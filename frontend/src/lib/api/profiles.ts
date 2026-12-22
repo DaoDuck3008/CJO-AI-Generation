@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from "@/lib/api/client";
+import type { Expression } from "@/lib/api/segments";
 
 const root = "/api/v1/profiles";
 
@@ -29,6 +30,18 @@ export type ProfileSearch = {
   q: string;
   contact: "ALL" | "HAS_EMAIL" | "HAS_PHONE" | "NO_CONTACT";
   sort: "EXTERNAL_ASC" | "EXTERNAL_DESC";
+};
+export type ProfileQuery = ProfileSearch & {
+  after: string | null;
+  expression: Expression | null;
+};
+export type ProfileJourney = {
+  enrollmentId: string;
+  journeyId: string;
+  journeyName: string;
+  runId: string;
+  scheduledAt: string;
+  state: "ACTIVE" | "COMPLETED" | "FAILED" | "STOPPED";
 };
 export type ImportBatch = {
   id: string;
@@ -87,7 +100,18 @@ export const profileApi = {
     }),
   remove: (id: string) =>
     apiRequest<void>(`${root}/${id}`, { method: "DELETE" }),
-  imports: () => json<ImportBatch[]>(`${root}/imports`),
+  search: ({ after, ...search }: ProfileQuery) =>
+    post<Page<Profile, string> & { total: number }>(`${root}/search`, {
+      ...search,
+      after,
+    }),
+  removeMany: (ids: string[]) =>
+    post<{ deleted: number }>(`${root}/delete`, { ids }),
+  journeys: (id: string) => json<ProfileJourney[]>(`${root}/${id}/journeys`),
+  imports: (page: number, size: number) =>
+    json<{ items: ImportBatch[]; total: number }>(
+      `${root}/imports?page=${page}&size=${size}`,
+    ),
   batch: (id: string) => json<ImportBatch>(`${root}/imports/${id}`),
   rows: (id: string, after: number, invalidOnly = false) =>
     json<Page<ImportRow, number>>(

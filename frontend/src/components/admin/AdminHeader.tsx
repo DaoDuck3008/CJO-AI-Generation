@@ -54,7 +54,9 @@ export function AdminHeader({
           : effectiveSection?.href === "/segments"
             ? pathname.endsWith("/new")
               ? "Tạo mới"
-              : "Chỉnh sửa"
+              : pathname.endsWith("/edit")
+                ? "Chỉnh sửa"
+                : "Chi tiết"
             : profilePage;
 
   return (

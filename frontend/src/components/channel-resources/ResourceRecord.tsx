@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { PlugZap } from "lucide-react";
 import { DeleteButton } from "@/components/ui/DeleteButton";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   channelApi,
@@ -15,7 +15,7 @@ import { Copy } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { fieldLabels, problem, profileApi } from "@/lib/api/profiles";
 import { Notice } from "@/components/ui/Notice";
-import { cell, panel, primary, secondary } from "@/components/ui/styles";
+import { cell, input, panel, primary, secondary } from "@/components/ui/styles";
 import { ConnectionEditor } from "./ConnectionEditor";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { TemplateEditor } from "./TemplateEditor";
@@ -174,9 +174,18 @@ function TemplateRecord({
 }) {
   const cache = useQueryClient();
   const router = useRouter();
+  const [version, setVersion] = useState<number>();
   const record = useQuery({
-    queryKey: ["channel-template", id],
-    queryFn: () => channelApi.template(id),
+    queryKey:
+      version === undefined
+        ? ["channel-template", id]
+        : ["channel-template", id, version],
+    queryFn: () => channelApi.template(id, version),
+  });
+  const versions = useQuery({
+    queryKey: ["channel-template-versions", id],
+    queryFn: () => channelApi.versions(id),
+    enabled: !editable,
   });
   const connections = useQuery({
     queryKey: ["channel-connections"],
@@ -247,7 +256,26 @@ function TemplateRecord({
           ["Mã nội bộ", item.code],
           ["Kết nối", connection?.name ?? `#${content.connectorId}`],
           ["Tiêu đề", content.title],
-          ["Phiên bản", item.version],
+          [
+            "Phiên bản",
+            <select
+              key="version"
+              aria-label="Phiên bản"
+              className={input}
+              value={item.version}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                setVersion(next === versions.data?.[0] ? undefined : next);
+              }}
+            >
+              {(versions.data ?? [item.version]).map((number, index) => (
+                <option key={number} value={number}>
+                  {number}
+                  {index === 0 ? " (hiện hành)" : ""}
+                </option>
+              ))}
+            </select>,
+          ],
           ...(resource === "zns"
             ? [["Mã mẫu ZNS", content.providerTemplateCode] as const]
             : []),
@@ -289,7 +317,7 @@ function TemplateRecord({
             </div>
           )}
         </div>
-        <TemplatePreview draft={item} />
+        <TemplatePreview key={item.version} draft={item} />
       </div>
     </section>
   );

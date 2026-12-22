@@ -14,6 +14,9 @@ import { toast } from "react-toastify";
 const csp =
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'\">";
 
+/** Iframe cuộn được nên tắt bấm liên kết, tránh khung rời khỏi nội dung xem trước. */
+const inactiveLinks = "<style>a,area{pointer-events:none!important}</style>";
+
 export function TemplatePreview({
   draft,
   beside,
@@ -122,9 +125,8 @@ export function TemplatePreview({
                 title="Xem trước nội dung Email"
                 className="block h-96 w-full rounded-control border border-line bg-surface"
                 sandbox=""
-                inert
                 referrerPolicy="no-referrer"
-                srcDoc={`${csp}${body}`}
+                srcDoc={`${csp}${inactiveLinks}${body}`}
               />
             ) : (
               <>

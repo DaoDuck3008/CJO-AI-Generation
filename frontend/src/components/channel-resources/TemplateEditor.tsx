@@ -72,6 +72,9 @@ export function TemplateEditor({
     onSuccess: (saved) => {
       cache.setQueryData(["channel-template", saved.id], saved);
       void cache.invalidateQueries({
+        queryKey: ["channel-template-versions", saved.id],
+      });
+      void cache.invalidateQueries({
         queryKey: ["channel-templates", channel],
       });
       setDirty(false);

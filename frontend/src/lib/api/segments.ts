@@ -51,6 +51,7 @@ export const segmentsApi = {
       : request<Segment>(`${root}/${id}`, "PUT", draft),
   remove: (id: number) =>
     apiRequest<void>(`${root}/${id}`, { method: "DELETE" }),
+  usages: (id: number) => request<string[]>(`${root}/${id}/usages`),
   count: (expression: Expression) =>
     request<{ total: number }>(`${root}/preview/count`, "POST", expression),
   preview: (expression: Expression, after: string | null) =>

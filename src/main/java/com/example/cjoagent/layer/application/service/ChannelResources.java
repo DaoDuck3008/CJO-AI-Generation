@@ -238,6 +238,15 @@ public class ChannelResources {
                 channel.name());
     }
 
+    /** Các phiên bản còn lưu của một mẫu, mới nhất trước. */
+    public List<Integer> versions(long id) {
+        template(id, null);
+        return jdbc.queryForList(
+                "SELECT version FROM template_versions WHERE template_id=? ORDER BY version DESC",
+                Integer.class,
+                id);
+    }
+
     /** Đọc nội dung bản hiện hành hoặc một phiên bản cụ thể vẫn được lưu. */
     public Template template(long id, Integer version) {
         return jdbc

@@ -22,7 +22,7 @@ export function AdminSidebar({ collapsed, onToggle }: AdminSidebarProps) {
       className={`sticky top-0 z-30 flex h-dvh shrink-0 flex-col border-r border-white/10 bg-sidebar text-sidebar-text [&_:focus-visible]:outline-blue-300 ${tabletExpanded ? "w-sidebar -mr-44 lg:mr-0" : "w-sidebar-rail"} ${collapsed ? "lg:w-sidebar-rail" : "lg:w-sidebar"}`}
     >
       <Link
-        href="/profiles"
+        href="/overview"
         aria-label="CJO"
         className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-4 font-semibold text-white"
       >

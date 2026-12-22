@@ -21,13 +21,10 @@ export function CsvImport() {
   const pageSize = 10;
 
   const imports = useQuery({
-    queryKey: ["profile-imports"],
-    queryFn: profileApi.imports,
+    queryKey: ["profile-imports", page],
+    queryFn: () => profileApi.imports(page, pageSize),
   });
-
-  const total = imports.data?.length ?? 0;
-  const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
-  const start = (current - 1) * pageSize;
+  const total = imports.data?.total ?? 0;
 
   function openBatch(batch: ImportBatch) {
     router.push(`/profiles/imports/${batch.id}`);
@@ -137,7 +134,7 @@ export function CsvImport() {
           id="import-history-title"
           className="border-b border-line px-4 py-3 text-base font-semibold"
         >
-          Đợt nhập gần đây
+          Lịch sử nhập
         </h2>
         {imports.isPending && <Skeleton label="Đang tải lịch sử…" />}
         {imports.isError && (
@@ -145,10 +142,10 @@ export function CsvImport() {
             <Notice>{problem(imports.error).message}</Notice>
           </div>
         )}
-        {imports.data?.length === 0 && (
+        {imports.data?.total === 0 && (
           <p className="px-4 py-8 text-center text-muted">Chưa có đợt nhập.</p>
         )}
-        {!!imports.data?.length && (
+        {!!imports.data?.items.length && (
           <div className="overflow-x-auto">
             <table>
               <thead>
@@ -168,7 +165,7 @@ export function CsvImport() {
                 </tr>
               </thead>
               <tbody>
-                {imports.data.slice(start, start + pageSize).map((batch) => (
+                {imports.data.items.map((batch) => (
                   <tr key={batch.id}>
                     <td className={cell}>
                       <Link
@@ -202,7 +199,7 @@ export function CsvImport() {
           </div>
         )}
         <Pagination
-          page={current}
+          page={page}
           totalPages={Math.max(1, Math.ceil(total / pageSize))}
           totalItems={total}
           pageSize={pageSize}

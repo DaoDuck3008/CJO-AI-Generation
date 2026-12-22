@@ -19,7 +19,9 @@ public interface ProfileImports {
 
     Batch batch(UUID id);
 
-    List<Batch> recent();
+    List<Batch> recent(int offset, int limit);
+
+    int count();
 
     List<Row> rows(UUID id, int after, int limit, String status);
 
