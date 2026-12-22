@@ -12,7 +12,12 @@ public interface AgentTurnRepositoryPort {
     Optional<AgentTurn> latest(UUID conversationId);
 
     AgentTurn insert(
-            UUID conversationId, UUID requestId, UUID messageId, long sequence, UUID pageJourneyId);
+            UUID conversationId,
+            UUID requestId,
+            UUID messageId,
+            long sequence,
+            UUID pageJourneyId,
+            UUID pageProposalId);
 
     Optional<AgentTurn.Claim> claim(UUID conversationId, UUID requestId);
 

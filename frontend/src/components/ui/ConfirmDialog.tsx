@@ -23,6 +23,7 @@ type ConfirmOptions = {
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string;
 };
 
 type Pending = ConfirmOptions & { resolve: (accepted: boolean) => void };
@@ -118,7 +119,7 @@ function ConfirmDialog({
             className={secondary}
             onClick={() => close(false)}
           >
-            Hủy
+            {request.cancelLabel ?? "Hủy"}
           </button>
           <button
             type="button"

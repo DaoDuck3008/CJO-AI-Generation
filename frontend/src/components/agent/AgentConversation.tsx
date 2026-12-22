@@ -23,6 +23,11 @@ import {
   Route,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
+import { applySchedule } from "@/components/journeys/useStarterSchedule";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { setProposalDraft, unsavedDrafts } from "@/lib/proposalDrafts";
 import {
   agentApi,
   proposalPath,
@@ -73,16 +78,27 @@ const proposalKey = (id: string) => ["agent", id, "proposals"] as const;
 export function AgentConversation({
   id,
   journeyId,
+  proposalId,
   onCreated,
   onNavigate,
 }: {
   id: string;
   journeyId?: string;
+  proposalId?: string;
   onCreated: (id: string) => void;
   onNavigate: () => void;
 }) {
   const client = useQueryClient();
-  const [content, setContent] = useState("");
+  // Đóng khung chat để quay lại sửa thì giữ tin đang soạn.
+  const composerKey = `agent.composer.${id}`;
+  const saveBeforeSending = useSaveDrafts(id, () => {
+    sessionStorage.setItem(composerKey, content);
+    onNavigate();
+  });
+  const [saving, setSaving] = useState(false);
+  const [content, setContent] = useState(
+    () => sessionStorage.getItem(`agent.composer.${id}`) ?? "",
+  );
   const [outgoing, setOutgoing] = useState<{ text: string; id?: string }>();
   const [expired, setExpired] = useState<string>();
   const [retryVersion, setRetryVersion] = useState(0);
@@ -189,6 +205,8 @@ export function AgentConversation({
       sessionStorage.removeItem(key);
       void client.invalidateQueries({ queryKey: messageKey(id) });
       void client.invalidateQueries({ queryKey: proposalKey(id) });
+      // Trợ lý có thể vừa sửa đề xuất đang mở.
+      void client.invalidateQueries({ queryKey: ["agent", "proposal"] });
       return;
     }
     if (status !== "PROCESSING") return;
@@ -242,7 +260,7 @@ export function AgentConversation({
   }, [messages.data, proposals.data, status, outgoing, timedOut]);
 
   const busy = submit.isPending || retry.isPending || (processing && !timedOut);
-  const blocked = busy || processing || latest.isLoading;
+  const blocked = busy || saving || processing || latest.isLoading;
   const error =
     submit.error ??
     retry.error ??
@@ -251,10 +269,20 @@ export function AgentConversation({
     proposals.error;
   const empty = !showOutgoing && !error && (!id || messages.data?.length === 0);
 
-  function send(event: FormEvent<HTMLFormElement>) {
+  /** Lưu các bản đang sửa trước khi trợ lý đọc đề xuất. */
+  async function ensureSaved() {
+    setSaving(true);
+    try {
+      return await saveBeforeSending();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = content.trim();
-    if (!text || blocked) return;
+    if (!text || blocked || !(await ensureSaved())) return;
     const pending = pendingSubmission.current;
     const data =
       pending?.content === text
@@ -262,9 +290,11 @@ export function AgentConversation({
         : {
             requestId: crypto.randomUUID(),
             content: text,
-            pageContext: journeyId ? { journeyId } : undefined,
+            pageContext:
+              journeyId || proposalId ? { journeyId, proposalId } : undefined,
           };
     pendingSubmission.current = data;
+    sessionStorage.removeItem(composerKey);
     stick.current = true;
     setRevealed(answer?.id);
     setContent("");
@@ -356,7 +386,10 @@ export function AgentConversation({
                 }
                 code={failed ? turn?.errorCode : undefined}
                 action="Thử lại lượt này"
-                onAction={() => requestId && retry.mutate(requestId)}
+                onAction={async () => {
+                  if (requestId && (await ensureSaved()))
+                    retry.mutate(requestId);
+                }}
               />
             )}
             {error && (
@@ -437,6 +470,61 @@ export function AgentConversation({
       </form>
     </>
   );
+}
+
+/** Hỏi người dùng rồi lưu các đề xuất đang sửa dở. Trả false khi chưa nên gửi. */
+function useSaveDrafts(conversationId: string, onNavigate: () => void) {
+  const client = useQueryClient();
+  const confirm = useConfirm();
+  const router = useRouter();
+
+  return async () => {
+    const drafts = unsavedDrafts(conversationId);
+    if (!drafts.length) return true;
+    const names = drafts.map((draft) => `“${draft.name}”`).join(", ");
+    if (
+      !(await confirm({
+        status: "alert",
+        title: "Lưu đề xuất trước khi gửi?",
+        message: `${names} còn thay đổi chưa lưu. Trợ lý chỉ đọc được bản đã lưu.`,
+        confirmLabel: "Lưu rồi gửi",
+        cancelLabel: "Quay lại sửa",
+      }))
+    ) {
+      open(drafts[0].proposalId);
+      return false;
+    }
+    for (const draft of drafts) {
+      try {
+        const { graph } = await applySchedule(draft.graph, draft.schedule);
+        if (!graph) {
+          toast.error(`Lịch của “${draft.name}” còn lỗi nên chưa gửi tin.`);
+          open(draft.proposalId);
+          return false;
+        }
+        await agentApi.update(draft.proposalId, {
+          revision: draft.revision,
+          graph,
+        });
+      } catch (error) {
+        const problem = readJourneyProblem(error);
+        // Đề xuất đã đóng ở nơi khác thì không còn gì để lưu.
+        if (problem.code !== "PROPOSAL_NOT_PENDING") {
+          toast.error(`Chưa lưu được “${draft.name}”: ${problem.message}`);
+          open(draft.proposalId);
+          return false;
+        }
+      }
+      await client.invalidateQueries({ queryKey: ["agent", "proposal"] });
+      setProposalDraft(draft.proposalId, undefined);
+    }
+    return true;
+  };
+
+  function open(proposalId: string) {
+    router.push(proposalPath(proposalId));
+    onNavigate();
+  }
 }
 
 function Welcome({ pick }: { pick: (text: string) => void }) {

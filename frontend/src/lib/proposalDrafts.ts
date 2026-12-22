@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { JourneyScheduleValue } from "@/components/journeys/JourneyScheduleFields";
+import { scheduleOf } from "@/components/journeys/useStarterSchedule";
 import type { JourneyGraph } from "@/lib/api/journeyGraph";
 
 /** Đề xuất đang sửa nhưng chưa lưu. Chỉ nằm trên trình duyệt của người dùng. */
@@ -11,7 +12,16 @@ export type ProposalDraft = {
   revision: number;
   graph: JourneyGraph;
   schedule: JourneyScheduleValue;
+  /** Sơ đồ đã lưu lúc bắt đầu sửa, dạng chuỗi để so sánh. */
+  saved: string;
 };
+
+export function isDraftDirty(draft: ProposalDraft) {
+  return (
+    JSON.stringify(draft.graph) !== draft.saved ||
+    JSON.stringify(draft.schedule) !== JSON.stringify(scheduleOf(draft.graph))
+  );
+}
 
 const storageKey = "agent.proposalDrafts";
 const empty: Record<string, ProposalDraft> = {};
@@ -45,6 +55,13 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/** Các đề xuất của hội thoại còn thay đổi chưa lưu. */
+export function unsavedDrafts(conversationId: string) {
+  return Object.values(read()).filter(
+    (draft) => draft.conversationId === conversationId && isDraftDirty(draft),
+  );
 }
 
 export function setProposalDraft(

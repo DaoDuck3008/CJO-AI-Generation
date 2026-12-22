@@ -144,7 +144,7 @@ export type ProposalChange = z.infer<typeof change>;
 export type AgentSubmission = {
   requestId: string;
   content: string;
-  pageContext?: { journeyId: string };
+  pageContext?: { journeyId?: string; proposalId?: string };
 };
 
 export const proposalPath = (proposalId: string) =>

@@ -1,6 +1,7 @@
 # Phase 07 · Bước 4 — Đề xuất và áp dụng Journey
 
 **Trạng thái — Đang thực hiện.** Backend tạo, so sánh và áp dụng proposal đã có. Nghiệm thu mở rộng và giao diện thuộc các bước sau. [Tổng quan](../07-agent-tool-calling.md)
+Từ 22/12/2026 đề xuất sửa được bằng tay và bằng trợ lý, `apply` phải gửi `{revision}`. Xem [bước 7](07-proposal-editing.md).
 
 ## Mục tiêu
 

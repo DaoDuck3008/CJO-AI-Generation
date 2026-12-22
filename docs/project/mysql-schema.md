@@ -58,6 +58,8 @@ V18 bổ sung `origin_request_id`, `origin_tool_call_id` và `applied_revision` 
 
 V21 thêm `agent_model_calls`, mỗi dòng là một lần gọi model kể cả lần lỗi. Bảng giữ số lần xử lý lượt, vòng, lần gọi trong vòng, model, token đầu vào, token lấy từ cache, token đầu ra, thời gian chạy, lý do dừng, mã HTTP, mã lỗi và mô tả. Số token rỗng khi nhà cung cấp không trả về. `agent_turns` có `attempt_count` và `error_detail`. `error_detail` giữ lỗi gần nhất sau khi thử lại thành công. Không lưu nội dung hội thoại, API key hoặc số tiền trong bảng này.
 
+V22 thêm `agent_proposals.revision` để chống ghi đè khi người dùng và trợ lý cùng sửa. V23 thêm `agent_turns.page_proposal_id` là đề xuất đang mở lúc gửi tin.
+
 ## Ràng buộc triển khai theo phase
 
 - Dùng khóa ngoại cho quan hệ mà MySQL quản lý, cùng transaction cho bất biến qua nhiều bảng và ràng buộc duy nhất cho thao tác có thể lặp khi nhiều instance chạy. Mọi ca xử lý lặp cần có kết quả quan sát được.

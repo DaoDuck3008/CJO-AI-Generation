@@ -78,7 +78,11 @@ public class AgentConversationService {
     /** Ghi một tin người dùng và lượt xử lý trong cùng giao dịch. */
     @Transactional
     public TurnView submit(
-            UUID conversationId, UUID requestId, String content, UUID pageJourneyId) {
+            UUID conversationId,
+            UUID requestId,
+            String content,
+            UUID pageJourneyId,
+            UUID pageProposalId) {
         // khóa hội thoại trong MySQL
         lockConversation(conversationId);
         turns.latest(conversationId)
@@ -90,7 +94,8 @@ public class AgentConversationService {
             var turn = existing.get();
             var user = conversations.findMessage(turn.userMessageId()).orElseThrow();
             if (!user.content().equals(content.strip())
-                    || !Objects.equals(turn.pageJourneyId(), pageJourneyId)) {
+                    || !Objects.equals(turn.pageJourneyId(), pageJourneyId)
+                    || !Objects.equals(turn.pageProposalId(), pageProposalId)) {
                 throw new AgentRequestException(
                         Kind.CONFLICT,
                         "AGENT_REQUEST_ID_REUSED",
@@ -115,7 +120,12 @@ public class AgentConversationService {
                                 AgentMessage.Role.USER, content.strip(), null, null));
         var turn =
                 turns.insert(
-                        conversationId, requestId, user.id(), user.sequenceNo(), pageJourneyId);
+                        conversationId,
+                        requestId,
+                        user.id(),
+                        user.sequenceNo(),
+                        pageJourneyId,
+                        pageProposalId);
         events.publishEvent(new TurnSubmitted(conversationId, requestId));
         return view(turn);
     }

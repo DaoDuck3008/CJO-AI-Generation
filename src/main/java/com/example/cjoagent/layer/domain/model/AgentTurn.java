@@ -9,6 +9,7 @@ public record AgentTurn(
         UUID userMessageId,
         long userSequence,
         UUID pageJourneyId,
+        UUID pageProposalId,
         Status status,
         UUID assistantMessageId,
         String errorCode,

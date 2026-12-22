@@ -1,6 +1,7 @@
 # Phase 07 · Bước 5 — Giao diện trợ lý chung
 
 **Trạng thái — Đã triển khai.** [Tổng quan](../07-agent-tool-calling.md) · [Skill giao diện](../../skills/cjo-frontend-design/SKILL.md) · [Design system](../../design-system.md)
+Từ 22/12/2026 đề xuất sửa được bằng tay và bằng trợ lý, `apply` phải gửi `{revision}`. Xem [bước 7](07-proposal-editing.md).
 
 ## Mục tiêu
 

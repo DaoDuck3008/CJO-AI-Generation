@@ -65,7 +65,11 @@ import {
   type FactChange,
   type ResourceNames,
 } from "@/lib/journeyDiff";
-import { setProposalDraft, useProposalDraft } from "@/lib/proposalDrafts";
+import {
+  isDraftDirty,
+  setProposalDraft,
+  useProposalDraft,
+} from "@/lib/proposalDrafts";
 import { agentOpenEvent } from "./AgentPanel";
 import { ProposalStatusBadge, useRejectProposal } from "./proposalActions";
 
@@ -176,10 +180,17 @@ export function ProposalReview({
     disabled: save.isPending,
   });
   // Đề xuất đã đóng ở nơi khác thì bản đang sửa không còn lưu được.
-  const closed = item && item.status !== "PENDING";
+  // Bản chưa đổi gì thì theo luôn phiên bản mới, ví dụ sau khi trợ lý sửa.
+  const obsolete =
+    item &&
+    draft &&
+    (item.status !== "PENDING" ||
+      (!save.isPending &&
+        draft.revision < item.revision &&
+        !isDraftDirty(draft)));
   useEffect(() => {
-    if (closed && draft) setProposalDraft(id, undefined);
-  }, [closed, draft, id]);
+    if (obsolete) setProposalDraft(id, undefined);
+  }, [obsolete, id]);
 
   const error = proposal.error ?? (compare ? diff.error : null);
   if (error)
@@ -217,11 +228,7 @@ export function ProposalReview({
   const stale = status === "PENDING" && (diff.data?.stale || conflict);
   const outdated =
     editing && !save.isPending && editing.revision !== item.revision;
-  const dirty = Boolean(
-    editing &&
-    (starterSchedule.changed ||
-      JSON.stringify(editing.graph) !== JSON.stringify(after)),
-  );
+  const dirty = Boolean(editing && isDraftDirty(editing));
   const saveProblem = save.error ? readJourneyProblem(save.error) : undefined;
   const requestId =
     apply.error instanceof ApiError
@@ -268,6 +275,7 @@ export function ProposalReview({
       revision: item!.revision,
       graph: after!,
       schedule: scheduleOf(after!),
+      saved: JSON.stringify(after),
     });
   }
 

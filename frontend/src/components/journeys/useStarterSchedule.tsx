@@ -27,6 +27,53 @@ export function scheduleOf(graph: JourneyGraph) {
   return starterNodeToScheduleValue(findStarter(graph), graph.timeZone);
 }
 
+/** Ghi lịch vào bước bắt đầu của sơ đồ, hoặc trả lỗi theo từng ô nhập. */
+export async function applySchedule(
+  graph: JourneyGraph,
+  value: JourneyScheduleValue,
+) {
+  const resolved = await resolveScheduleConfiguration(value);
+  if (!resolved.ok) {
+    const errors: Record<string, string> = {};
+    const offsetOptions: Record<string, string[]> = {};
+    for (const error of resolved.errors) {
+      errors[error.field] = error.message;
+      if (error.availableOffsets)
+        offsetOptions[error.field] = error.availableOffsets;
+    }
+    return { graph: null, errors, offsetOptions };
+  }
+
+  // Giữ nguyên ID, vị trí và cạnh NEXT của Starter khi đổi kiểu lịch.
+  const existing = findStarter(graph);
+  const base = {
+    id: existing?.id ?? crypto.randomUUID(),
+    position: existing?.position ?? { x: 160, y: 120 },
+  };
+  const starter =
+    resolved.configuration.type === "SCHEDULED"
+      ? {
+          ...base,
+          type: "SCHEDULED" as const,
+          label: existing?.label ?? "Bắt đầu theo lịch",
+          configuration: resolved.configuration.configuration,
+        }
+      : {
+          ...base,
+          type: "RECURRING" as const,
+          label: existing?.label ?? "Bắt đầu định kỳ",
+          configuration: resolved.configuration.configuration,
+        };
+  const next: JourneyGraph = {
+    ...graph,
+    timeZone: value.timeZone,
+    nodes: existing
+      ? graph.nodes.map((node) => (node.id === existing.id ? starter : node))
+      : [starter, ...graph.nodes],
+  };
+  return { graph: next, errors: {}, offsetOptions: {} };
+}
+
 /** Form lịch của bước bắt đầu, dùng chung cho bản nháp và đề xuất AI. */
 export function useStarterSchedule({
   graph,
@@ -76,47 +123,11 @@ export function useStarterSchedule({
     if (!graph || !changed) return graph;
     setErrors({});
     setOffsetOptions({});
-    const resolved = await resolveScheduleConfiguration(value);
-    if (!resolved.ok) {
-      const nextErrors: Record<string, string> = {};
-      const nextOffsets: Record<string, string[]> = {};
-      for (const error of resolved.errors) {
-        nextErrors[error.field] = error.message;
-        if (error.availableOffsets)
-          nextOffsets[error.field] = error.availableOffsets;
-      }
-      setErrors(nextErrors);
-      setOffsetOptions(nextOffsets);
-      return null;
-    }
-
-    // Giữ nguyên ID, vị trí và cạnh NEXT của Starter khi đổi kiểu lịch.
-    const existing = findStarter(graph);
-    const base = {
-      id: existing?.id ?? crypto.randomUUID(),
-      position: existing?.position ?? { x: 160, y: 120 },
-    };
-    const starter =
-      resolved.configuration.type === "SCHEDULED"
-        ? {
-            ...base,
-            type: "SCHEDULED" as const,
-            label: existing?.label ?? "Bắt đầu theo lịch",
-            configuration: resolved.configuration.configuration,
-          }
-        : {
-            ...base,
-            type: "RECURRING" as const,
-            label: existing?.label ?? "Bắt đầu định kỳ",
-            configuration: resolved.configuration.configuration,
-          };
-    return {
-      ...graph,
-      timeZone: value.timeZone,
-      nodes: existing
-        ? graph.nodes.map((node) => (node.id === existing.id ? starter : node))
-        : [starter, ...graph.nodes],
-    };
+    const result = await applySchedule(graph, value);
+    if (result.graph) return result.graph;
+    setErrors(result.errors);
+    setOffsetOptions(result.offsetOptions);
+    return null;
   }
 
   async function applyToGraph() {

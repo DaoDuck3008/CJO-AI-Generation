@@ -46,6 +46,7 @@ public class AgentTurnService {
             DateTimeFormatter.ofPattern("EEEE, yyyy-MM-dd'T'HH:mmxxx", Locale.forLanguageTag("vi"))
                     .withZone(ZoneId.of(JourneyGraph.DEFAULT_TIME_ZONE));
     private static final int MAX_TOOL_RESULT = 24_000;
+    private static final int MAX_PROPOSAL_RESULT = 65_536;
     private static final int MAX_HISTORY = 120_000;
     private static final int RECENT_MESSAGES = 150;
 
@@ -289,7 +290,9 @@ public class AgentTurnService {
                     result.path("ok").asBoolean(),
                     (System.nanoTime() - started) / 1_000_000);
             String serialized = result.toString();
-            if (serialized.length() > MAX_TOOL_RESULT) {
+            // Sơ đồ đề xuất cần trả đủ thì mới sửa được, nên có giới hạn riêng.
+            int limit = "get_proposal".equals(name) ? MAX_PROPOSAL_RESULT : MAX_TOOL_RESULT;
+            if (serialized.length() > limit) {
                 serialized =
                         """
                         {"ok":false,"error":{"code":"RESULT_TOO_LARGE","message":"Thu hẹp phạm vi tra cứu."}}
@@ -352,6 +355,7 @@ public class AgentTurnService {
                                                     message,
                                                     turn.userMessageId(),
                                                     turn.pageJourneyId(),
+                                                    turn.pageProposalId(),
                                                     now))
                             .toList();
             int groupSize = group.stream().mapToInt(message -> message.toString().length()).sum();
@@ -372,7 +376,11 @@ public class AgentTurnService {
     }
 
     private JsonNode modelMessage(
-            AgentMessage message, UUID userId, UUID pageJourneyId, Instant now) {
+            AgentMessage message,
+            UUID userId,
+            UUID pageJourneyId,
+            UUID pageProposalId,
+            Instant now) {
         var node =
                 json.createObjectNode()
                         .put("role", message.role().name().toLowerCase(java.util.Locale.ROOT));
@@ -385,6 +393,12 @@ public class AgentTurnService {
                     "\n\n[Ngữ cảnh trang hiện tại, chỉ dùng làm gợi ý: Journey "
                             + pageJourneyId
                             + "]";
+        }
+        if (pageProposalId != null && message.id().equals(userId)) {
+            content +=
+                    "\n\n[Người dùng đang mở đề xuất "
+                            + pageProposalId
+                            + ", “đề xuất này” là đề xuất đó]";
         }
         node.put("content", content);
         if (message.toolCalls() != null) {

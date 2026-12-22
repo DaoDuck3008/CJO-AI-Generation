@@ -100,13 +100,7 @@ public class AgentProposalService {
         if (claim == null || callId == null || callId.isBlank()) {
             throw JourneyRequestException.invalid("context", "Cần lượt chat để tạo đề xuất.");
         }
-        if (!conversations.lockConversation(claim.turn().conversationId()) || !turns.renew(claim)) {
-            throw new JourneyRequestException(
-                    JourneyRequestException.Kind.CONFLICT,
-                    "AGENT_TURN_EXPIRED",
-                    "Lượt chat đã hết quyền xử lý.",
-                    Map.of());
-        }
+        requireClaim(claim);
 
         // tìm xem proposal đó đã tồn tại trong DB chưa
         var existing =
@@ -233,6 +227,54 @@ public class AgentProposalService {
         return new ProposalView(proposals.findProposal(id).orElseThrow(), validation);
     }
 
+    /** Đọc đề xuất cho trợ lý, chỉ trong hội thoại đã tạo ra nó. */
+    public ProposalView readForAgent(UUID id, AgentTurn.Claim claim) {
+        var proposal = proposals.findProposal(id).orElseThrow(AgentProposalService::missing);
+        requireConversation(proposal, claim);
+        return view(proposal);
+    }
+
+    /** Trợ lý sửa đề xuất đã có. Gọi lại với đúng graph đang lưu thì không tăng phiên bản. */
+    @Transactional
+    public ProposalView revise(UUID id, long revision, JsonNode graph, AgentTurn.Claim claim) {
+        requireClaim(claim);
+        var proposal = proposals.lockProposal(id).orElseThrow(AgentProposalService::missing);
+        requireConversation(proposal, claim);
+        if (proposal.status() == AgentProposal.Status.PENDING
+                && canonical(proposal.payload().get("graph")).equals(canonical(graph))) {
+            return view(proposal);
+        }
+        return update(id, revision, graph);
+    }
+
+    /** Bản nháp đã đổi sau khi tạo đề xuất sửa. */
+    public boolean stale(AgentProposal proposal) {
+        return proposal.kind() == AgentProposal.Kind.UPDATE
+                && drafts.get(proposal.journeyId()).draftRevision() != proposal.baseRevision();
+    }
+
+    private JsonNode canonical(JsonNode graph) {
+        return json.valueToTree(flat(reader.readGraph(graph)));
+    }
+
+    private void requireClaim(AgentTurn.Claim claim) {
+        if (claim == null
+                || !conversations.lockConversation(claim.turn().conversationId())
+                || !turns.renew(claim)) {
+            throw new JourneyRequestException(
+                    JourneyRequestException.Kind.CONFLICT,
+                    "AGENT_TURN_EXPIRED",
+                    "Lượt chat đã hết quyền xử lý.",
+                    Map.of());
+        }
+    }
+
+    private static void requireConversation(AgentProposal proposal, AgentTurn.Claim claim) {
+        if (claim == null || !claim.turn().conversationId().equals(proposal.conversationId())) {
+            throw missing();
+        }
+    }
+
     /** So sánh với snapshot gốc đã lưu, kể cả khi bản nháp hiện hành đã thay đổi. */
     public Diff diff(UUID id) {
         var proposal = proposals.findProposal(id).orElseThrow(AgentProposalService::missing);
@@ -241,10 +283,7 @@ public class AgentProposalService {
         JsonNode before =
                 baseGraph == null ? null : json.valueToTree(flat(reader.readGraph(baseGraph)));
         JsonNode after = json.valueToTree(flat(reader.readGraph(proposal.payload().get("graph"))));
-        boolean stale =
-                proposal.kind() == AgentProposal.Kind.UPDATE
-                        && drafts.get(proposal.journeyId()).draftRevision()
-                                != proposal.baseRevision();
+        boolean stale = stale(proposal);
         boolean metadata =
                 before == null
                         || !Objects.equals(before.get("timeZone"), after.get("timeZone"))

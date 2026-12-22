@@ -66,19 +66,21 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
             UUID requestId,
             UUID messageId,
             long sequence,
-            UUID pageJourneyId) {
+            UUID pageJourneyId,
+            UUID pageProposalId) {
         var now = now();
         jdbc.update(
                 """
                 INSERT INTO agent_turns
-                    (conversation_id, request_id, user_message_id, user_sequence, page_journey_id, status, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 'PROCESSING', ?, ?)
+                    (conversation_id, request_id, user_message_id, user_sequence, page_journey_id, page_proposal_id, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'PROCESSING', ?, ?)
                 """,
                 conversationId.toString(),
                 requestId.toString(),
                 messageId.toString(),
                 sequence,
                 pageJourneyId == null ? null : pageJourneyId.toString(),
+                pageProposalId == null ? null : pageProposalId.toString(),
                 now,
                 now);
         return find(conversationId, requestId).orElseThrow();
@@ -260,6 +262,7 @@ public class MySqlAgentTurnRepository implements AgentTurnRepositoryPort {
                 UUID.fromString(row.getString("user_message_id")),
                 row.getLong("user_sequence"),
                 readId(row, "page_journey_id"),
+                readId(row, "page_proposal_id"),
                 AgentTurn.Status.valueOf(row.getString("status")),
                 readId(row, "assistant_message_id"),
                 row.getString("error_code"),

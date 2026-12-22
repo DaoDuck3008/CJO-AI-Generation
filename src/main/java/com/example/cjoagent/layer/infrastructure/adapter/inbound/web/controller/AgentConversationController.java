@@ -74,8 +74,11 @@ public class AgentConversationController {
     @PostMapping("/{id}/messages")
     public ResponseEntity<TurnView> submit(
             @PathVariable UUID id, @RequestBody @Valid SubmitRequest body) {
-        UUID journey = body.pageContext() == null ? null : body.pageContext().journeyId();
-        return accepted(id, conversations.submit(id, body.requestId(), body.content(), journey));
+        var page = body.pageContext() == null ? new PageContext(null, null) : body.pageContext();
+        return accepted(
+                id,
+                conversations.submit(
+                        id, body.requestId(), body.content(), page.journeyId(), page.proposalId()));
     }
 
     /** Lấy trạng thái của lượt hoặc câu trả lời khi đã hoàn tất. */
@@ -117,5 +120,5 @@ public class AgentConversationController {
             @NotBlank @Size(max = 8000) String content,
             PageContext pageContext) {}
 
-    public record PageContext(UUID journeyId) {}
+    public record PageContext(UUID journeyId, UUID proposalId) {}
 }

@@ -115,6 +115,8 @@ public class AgentToolRegistry {
             Object result =
                     switch (name) {
                         case "propose_journey" -> proposals.propose(input, claim, callId);
+                        case "get_proposal" -> proposals.read(input, claim);
+                        case "update_proposal" -> proposals.update(input, claim);
                         case "open_journey_draft" -> journeys.openDraft(input, claim);
                         default -> tool.handler().apply(input);
                     };

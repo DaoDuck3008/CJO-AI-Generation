@@ -107,6 +107,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
           select={selectConversation}
           close={closeAgent}
           journeyId={journeyId}
+          proposalId={
+            pathname.match(/^\/agent\/proposals\/([0-9a-f-]{36})/)?.[1]
+          }
         />
       )}
     </div>

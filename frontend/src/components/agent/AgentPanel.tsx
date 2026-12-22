@@ -30,11 +30,13 @@ export function AgentPanel({
   select,
   close,
   journeyId,
+  proposalId,
 }: {
   conversationId: string;
   select: (id: string) => void;
   close: () => void;
   journeyId?: string;
+  proposalId?: string;
 }) {
   const panel = useRef<HTMLDialogElement>(null);
   const historyButton = useRef<HTMLButtonElement>(null);
@@ -266,6 +268,7 @@ export function AgentPanel({
           }
           id={conversationId}
           journeyId={journeyId}
+          proposalId={proposalId}
           onCreated={(id) => {
             setDraft(({ version }) => ({ version, id }));
             select(id);

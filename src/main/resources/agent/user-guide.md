@@ -34,7 +34,7 @@ Cách 2, nhờ trợ lý: mô tả điều bạn muốn, ví dụ "gửi email n
 
 ## de-xuat
 
-Đề xuất của trợ lý chưa thay đổi gì trên Journey. Mở đề xuất để xem sơ đồ và các cảnh báo, hoặc **So sánh** với bản nháp hiện tại. Muốn tự đổi thì bấm **Chỉnh sửa**, sửa trên sơ đồ rồi bấm **Lưu** (hoặc **Hủy** để bỏ). Chỉ bấm **Lưu** mới giữ thay đổi. Ưng ý thì bấm **Áp dụng vào bản nháp**. Cũng có thể nói với trợ lý để soạn đề xuất khác. Xem lại mọi đề xuất ở mục **Đề xuất AI**.
+Đề xuất của trợ lý chưa thay đổi gì trên Journey. Mở đề xuất để xem sơ đồ và các cảnh báo, hoặc **So sánh** với bản nháp hiện tại. Muốn tự đổi thì bấm **Chỉnh sửa**, sửa trên sơ đồ rồi bấm **Lưu** (hoặc **Hủy** để bỏ). Chỉ bấm **Lưu** mới giữ thay đổi. Ưng ý thì bấm **Áp dụng vào bản nháp**. Cũng có thể nhờ trợ lý sửa tiếp ngay trên đề xuất đó, ví dụ "đổi thời gian chờ thành 3 ngày". Nếu bạn đang sửa mà chưa lưu, khi gửi tin hệ thống hỏi **Lưu rồi gửi** hoặc **Quay lại sửa**. Xem lại mọi đề xuất ở mục **Đề xuất AI**.
 
 Đề xuất không áp dụng được khi bản nháp đã thay đổi sau lúc đề xuất được tạo. Khi đó nhờ trợ lý soạn lại.
 

@@ -1,6 +1,6 @@
 # Phase 07 · Bước 7 — Chỉnh sửa đề xuất và hỗ trợ người dùng
 
-**Trạng thái — Đang thực hiện.** Lập ngày 22/12/2026. Đợt 1 (mục 4b, 4c) đã triển khai. [Tổng quan](../07-agent-tool-calling.md)
+**Trạng thái — Đang thực hiện.** Lập ngày 22/12/2026. Ba đợt đã triển khai, còn thử trên trình duyệt và model thật; mục 5 chưa làm. [Tổng quan](../07-agent-tool-calling.md)
 
 ## Mục tiêu
 
@@ -112,3 +112,11 @@ Cập nhật [bước 4](04-proposals-and-apply.md), [bước 5](05-assistant-ui
 - `ProposalReview` có Chỉnh sửa, Lưu, Hủy, báo khi đề xuất đã đổi ở nơi khác và khóa Áp dụng khi còn bản đang sửa. `lib/proposalDrafts.ts` giữ bản chưa lưu trong `sessionStorage`, lưu kèm `conversationId` cho đợt 3.
 - `user-guide.md` bổ sung cách chỉnh sửa đề xuất.
 - Kiểm chứng: `mvn clean verify` và `typecheck` đạt (lần build không `clean` trước đó bỏ sót lỗi biên dịch ở `AgentProposalController`, đã sửa); các file đã sửa đạt Prettier. `format:check` toàn frontend còn báo 21 file không thuộc thay đổi này. Chưa chạy migration trên DB và chưa thao tác trên trình duyệt.
+
+### Đợt 3 — 22/12/2026
+
+- `get_proposal` và `update_proposal`, chỉ trong hội thoại đã tạo đề xuất. Gửi lại đúng graph đang lưu thì không tăng phiên bản. Kết quả `get_proposal` có giới hạn riêng 65.536 ký tự.
+- `pageContext.proposalId` và migration `V23`.
+- Khung chat hỏi **Lưu rồi gửi** hoặc **Quay lại sửa** trước khi gửi và thử lại, giữ tin đang soạn. Lưu lỗi thì không gửi.
+- Bản đang sửa nhưng chưa đổi gì tự theo phiên bản mới khi trợ lý sửa.
+- Kiểm chứng: `mvn clean verify` và `typecheck` đạt, các file đã sửa đạt Prettier. Chưa chạy migration trên DB, chưa thử trên trình duyệt và với model thật.
