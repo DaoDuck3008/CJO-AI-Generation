@@ -22,7 +22,10 @@ spring:
   task:
     scheduling:
       pool:
-        size: 3
+        size: 5
+      shutdown:
+        await-termination: true
+        await-termination-period: 60s
   datasource:
     url: jdbc:mysql://127.0.0.1:33306/cjo_ai_agent
     username: cjo_agent
@@ -49,8 +52,11 @@ cjo:
     port: 8086
   runtime:
     enabled: true
-    cron: "0 0 * * * *"
-    task-lease: PT30S
+    cron: "0 * * * * *"
+    worker-delay: 5s
+    recovery-cron: "0 20 * * * *"
+    task-lease: PT60S
+    retry-delays: PT1M,PT5M,PT30M
     catch-up-window: PT3H
   profiles:
     elastic-url: http://127.0.0.1:39200

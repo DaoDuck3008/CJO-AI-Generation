@@ -12,6 +12,6 @@
 | `reason_detail` | Phần làm rõ khi bước lỗi (V27). Biến mẫu ghi dạng `ten_bien:MISSING` hoặc `ten_bien:INVALID`. Không ghi giá trị hồ sơ. |
 | `created_at`, `processed_at` | Giờ tạo và giờ chốt kết quả. |
 
-`JourneyRuntimeJobs` xét kỳ trước rồi gọi `JourneyWorkerService` quét các dòng đến hạn. Worker cập nhật dòng hiện tại và thêm bước kế cùng giao dịch. Nếu dòng SENT có đích nhưng chưa có dòng sau, scheduler phục hồi từ snapshot và đích đã ghi. Điều kiện chờ hết giữa hai lần quét được xử lý ở lần quét kế.
+`JourneyRuntimeJobs` chạy scheduler và `JourneyWorkerService` thành hai job riêng. Worker cập nhật dòng hiện tại và thêm bước kế cùng giao dịch. Nếu dòng SENT có đích nhưng chưa có dòng sau, job khôi phục mỗi giờ tạo lại từ snapshot và đích đã ghi. Bước chờ đến hạn được xử lý ở lượt worker kế.
 
 **Nghiệm thu.** Dùng đồng hồ thử để đi qua hai lượt quét. Xác minh WAIT giữ cùng kỳ và token cũ không được cập nhật khi lease hết hạn.

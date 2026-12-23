@@ -6,11 +6,16 @@ import java.util.*;
 import com.example.cjoagent.layer.domain.model.*;
 
 public interface JourneyRuntimeRepositoryPort {
+    /** Kỳ vừa chốt ghi danh, kèm số hồ sơ khớp và số bỏ qua vì còn lượt cũ. */
+    record OpenedRun(UUID id, int matched, int skipped) {}
+
     List<UUID> activeJourneys();
 
     boolean needsEvaluation(UUID journey, UUID publication, Instant at);
 
-    void prepareScan(UUID journey, Instant now, Instant oldest);
+    void closeExpired(UUID journey, Instant oldest);
+
+    int recoverMissingSteps(UUID journey, Instant now);
 
     JourneyGraph graph(UUID runId);
 
@@ -18,7 +23,8 @@ public interface JourneyRuntimeRepositoryPort {
 
     Optional<UUID> finalizedRun(UUID journey, UUID publication, Instant at);
 
-    void recordRun(
+    /** Trả rỗng khi kỳ chưa chốt, ví dụ ES lỗi, Journey đã dừng hoặc kỳ đã có người mở. */
+    Optional<OpenedRun> recordRun(
             UUID journey,
             UUID publication,
             Instant at,

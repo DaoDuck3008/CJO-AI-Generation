@@ -1,5 +1,6 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -9,6 +10,9 @@ import com.example.cjoagent.layer.domain.model.NodeTask;
 import com.example.cjoagent.layer.domain.model.TrackingLink;
 
 public interface JourneySendRepositoryPort {
+    /** Nhịp xem lại lần gửi chưa rõ kết quả, vì chỉ sự kiện bên ngoài mới đổi được trạng thái. */
+    Duration UNCONFIRMED_RECHECK = Duration.ofMinutes(1);
+
     record Prepared(
             long connector,
             long template,

@@ -17,11 +17,19 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Slf4j
 public class JourneySchedulerService {
+    private enum ScanResult {
+        IDLE,
+        OPENED,
+        RETRY_PENDING,
+        SKIPPED
+    }
+
     private final JourneyRuntimeRepositoryPort runtime;
     private final JourneyPublicationService publications;
     private final JourneySchedulePreviewService schedules;
     private final ProfileService profiles;
     private final ProfileIndex index;
+    private final JourneyScanLockPort locks;
     private final Clock clock;
     private final Duration catchUp;
 
@@ -31,6 +39,7 @@ public class JourneySchedulerService {
             JourneySchedulePreviewService schedules,
             ProfileService profiles,
             ProfileIndex index,
+            JourneyScanLockPort locks,
             Clock clock,
             @Value("${cjo.runtime.catch-up-window:PT3H}") Duration catchUp) {
         this.runtime = runtime;
@@ -38,6 +47,7 @@ public class JourneySchedulerService {
         this.schedules = schedules;
         this.profiles = profiles;
         this.index = index;
+        this.locks = locks;
         this.clock = clock;
         this.catchUp = catchUp;
     }
@@ -45,16 +55,48 @@ public class JourneySchedulerService {
     /** Xét các mốc Starter trong cửa sổ chạy bù. ES chỉ cung cấp khách cho kỳ mới. */
     public void scan() {
         var now = clock.instant();
+        var journeys = runtime.activeJourneys();
+        var results = new EnumMap<ScanResult, Integer>(ScanResult.class);
+        int failed = 0;
+        for (var id : journeys) {
+            try {
+                results.merge(scan(id, now), 1, Integer::sum);
+            } catch (RuntimeException ex) {
+                failed++;
+                log.error("Schedule scan failed: journeyId={}", id, ex);
+            }
+        }
+        var durationMs = Duration.between(now, clock.instant()).toMillis();
+        if (failed == 0 && results.getOrDefault(ScanResult.IDLE, 0) == journeys.size()) {
+            log.info("Scan idle: activeJourneys={} durationMs={}", journeys.size(), durationMs);
+            return;
+        }
+        log.info(
+                "Scan finished: activeJourneys={} runsOpened={} retryPending={} skipped={}"
+                        + " failed={} durationMs={}",
+                journeys.size(),
+                results.getOrDefault(ScanResult.OPENED, 0),
+                results.getOrDefault(ScanResult.RETRY_PENDING, 0),
+                results.getOrDefault(ScanResult.SKIPPED, 0),
+                failed,
+                durationMs);
+    }
+
+    /** Tạo lại bước kế bị thiếu của các Journey đang chạy. */
+    public void recover() {
         for (var id : runtime.activeJourneys()) {
             try {
-                scan(id, now);
+                int steps = runtime.recoverMissingSteps(id, clock.instant());
+                if (steps > 0) {
+                    log.warn("Missing steps recovered: journeyId={} steps={}", id, steps);
+                }
             } catch (RuntimeException ex) {
-                log.error("Schedule scan failed: journeyId={}", id, ex);
+                log.error("Step recovery failed: journeyId={}", id, ex);
             }
         }
     }
 
-    private void scan(UUID journey, Instant now) {
+    private ScanResult scan(UUID journey, Instant now) {
         var published = publications.published(journey);
         var graph = published.graph();
         var starter =
@@ -67,7 +109,7 @@ public class JourneySchedulerService {
                         .findFirst()
                         .orElseThrow();
         var lower = now.minus(catchUp);
-        runtime.prepareScan(journey, now, lower);
+        runtime.closeExpired(journey, lower);
         var from = published.publishedAt().isAfter(lower) ? published.publishedAt() : lower;
         Instant selected = null;
         while (!from.isAfter(now)) {
@@ -95,9 +137,27 @@ public class JourneySchedulerService {
         }
         if (selected == null
                 || !runtime.needsEvaluation(journey, published.publicationId(), selected)) {
-            return;
+            return ScanResult.IDLE;
         }
-        evaluate(journey, published, selected, now, null);
+        return openLocked(journey, published, selected);
+    }
+
+    /** Chỉ một instance đọc ES cho kỳ này. Xét lại sau khi có khóa vì kỳ có thể vừa được mở. */
+    private ScanResult openLocked(
+            UUID journey, JourneyPublicationService.Published published, Instant selected) {
+        var token = locks.tryLock(journey);
+        if (token.isEmpty()) {
+            log.debug("Run is being opened elsewhere: journeyId={}", journey);
+            return ScanResult.SKIPPED;
+        }
+        try {
+            if (!runtime.needsEvaluation(journey, published.publicationId(), selected)) {
+                return ScanResult.SKIPPED;
+            }
+            return evaluate(journey, published, selected, clock.instant(), null);
+        } finally {
+            locks.unlock(journey, token.get());
+        }
     }
 
     /** Chọn kỳ gần nhất đã đến hạn, hoặc kỳ kế tiếp còn mở được khi chạy sớm. */
@@ -164,12 +224,13 @@ public class JourneySchedulerService {
         return runtime.finalizedRun(journey, publication, at).orElseThrow();
     }
 
-    private void evaluate(
+    private ScanResult evaluate(
             UUID journey,
             JourneyPublicationService.Published published,
             Instant selected,
             Instant now,
             UUID execution) {
+        log.info("Opening run: journeyId={} scheduledAt={}", journey, selected);
         var graph = published.graph();
         var fields =
                 profiles.fields().stream()
@@ -202,16 +263,31 @@ public class JourneySchedulerService {
                     "Audience not fully read, will retry: journeyId={} scheduledAt={}",
                     journey,
                     selected);
-            return;
+            return ScanResult.RETRY_PENDING;
         }
-        runtime.recordRun(
+        var opened =
+                runtime.recordRun(
+                        journey,
+                        published.publicationId(),
+                        selected,
+                        graph,
+                        List.copyOf(matches),
+                        null,
+                        now,
+                        execution);
+        if (opened.isEmpty()) {
+            return ScanResult.SKIPPED;
+        }
+        var run = opened.get();
+        log.info(
+                "Run opened: journeyId={} runId={} scheduledAt={} matched={} enrolled={}"
+                        + " skipped={}",
                 journey,
-                published.publicationId(),
+                run.id(),
                 selected,
-                graph,
-                List.copyOf(matches),
-                null,
-                now,
-                execution);
+                run.matched(),
+                run.matched() - run.skipped(),
+                run.skipped());
+        return ScanResult.OPENED;
     }
 }

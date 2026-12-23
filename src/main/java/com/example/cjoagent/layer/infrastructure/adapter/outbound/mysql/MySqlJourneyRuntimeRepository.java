@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.*;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,13 +59,9 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 .orElse(true);
     }
 
-    /** Khép kỳ quá hạn và tạo lại bước kế bị thiếu từ đích đã ghi trên dòng SENT. */
+    /** Khép kỳ chờ thử lại đã ra khỏi cửa sổ chạy bù. */
     @Override
-    @Transactional
-    public void prepareScan(UUID journey, Instant now, Instant oldest) {
-        if (lockActive(journey).isEmpty()) {
-            return;
-        }
+    public void closeExpired(UUID journey, Instant oldest) {
         jdbc.update(
                 """
                 UPDATE journey_runs SET state='SKIPPED',closed_reason='OUTSIDE_CATCH_UP_WINDOW'
@@ -72,7 +69,16 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 """,
                 journey.toString(),
                 Timestamp.from(oldest));
-        jdbc.update(
+    }
+
+    /** Tạo lại bước kế bị thiếu từ đích đã ghi trên dòng SENT, trả số bước vừa tạo. */
+    @Override
+    @Transactional
+    public int recoverMissingSteps(UUID journey, Instant now) {
+        if (lockActive(journey).isEmpty()) {
+            return 0;
+        }
+        return jdbc.update(
                 """
                 INSERT INTO journey_node_profile_status
                 (id,journey_run_id,enrollment_id,profile_id,step_no,node_id,node_type,status,due_at,created_at)
@@ -135,7 +141,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
     /** Chốt một kỳ, sau khi ES trả toàn bộ hồ sơ. Khóa Journey tuần tự hóa ghi danh và đổi graph. */
     @Override
     @Transactional
-    public void recordRun(
+    public Optional<OpenedRun> recordRun(
             UUID journey,
             UUID publication,
             Instant at,
@@ -147,7 +153,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
         var key = journey.toString();
         if (!lockActive(journey).contains(publication.toString())
                 || !executionAllows(journey, executionId)) {
-            return;
+            return Optional.empty();
         }
         var existing =
                 jdbc.query(
@@ -159,7 +165,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
         if (!existing.isEmpty()
                 && (!"RETRY_PENDING".equals(existing.getFirst()[1])
                         || !publication.toString().equals(existing.getFirst()[2]))) {
-            return;
+            return Optional.empty();
         }
         var run = existing.isEmpty() ? UUID.randomUUID().toString() : existing.getFirst()[0];
         if (existing.isEmpty()) {
@@ -184,7 +190,7 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 key,
                 Timestamp.from(at));
         if (reason != null) {
-            return;
+            return Optional.empty();
         }
         var active =
                 new HashSet<>(
@@ -230,6 +236,9 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 matches.size() - eligible.size(),
                 Timestamp.from(now),
                 run);
+        return Optional.of(
+                new OpenedRun(
+                        UUID.fromString(run), matches.size(), matches.size() - eligible.size()));
     }
 
     @Override
@@ -247,55 +256,31 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 .findFirst();
     }
 
-    /**
-     * Nhận một bước đủ điều kiện, giữ nguyên trạng thái nghiệp vụ khi cấp lease. Lần tiếp tục chỉ cho
-     * qua bước chờ có trước khi bấm, bước chờ khách vừa tới vẫn tính đủ thời gian.
-     */
+    /** Nhận một bước đủ điều kiện, giữ nguyên trạng thái nghiệp vụ khi cấp lease. */
     @Override
     @Transactional
     public Optional<NodeTask> claim(
             Instant dueCutoff, Instant now, Instant leaseUntil, UUID runId, UUID executionId) {
         var token = UUID.randomUUID();
+        RowMapper<NodeTask> mapper =
+                (r, i) ->
+                        new NodeTask(
+                                uuid(r, "id"),
+                                uuid(r, "journey_id"),
+                                uuid(r, "journey_run_id"),
+                                uuid(r, "enrollment_id"),
+                                r.getLong("step_no"),
+                                uuid(r, "node_id"),
+                                token,
+                                r.getString("profile_id"),
+                                instant(r, "wait_started_at"),
+                                r.getInt("failure_count"),
+                                executionId,
+                                r.getBoolean("bypass_wait"));
         var rows =
-                jdbc.query(
-                        """
-                        SELECT p.*,r.journey_id,passed.id IS NOT NULL AS bypass_wait
-                        FROM journey_node_profile_status p JOIN journey_runs r ON r.id=p.journey_run_id
-                        JOIN journeys j ON j.id=r.journey_id
-                        LEFT JOIN journey_manual_executions passed ON passed.id=? AND passed.action='CONTINUE'
-                            AND p.node_type IN ('WAIT_DURATION','WAIT_UNTIL_TIME') AND p.created_at<passed.started_at
-                        WHERE j.status='ACTIVE' AND p.status='NOT_SENT' AND (p.lease_until IS NULL OR p.lease_until<=?)
-                            AND ((? IS NULL AND NOT EXISTS(SELECT 1 FROM journey_manual_executions e
-                                  WHERE e.journey_id=j.id AND e.state IN ('QUEUED','RUNNING')))
-                              OR (p.journey_run_id=? AND EXISTS(SELECT 1 FROM journey_manual_executions e
-                                  WHERE e.id=? AND e.journey_run_id=p.journey_run_id AND e.state='RUNNING')))
-                            AND (passed.id IS NOT NULL
-                              OR ((p.due_at<=? OR p.due_at=p.created_at) AND p.due_at<=?))
-                            AND NOT EXISTS(SELECT 1 FROM journey_node_profile_status x
-                                WHERE x.enrollment_id=p.enrollment_id AND x.step_no>p.step_no)
-                        ORDER BY p.due_at,p.id LIMIT 1 FOR UPDATE OF p SKIP LOCKED
-                        """,
-                        (r, i) ->
-                                new NodeTask(
-                                        uuid(r, "id"),
-                                        uuid(r, "journey_id"),
-                                        uuid(r, "journey_run_id"),
-                                        uuid(r, "enrollment_id"),
-                                        r.getLong("step_no"),
-                                        uuid(r, "node_id"),
-                                        token,
-                                        r.getString("profile_id"),
-                                        instant(r, "wait_started_at"),
-                                        r.getInt("failure_count"),
-                                        executionId,
-                                        r.getBoolean("bypass_wait")),
-                        asString(executionId),
-                        Timestamp.from(now),
-                        asString(runId),
-                        asString(runId),
-                        asString(executionId),
-                        Timestamp.from(dueCutoff),
-                        Timestamp.from(now));
+                executionId == null
+                        ? claimScheduled(mapper, dueCutoff, now)
+                        : claimManual(mapper, dueCutoff, now, runId, executionId);
         rows.forEach(
                 row ->
                         jdbc.update(
@@ -305,6 +290,68 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                                 Timestamp.from(leaseUntil),
                                 row.id().toString()));
         return rows.stream().findFirst();
+    }
+
+    /**
+     * Đi theo ix_status_due để chỉ đọc bước đã đến hạn, không duyệt khách còn đang chờ. Thứ tự join
+     * được giữ cố định vì đi từ Journey sẽ phải đọc cả lịch sử.
+     */
+    private List<NodeTask> claimScheduled(
+            RowMapper<NodeTask> mapper, Instant dueCutoff, Instant now) {
+        return jdbc.query(
+                """
+                SELECT STRAIGHT_JOIN p.*,r.journey_id,FALSE AS bypass_wait
+                FROM journey_node_profile_status p FORCE INDEX (ix_status_due)
+                JOIN journey_runs r ON r.id=p.journey_run_id
+                JOIN journeys j ON j.id=r.journey_id
+                WHERE j.status='ACTIVE' AND p.status='NOT_SENT' AND p.due_at<=?
+                    AND (p.due_at<=? OR p.due_at=p.created_at)
+                    AND (p.lease_until IS NULL OR p.lease_until<=?)
+                    AND NOT EXISTS(SELECT 1 FROM journey_manual_executions e
+                        WHERE e.journey_id=j.id AND e.state IN ('QUEUED','RUNNING'))
+                    AND NOT EXISTS(SELECT 1 FROM journey_node_profile_status x
+                        WHERE x.enrollment_id=p.enrollment_id AND x.step_no>p.step_no)
+                ORDER BY p.due_at,p.id LIMIT 1 FOR UPDATE OF p SKIP LOCKED
+                """,
+                mapper,
+                Timestamp.from(now),
+                Timestamp.from(dueCutoff),
+                Timestamp.from(now));
+    }
+
+    /**
+     * Chỉ nhận bước của kỳ được kích hoạt. Lần tiếp tục chỉ cho qua bước chờ có trước khi bấm, bước
+     * chờ khách vừa tới vẫn tính đủ thời gian.
+     */
+    private List<NodeTask> claimManual(
+            RowMapper<NodeTask> mapper,
+            Instant dueCutoff,
+            Instant now,
+            UUID runId,
+            UUID executionId) {
+        return jdbc.query(
+                """
+                SELECT p.*,r.journey_id,passed.id IS NOT NULL AS bypass_wait
+                FROM journey_node_profile_status p JOIN journey_runs r ON r.id=p.journey_run_id
+                JOIN journeys j ON j.id=r.journey_id
+                JOIN journey_manual_executions e ON e.id=? AND e.journey_run_id=p.journey_run_id
+                    AND e.state='RUNNING'
+                LEFT JOIN journey_manual_executions passed ON passed.id=e.id AND passed.action='CONTINUE'
+                    AND p.node_type IN ('WAIT_DURATION','WAIT_UNTIL_TIME') AND p.created_at<passed.started_at
+                WHERE j.status='ACTIVE' AND p.journey_run_id=? AND p.status='NOT_SENT'
+                    AND (p.lease_until IS NULL OR p.lease_until<=?)
+                    AND (passed.id IS NOT NULL
+                      OR ((p.due_at<=? OR p.due_at=p.created_at) AND p.due_at<=?))
+                    AND NOT EXISTS(SELECT 1 FROM journey_node_profile_status x
+                        WHERE x.enrollment_id=p.enrollment_id AND x.step_no>p.step_no)
+                ORDER BY p.due_at,p.id LIMIT 1 FOR UPDATE OF p SKIP LOCKED
+                """,
+                mapper,
+                executionId.toString(),
+                runId.toString(),
+                Timestamp.from(now),
+                Timestamp.from(dueCutoff),
+                Timestamp.from(now));
     }
 
     @Override
@@ -402,10 +449,6 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                         journey.toString(),
                         execution.toString())
                 .isEmpty();
-    }
-
-    private static String asString(UUID value) {
-        return value == null ? null : value.toString();
     }
 
     private List<String> lockActive(UUID id) {

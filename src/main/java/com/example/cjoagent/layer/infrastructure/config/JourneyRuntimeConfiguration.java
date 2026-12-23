@@ -15,7 +15,7 @@ import com.example.cjoagent.layer.domain.model.JourneyRetryPolicy;
 public class JourneyRuntimeConfiguration {
     @Bean
     JourneyRetryPolicy journeyRetryPolicy(
-            @Value("${cjo.runtime.retry-delays:PT10S,PT30S,PT2M}") String delays) {
+            @Value("${cjo.runtime.retry-delays:PT1M,PT5M,PT30M}") String delays) {
         return new JourneyRetryPolicy(
                 Arrays.stream(delays.split(",")).map(String::strip).map(Duration::parse).toList());
     }

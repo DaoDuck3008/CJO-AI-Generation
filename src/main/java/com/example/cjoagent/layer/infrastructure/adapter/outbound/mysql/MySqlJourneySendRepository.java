@@ -89,10 +89,10 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
             last.put("state", "UNKNOWN");
             last.put("resultCode", "LEASE_EXPIRED");
             save(op, Outcome.UNKNOWN.name());
-            return new Dispatch(Action.WAIT, null, now.plusSeconds(5), 0);
+            return new Dispatch(Action.WAIT, null, now.plus(UNCONFIRMED_RECHECK), 0);
         }
         if ("UNKNOWN".equals(op.state())) {
-            return new Dispatch(Action.WAIT, null, now.plusSeconds(5), 0);
+            return new Dispatch(Action.WAIT, null, now.plus(UNCONFIRMED_RECHECK), 0);
         }
         int number = op.attempts().size() + 1;
         if (number > retry.delays().size() + 1) {

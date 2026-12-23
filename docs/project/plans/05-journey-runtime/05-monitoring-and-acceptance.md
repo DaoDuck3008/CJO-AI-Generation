@@ -4,9 +4,9 @@ Màn published giữ điều khiển Journey và đường vào lịch sử. L�
 
 Danh sách khách và drawer hiện họ tên, email đọc từ hồ sơ hiện tại trong ES. Khi ES lỗi, tiến độ vẫn xem được và thiếu hai trường này. Drawer gộp bước, lần gửi và sự kiện vào một dòng thời gian, kèm địa chỉ đã gửi và chi tiết lỗi.
 
-Log viết bằng tiếng Anh, ghi ra console và `_local/logs/cjo.log`.
+Log viết bằng tiếng Anh, ghi ra console và `_local/logs/cjo.log`. Mỗi lượt scheduler, worker và thao tác thủ công có mã riêng ở cột `requestId`, kèm số lượng và thời gian chạy.
 
-Health và metrics đọc MySQL, Redis và ES. Số bước đến hạn dựa trên `NOT_SENT` và `due_at`. Có thể tạo sự kiện mô phỏng từ drawer. Worker xử lý quyết định ở lượt quét kế.
+Health và metrics đọc MySQL, Redis và ES. Số bước đến hạn dựa trên `NOT_SENT` và `due_at`. Có thể tạo sự kiện mô phỏng từ drawer. Worker xử lý quyết định ở lượt kế.
 
 **Điều kiện nghiệm thu.** Kiểm migration từ V12 có dữ liệu, chạy kỳ với dữ liệu ES thử, chuyển WAIT qua lần quét sau, dừng/tiếp tục, phân nhánh và đọc timeline. Giữ bằng chứng kiểm thử và nêu các ca chưa đo.
 

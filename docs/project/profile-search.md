@@ -73,7 +73,7 @@ Giá trị số nguyên và số thập phân được trả về dưới dạng
 ## Scheduler chốt danh sách segment
 
 - Khi kỳ đến hạn, dùng bản sao điều kiện Segment của cấu hình hành trình đang phát hành để truy vấn hồ sơ hiện hành trong ES và lấy snapshot tìm kiếm tại lúc mở PIT. Duyệt hết trang bằng `search_after` theo `profile_id` ổn định, dùng PIT ID mới nhất được trả về. Giữ tập ID trong bộ nhớ lần quét, chỉ chốt ghi danh sau khi nhận đủ kết quả và xác minh Journey vẫn mở ghi danh với cùng dấu phát hành. [Elastic về PIT và phân trang](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
-- Timeout, index hồ sơ chưa sẵn sàng, shard lỗi và PIT hết hạn là lỗi tạm thời của kỳ chưa ghi danh. Bỏ kết quả dở, chờ thử lại từ một truy vấn mới và áp dụng [cửa sổ chạy bù](scope.md#các-node-và-quy-tắc-thực-thi). Kết quả rỗng chỉ hợp lệ khi đã hoàn tất truy vấn thành công. Redis tiếp tục điều phối lượt quét và MySQL bảo vệ duy nhất theo hành trình và kỳ.
+- Timeout, index hồ sơ chưa sẵn sàng, shard lỗi và PIT hết hạn là lỗi tạm thời của kỳ chưa ghi danh. Bỏ kết quả dở, chờ thử lại từ một truy vấn mới và áp dụng [cửa sổ chạy bù](scope.md#các-node-và-quy-tắc-thực-thi). Kết quả rỗng chỉ hợp lệ khi đã hoàn tất truy vấn thành công. Redis khóa theo Journey khi mở kỳ và MySQL bảo vệ duy nhất theo hành trình và kỳ.
 - `CHECK_CONDITION` và lần chuẩn bị gửi đọc hồ sơ hiện hành từ ES theo ID. Lỗi truy cập ES đi theo retry lỗi tạm thời của node, giữ nguyên tiến độ và không quyết định nhánh hay chuẩn bị lượt gửi trong lần lỗi. Hồ sơ thực sự vắng được ghi là lỗi dữ liệu. Retry cùng lượt gửi dùng người nhận và nội dung đã chuẩn bị từ lần đầu. Xem [phạm vi thực thi](scope.md#các-node-và-quy-tắc-thực-thi).
 
 ## Ca kiểm tra bàn giao

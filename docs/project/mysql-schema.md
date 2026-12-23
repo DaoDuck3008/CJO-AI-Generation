@@ -30,7 +30,7 @@ Migration V4 của Bước 2 tạo `cdp_fields`, `profile_imports` và `profile_
 
 Khi phát hành, ghi đè graph chạy và sao chép điều kiện Segment cùng lịch trong một giao dịch. Khi còn lượt hoạt động, giữ cấu hình đang phát hành. Giữ ID và tên hoặc loại node cần hiển thị trong nhật ký runtime để đọc các lượt đã kết thúc sau khi graph bị thay hoặc node bị xóa.
 
-## Phase 05 · Runtime theo giờ
+## Phase 05 · Runtime
 
 | Bảng | Dữ liệu chính | Bất biến |
 | --- | --- | --- |

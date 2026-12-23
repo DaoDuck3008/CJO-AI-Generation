@@ -8,7 +8,7 @@ Phương án hiện tại gồm **Next.js + Spring Boot API/worker + MySQL + Ela
 | --- | --- |
 | MySQL | Lưu định nghĩa `cdp_fields`, metadata và kết quả từng dòng của đợt nạp, định nghĩa segment, template và phiên bản mẫu, connector, campaign, graph, danh sách ghi danh, tiến độ, tác vụ đến hạn, sự kiện, lần gửi và nhật ký. |
 | Elasticsearch | Kho chính của hồ sơ, đồng thời phục vụ tra cứu và lọc segment. Mapping theo kiểu của `cdp_fields`. |
-| Redis | Điều phối lượt quét lịch bằng khóa có thời hạn giữa các instance. |
+| Redis | Khóa có thời hạn theo từng Journey khi mở kỳ, để một instance đọc ES cho mỗi kỳ. |
 | R2 Standard | Bucket riêng tư giữ CSV gốc mặc định 30 ngày, cấu hình theo môi trường. Hồ sơ trong Elasticsearch và metadata đợt nạp trong MySQL vẫn được giữ khi CSV hết hạn. |
 | HTTPS công khai | URL để người thử mở link theo dõi và để nhà cung cấp gọi webhook. URL ổn định cho nghiệm thu. Có thể dùng tunnel khi thử local. |
 
@@ -41,12 +41,12 @@ Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến 
 
 - Phát hành thay cấu hình chạy trong cùng transaction kiểm tra trạng thái Journey và các lượt đang hoạt động. Dùng cùng khóa Journey khi chốt ghi danh và thay cấu hình. Kiểm tra dấu phát hành hiện hành sau truy vấn ES để từ chối kết quả từ cấu hình vừa bị thay.
 
-- Redis điều phối quét lịch. Dùng ràng buộc duy nhất trong MySQL theo hành trình và mốc lịch để lần quét lặp hoặc việc tiếp quản không tạo thêm lượt cho cùng kỳ.
+- Mọi instance cùng quét lịch. Instance giữ khóa Redis của Journey sẽ mở kỳ, rồi nhả khóa khi xong. Dùng ràng buộc duy nhất trong MySQL theo hành trình và mốc lịch để lần quét lặp hoặc việc tiếp quản không tạo thêm lượt cho cùng kỳ.
 - Worker nhận tác vụ trong transaction ngắn ở MySQL, ghi quyền xử lý có thời hạn và mã nhận việc. Dùng `FOR UPDATE SKIP LOCKED` trên các dòng tiến độ đến hạn. Gọi nhà cung cấp ngoài transaction nhận việc. Chỉ chấp nhận cập nhật của worker còn giữ đúng quyền. Khi quyền hết hạn, worker khác có thể tiếp quản tác vụ.
 - Ghi lần gửi và mã nhà cung cấp để đối soát. Dùng cùng khóa chống gửi trùng cho các lần thử nếu provider hỗ trợ. Với phản hồi không rõ, đối soát trước khi gửi lại. Xử lý webhook lặp dựa trên định danh sự kiện và ghi trạng thái có bằng chứng.
 - Kiểm thử với ít nhất hai instance: một kỳ chỉ tạo một lượt, có thể tiếp quản lượt quét khi instance giữ khóa dừng, worker khác khôi phục được tác vụ, và phản hồi không rõ không dẫn đến gửi lại mù.
 
-- Trong Phase 05, job đầu mỗi giờ xét kỳ Starter và chốt danh sách từ ES, rồi worker đọc bước đến hạn từ MySQL. Hạn chờ và nhánh lưu chung trên dòng tiến độ. Mỗi kỳ giữ bản sao graph. Retry lưu trực tiếp trong operation. Xem [mô hình thực thi Phase 05](plans/05-journey-runtime/00-execution-model.md).
+- Scheduler chạy mỗi phút, xét kỳ Starter và chốt danh sách từ ES. Worker là job riêng, chạy trên mọi instance và đọc bước đến hạn từ MySQL. Hạn chờ và nhánh lưu chung trên dòng tiến độ. Mỗi kỳ giữ bản sao graph. Retry lưu trực tiếp trong operation. Xem [mô hình thực thi Phase 05](plans/05-journey-runtime/00-execution-model.md).
 
 ## Tích hợp
 

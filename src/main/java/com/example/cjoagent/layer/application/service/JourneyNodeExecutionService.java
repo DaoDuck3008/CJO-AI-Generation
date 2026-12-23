@@ -34,7 +34,7 @@ public class JourneyNodeExecutionService {
     private final Clock clock;
 
     /** Điều phối một bước đã nhận, chỉ lưu kết quả nếu worker còn quyền. */
-    public void execute(NodeTask task, JourneyGraph graph) {
+    public StepOutcome execute(NodeTask task, JourneyGraph graph) {
         var node =
                 graph.nodes().stream()
                         .filter(item -> item.id().equals(task.nodeId()))
@@ -42,10 +42,10 @@ public class JourneyNodeExecutionService {
                         .orElseThrow();
         var now = clock.instant();
         if (!runtime.lockClaim(task, now)) {
-            return;
+            return StepOutcome.LOST_CLAIM;
         }
         try {
-            switch (node.configuration()) {
+            return switch (node.configuration()) {
                 case Scheduled ignored ->
                         advance(task, graph, JourneyGraph.NEXT, "STARTER_COMPLETED", null);
                 case Recurring ignored ->
@@ -56,35 +56,44 @@ public class JourneyNodeExecutionService {
                 case CheckCondition check -> condition(task, graph, check);
                 case CheckInteraction check -> interaction(task, graph, check);
                 case Send send -> send(task, graph, send);
-            }
+            };
         } catch (ProfileIndex.Unavailable ex) {
-            if (task.failureCount() >= retry.delays().size()) {
-                fail(task, "PROFILE_READ_RETRIES_EXHAUSTED");
-            } else {
-                var retryAt = clock.instant();
-                runtime.defer(
-                        task,
-                        retryAt.plus(retry.delays().get(task.failureCount())),
-                        retryAt,
-                        false,
-                        true);
-            }
+            return retryOrFail(task, "PROFILE_READ_RETRIES_EXHAUSTED", null);
         } catch (ProfileImports.Missing ex) {
-            fail(task, "PROFILE_NOT_FOUND");
+            return fail(task, "PROFILE_NOT_FOUND");
         } catch (JourneyRequestException | ProfileValues.Invalid ex) {
-            fail(task, "NODE_CONFIGURATION_INVALID", ex.getMessage());
+            return fail(task, "NODE_CONFIGURATION_INVALID", ex.getMessage());
         } catch (IllegalArgumentException ex) {
             // Thông điệp của thư viện có thể kèm giá trị hồ sơ nên chỉ ghi loại lỗi.
-            fail(task, "NODE_CONFIGURATION_INVALID", ex.getClass().getSimpleName());
+            return fail(task, "NODE_CONFIGURATION_INVALID", ex.getClass().getSimpleName());
         }
     }
 
-    private void wait(NodeTask task, JourneyGraph graph, Instant now, Instant until) {
-        if (!task.bypassWait() && task.waitStartedAt() == null && until.isAfter(now)) {
-            runtime.defer(task, until, now, true, false);
-            return;
+    /** Lỗi ngoài dự kiến theo cùng lịch thử lại, hết lượt thì chỉ kết thúc lượt của khách này. */
+    public StepOutcome retryUnexpected(NodeTask task, RuntimeException cause) {
+        return retryOrFail(task, "STEP_EXECUTION_FAILED", cause.getClass().getSimpleName());
+    }
+
+    private StepOutcome retryOrFail(NodeTask task, String reason, String detail) {
+        if (task.failureCount() >= retry.delays().size()) {
+            return fail(task, reason, detail);
         }
-        advance(
+        var now = clock.instant();
+        return deferred(
+                runtime.defer(
+                        task, now.plus(retry.delays().get(task.failureCount())), now, false, true),
+                StepOutcome.RETRYING);
+    }
+
+    private static StepOutcome deferred(boolean saved, StepOutcome outcome) {
+        return saved ? outcome : StepOutcome.LOST_CLAIM;
+    }
+
+    private StepOutcome wait(NodeTask task, JourneyGraph graph, Instant now, Instant until) {
+        if (!task.bypassWait() && task.waitStartedAt() == null && until.isAfter(now)) {
+            return deferred(runtime.defer(task, until, now, true, false), StepOutcome.WAITING);
+        }
+        return advance(
                 task,
                 graph,
                 JourneyGraph.NEXT,
@@ -105,7 +114,7 @@ public class JourneyNodeExecutionService {
                 .toInstant();
     }
 
-    private void condition(NodeTask task, JourneyGraph graph, CheckCondition check) {
+    private StepOutcome condition(NodeTask task, JourneyGraph graph, CheckCondition check) {
         var profile = index.find(task.profileId()).orElseThrow(ProfileImports.Missing::new);
         var fields =
                 profiles.fields().stream()
@@ -126,11 +135,10 @@ public class JourneyNodeExecutionService {
                             ? matches.allMatch(Boolean::booleanValue)
                             : matches.anyMatch(Boolean::booleanValue);
             if (matched) {
-                advance(task, graph, path.id().toString(), "CONDITION_MATCHED", null);
-                return;
+                return advance(task, graph, path.id().toString(), "CONDITION_MATCHED", null);
             }
         }
-        advance(task, graph, JourneyGraph.NOT_MATCHING, "NO_CONDITION_MATCH", null);
+        return advance(task, graph, JourneyGraph.NOT_MATCHING, "NO_CONDITION_MATCH", null);
     }
 
     private boolean matches(SegmentFilter.EncodedCondition condition, Object value) {
@@ -163,11 +171,11 @@ public class JourneyNodeExecutionService {
         return left.toString().compareTo(right.toString());
     }
 
-    private void interaction(NodeTask task, JourneyGraph graph, CheckInteraction check) {
+    private StepOutcome interaction(NodeTask task, JourneyGraph graph, CheckInteraction check) {
         var expected = check.sendStatus() == null ? null : check.sendStatus().name();
         var signal =
                 sending.signal(task, check.sourceSendNodeId(), check.eventType().name(), expected);
-        advance(
+        return advance(
                 task,
                 graph,
                 signal.matched() ? JourneyGraph.TRUE : JourneyGraph.FALSE,
@@ -175,7 +183,7 @@ public class JourneyNodeExecutionService {
                 signal.eventId());
     }
 
-    private void send(NodeTask task, JourneyGraph graph, Send config) {
+    private StepOutcome send(NodeTask task, JourneyGraph graph, Send config) {
         Prepared prepared = null;
         if (!sending.hasOperation(task.id())) {
             var template = channels.template(config.templateId(), config.templateVersion());
@@ -183,8 +191,7 @@ public class JourneyNodeExecutionService {
             var contact = template.channel() == ChannelResources.Channel.EMAIL ? "email" : "phone";
             var recipient = Objects.toString(profile.attributes().get(contact), "").strip();
             if (recipient.isBlank() || recipient.length() > 255) {
-                fail(task, "RECIPIENT_MISSING");
-                return;
+                return fail(task, "RECIPIENT_MISSING");
             }
             var preview =
                     channels.renderForProfile(
@@ -203,8 +210,7 @@ public class JourneyNodeExecutionService {
                                                             : ":INVALID"))
                             .collect(Collectors.joining(","));
             if (!issues.isEmpty()) {
-                fail(task, "TEMPLATE_VARIABLE_INVALID", issues);
-                return;
+                return fail(task, "TEMPLATE_VARIABLE_INVALID", issues);
             }
             List<TrackingLink> links = List.of();
             if (template.channel() == ChannelResources.Channel.EMAIL && tracking.enabled()) {
@@ -238,7 +244,7 @@ public class JourneyNodeExecutionService {
             }
             var responseAt = clock.instant();
             sending.record(result.attemptId(), response, responseAt);
-            switch (response.outcome()) {
+            return switch (response.outcome()) {
                 case ACCEPTED -> advance(task, graph, JourneyGraph.NEXT, "SEND_ACCEPTED", null);
                 case FAILED -> fail(task, "SEND_FAILED", null, result.attemptId(), response.code());
                 case UNKNOWN -> {
@@ -250,11 +256,18 @@ public class JourneyNodeExecutionService {
                             task.id(),
                             result.attemptId(),
                             response.code());
-                    runtime.defer(task, responseAt.plusSeconds(5), responseAt, false, false);
+                    yield deferred(
+                            runtime.defer(
+                                    task,
+                                    responseAt.plus(JourneySendRepositoryPort.UNCONFIRMED_RECHECK),
+                                    responseAt,
+                                    false,
+                                    false),
+                            StepOutcome.UNCONFIRMED);
                 }
                 case RETRY -> {
                     if (result.attemptNo() > retry.delays().size()) {
-                        fail(task, "SEND_FAILED", null, result.attemptId(), response.code());
+                        yield fail(task, "SEND_FAILED", null, result.attemptId(), response.code());
                     } else {
                         log.warn(
                                 "Send failed temporarily, will retry: journeyId={} runId={}"
@@ -264,29 +277,33 @@ public class JourneyNodeExecutionService {
                                 task.id(),
                                 result.attemptId(),
                                 response.code());
-                        runtime.defer(
-                                task,
-                                responseAt.plus(retry.delays().get(result.attemptNo() - 1)),
-                                responseAt,
-                                false,
-                                false);
+                        yield deferred(
+                                runtime.defer(
+                                        task,
+                                        responseAt.plus(retry.delays().get(result.attemptNo() - 1)),
+                                        responseAt,
+                                        false,
+                                        false),
+                                StepOutcome.RETRYING);
                     }
                 }
-            }
-            return;
+            };
         }
-        switch (result.action()) {
+        return switch (result.action()) {
             case COMPLETE -> advance(task, graph, JourneyGraph.NEXT, "SEND_ACCEPTED", null);
             case FAIL -> fail(task, "SEND_FAILED");
-            case WAIT -> runtime.defer(task, result.wakeAt(), clock.instant(), false, false);
-            case LOST_CLAIM -> {}
+            case WAIT ->
+                    deferred(
+                            runtime.defer(task, result.wakeAt(), clock.instant(), false, false),
+                            StepOutcome.UNCONFIRMED);
+            case LOST_CLAIM -> StepOutcome.LOST_CLAIM;
             case SEND ->
                     throw new IllegalStateException(
                             "Không cấp hai lần gửi trong cùng bước thực thi.");
-        }
+        };
     }
 
-    private void advance(
+    private StepOutcome advance(
             NodeTask task, JourneyGraph graph, String branch, String reason, String eventId) {
         var edge =
                 graph.edges().stream()
@@ -303,7 +320,10 @@ public class JourneyNodeExecutionService {
                                 .filter(node -> node.id().equals(edge.targetNodeId()))
                                 .findFirst()
                                 .orElseThrow();
-        runtime.finish(task, new NodeDecision(edge, next, reason, null, eventId), clock.instant());
+        return deferred(
+                runtime.finish(
+                        task, new NodeDecision(edge, next, reason, null, eventId), clock.instant()),
+                StepOutcome.ADVANCED);
     }
 
     /** Node thường không có cạnh ra là bước cuối. Cổng CHECK luôn phải khai báo đích. */
@@ -314,31 +334,34 @@ public class JourneyNodeExecutionService {
         return new JourneyGraph.Edge(task.nodeId(), branch, null, true);
     }
 
-    private void fail(NodeTask task, String reason) {
-        fail(task, reason, null);
+    private StepOutcome fail(NodeTask task, String reason) {
+        return fail(task, reason, null);
     }
 
-    private void fail(NodeTask task, String reason, String detail) {
-        fail(task, reason, detail, null, reason);
+    private StepOutcome fail(NodeTask task, String reason, String detail) {
+        return fail(task, reason, detail, null, reason);
     }
 
-    private void fail(NodeTask task, String reason, String detail, UUID attemptId, String code) {
+    private StepOutcome fail(
+            NodeTask task, String reason, String detail, UUID attemptId, String code) {
         var stored =
                 detail == null || detail.length() <= MAX_DETAIL
                         ? detail
                         : detail.substring(0, MAX_DETAIL);
-        if (runtime.finish(
+        if (!runtime.finish(
                 task, new NodeDecision(null, null, reason, stored, null), clock.instant())) {
-            log.error(
-                    "Step failed: journeyId={} runId={} taskId={} attemptId={} reason={}"
-                            + " detail={} code={}",
-                    task.journeyId(),
-                    task.runId(),
-                    task.id(),
-                    attemptId,
-                    reason,
-                    stored,
-                    code);
+            return StepOutcome.LOST_CLAIM;
         }
+        log.error(
+                "Step failed: journeyId={} runId={} taskId={} attemptId={} reason={}"
+                        + " detail={} code={}",
+                task.journeyId(),
+                task.runId(),
+                task.id(),
+                attemptId,
+                reason,
+                stored,
+                code);
+        return StepOutcome.FAILED;
     }
 }

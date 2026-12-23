@@ -169,6 +169,12 @@ public class JourneyManualExecutionService {
         if (job == null) {
             return;
         }
+        log.info(
+                "Manual execution started: executionId={} journeyId={} action={} scheduledAt={}",
+                job.id(),
+                job.journeyId(),
+                job.action(),
+                job.scheduledAt());
         try {
             if (!job.publicationId().equals(activePublication(job.journeyId(), false))) {
                 finish(job, "JOURNEY_CHANGED");
@@ -209,6 +215,12 @@ public class JourneyManualExecutionService {
                 error,
                 Timestamp.from(clock.instant()),
                 job.id().toString());
+        log.info(
+                "Manual execution finished: executionId={} journeyId={} state={} errorCode={}",
+                job.id(),
+                job.journeyId(),
+                error == null ? "COMPLETED" : "FAILED",
+                error);
     }
 
     private UUID activePublication(UUID journey, boolean lock) {

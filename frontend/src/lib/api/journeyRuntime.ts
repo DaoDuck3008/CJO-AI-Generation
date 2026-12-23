@@ -197,6 +197,7 @@ export const runtimeLabels: Record<string, string> = {
   TEMPLATE_VARIABLE_INVALID: "Thiếu hoặc sai biến mẫu",
   PROFILE_NOT_FOUND: "Không tìm thấy hồ sơ",
   PROFILE_READ_RETRIES_EXHAUSTED: "Đã hết lượt thử đọc hồ sơ",
+  STEP_EXECUTION_FAILED: "Lỗi hệ thống, đã hết lượt thử lại",
   NODE_CONFIGURATION_INVALID: "Cấu hình node có lỗi",
 };
 export function runtimeLabel(value?: string) {

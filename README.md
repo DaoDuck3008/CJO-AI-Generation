@@ -52,11 +52,13 @@ Root layout chấp nhận khác biệt thuộc tính trên thẻ `html` bằng `
 
 ### Chạy Journey giả lập
 
-Runtime bật sẵn qua `cjo.runtime.enabled`, cần MySQL, Elasticsearch và Redis đang chạy. Runtime xét các Journey ACTIVE đầu mỗi giờ. Worker xử lý các bước đến hạn trong cùng lượt quét. Ví dụ WAIT đến 09:12 sẽ được xử lý trong lượt 10:00. Xem trạng thái và timeline từ **Lịch sử kỳ chạy** trong Journey.
+Runtime bật sẵn qua `cjo.runtime.enabled`, cần MySQL, Elasticsearch và Redis đang chạy. Scheduler xét các Journey ACTIVE mỗi phút để mở kỳ đến hạn. Worker chạy riêng, nhận các bước đến hạn sau mỗi 5 giây. Ví dụ WAIT đến 09:12 sẽ được xử lý trong vài giây sau 09:12 nếu worker không bận. Xem trạng thái và timeline từ **Lịch sử kỳ chạy** trong Journey.
 
 Backend áp dụng Flyway V13 khi khởi động. Migration chuyển graph lịch sử, tiến độ và lần gửi sang schema mới rồi dọn các bảng runtime cũ. Khi cần thử trên DB khác, đổi `spring.datasource.url` trong `application-local.yml` trước khi chạy.
 
 ### Xem log
+
+Mỗi lượt quét ghi `Scan idle` hoặc `Scan finished`, mỗi kỳ mở ghi `Run opened` với số khách khớp, ghi danh và bỏ qua. Worker chỉ ghi `Worker finished` khi có xử lý. Cột `requestId` mang mã lượt dạng `scan-…`, `work-…`, `manual-…` hoặc `recover-…`, dùng để lọc log của một lượt.
 
 Log ghi ra console và `_local/logs/cjo.log` (UTF-8), tách file khi đạt 10 MB, giữ 14 ngày và tối đa 200 MB. Khi chạy nhiều instance trên một máy, đặt `logging.file.name` khác nhau.
 

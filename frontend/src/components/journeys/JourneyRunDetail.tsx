@@ -483,7 +483,7 @@ function Warnings({ queue }: { queue?: RunDetail["queue"] }) {
   if (!queue) return null;
   const items = [
     queue.overdue > 0 &&
-      `${queue.overdue} bước đã đến hạn, sẽ chạy ở lượt quét kế tiếp.`,
+      `${queue.overdue} bước đã đến hạn, đang chờ worker xử lý.`,
     queue.expiredLeases > 0 &&
       `${queue.expiredLeases} bước bị gián đoạn khi đang xử lý, hệ thống sẽ nhận lại.`,
     queue.unknownSends > 0 &&
