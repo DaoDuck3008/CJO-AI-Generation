@@ -119,7 +119,10 @@ public class JourneyDraftService {
         return new SaveResult(asDraft(saved, prepared), issues);
     }
 
-    /** Dùng lại bản nháp đang có hoặc tạo một bản nháp từ graph đã phát hành. */
+    /**
+     * Dùng lại bản nháp đang có hoặc tạo một bản nháp từ graph đã phát hành. Giữ nguyên revision vì nội
+     * dung chưa đổi và lần phát hành trước đã đổi số, nên bản nháp cũ không thể ghi đè.
+     */
     @Transactional
     public Journey.Draft openDraft(UUID id, String requestId) {
         var state = journeys.lock(id).orElseThrow(JourneyDraftService::missingJourney);
@@ -135,7 +138,9 @@ public class JourneyDraftService {
                 graphs.findGraph(id, JourneyGraph.Kind.PUBLISHED)
                         .orElseThrow(JourneyDraftService::missingDraft);
         var graph = draftGraph(published);
-        return asDraft(writeDraft(id, graph, AuditAction.DRAFT_OPENED, requestId), graph);
+        graphs.replaceGraph(id, JourneyGraph.Kind.DRAFT, graph);
+        journeys.appendDraftAudit(id, state.draftRevision(), AuditAction.DRAFT_OPENED, requestId);
+        return asDraft(state, graph);
     }
 
     private Journey writeDraft(UUID id, JourneyGraph graph, AuditAction action, String requestId) {

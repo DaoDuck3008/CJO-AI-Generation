@@ -31,7 +31,7 @@ Tất cả route bên dưới có tiền tố `/api/v1`.
 | `GET /campaigns/{id}/journeys` | Danh sách Journey theo Campaign, tìm theo tên, lọc theo chưa phát hành/đã phát hành, hiển thị cờ có bản nháp riêng, sắp xếp theo tên hoặc cập nhật gần nhất. |
 | `POST /journeys` | Nhận `id` do form sinh một lần, một trong `campaignId` hoặc `newCampaign: { name }`, `name` và `graph`. Tạo Campaign mới nếu có yêu cầu, Journey và graph trong một transaction. Response 201 kèm `Location`, Journey và bản nháp đã lưu. Nếu mất phản hồi, UI tra bằng ID vừa dùng trước khi thử lại. |
 | `GET /journeys/{id}`, `GET /journeys/{id}/draft` | Metadata Journey tách riêng để danh sách/chi tiết không phải tải graph. Graph bản nháp trả `{ journeyId, revision, graph, updatedAt }`. Bản nháp vắng trả mã lỗi riêng. |
-| `POST /journeys/{id}/draft/open` | Nếu đã có bản nháp thì trả bản đó cùng revision hiện tại. Nếu chỉ có graph chạy thì sao chép sang DRAFT và tăng revision một lần trong transaction có khóa Journey. Hai lần gọi song song nhận cùng bản nháp. |
+| `POST /journeys/{id}/draft/open` | Nếu đã có bản nháp thì trả bản đó cùng revision hiện tại. Nếu chỉ có graph chạy thì sao chép sang DRAFT trong transaction có khóa Journey và giữ nguyên revision. Hai lần gọi song song nhận cùng bản nháp. |
 | `PUT /journeys/{id}/draft` | Nhận `{ revision, graph }`. Khóa Journey, xác minh revision và bản nháp còn mở, validate, thay graph, tăng revision và ghi nhật ký cùng transaction. Trả dữ liệu đã lưu và `issues` cảnh báo. |
 
 - Dùng danh sách trả `{ items, page, pageSize, totalItems }`, mặc định trang đầu 20 dòng, chặn kích thước trang vượt giới hạn và cột sort lạ. Thực hiện tìm/lọc trước phân trang.
@@ -44,7 +44,7 @@ Tất cả route bên dưới có tiền tố `/api/v1`.
 
 - Danh sách nhận `q`, `page` bắt đầu từ 1 và `pageSize` từ 1 đến 100. Campaign nhận `sort=name_asc|name_desc`. Journey nhận `sort=updated_desc|name_asc|name_desc` và `published=true|false`; bỏ `published` để xem cả hai nhóm.
 - Metadata Journey trả `id`, `campaignId`, `name`, `status`, `hasDraft`, `hasPublished`, `draftRevision`, `createdAt`, `updatedAt`, `publishedAt`. Tạo Journey trả `{ journey, draft, issues }`. Tạo trùng ID trả `409 JOURNEY_ID_EXISTS`; frontend đọc lại theo ID để phục hồi sau khi mất phản hồi.
-- API bản nháp trả graph phẳng theo Bước 1 và danh sách `issues`. Revision bắt đầu từ 1 sau khi tạo. Lần mở lại một bản nháp đang có không tăng revision.
+- API bản nháp trả graph phẳng theo Bước 1 và danh sách `issues`. Revision bắt đầu từ 1 sau khi tạo. Mỗi lần lưu và mỗi lần phát hành tăng 1. Mở bản nháp, kể cả tạo mới từ bản đã phát hành, không tăng revision (người dùng chốt ngày 23/12/2026).
 - `POST /api/v1/journey-graphs/resolve-time` trả `{ utcIso, offset }`. Giờ bị lặp trả `422 LOCAL_TIME_AMBIGUOUS` với `availableOffsets`, giờ bị bỏ qua do đổi DST trả `422 LOCAL_TIME_NOT_FOUND`. Timestamp trả về dưới dạng chuỗi ISO UTC.
 
 ## Frontend

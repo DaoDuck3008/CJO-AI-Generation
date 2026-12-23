@@ -129,7 +129,7 @@ public class MySqlJourneyRepository implements JourneyRepositoryPort {
                 now);
     }
 
-    /** Tăng revision trên cùng Journey để dấu sửa không bị dùng lại khi mở bản nháp mới. */
+    /** Tăng revision sau khi nội dung bản nháp đổi. Lần phát hành tự tăng riêng. */
     @Override
     public Journey advanceDraftRevision(UUID id) {
         jdbc.update(
