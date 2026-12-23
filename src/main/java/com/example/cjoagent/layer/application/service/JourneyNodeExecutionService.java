@@ -34,7 +34,7 @@ public class JourneyNodeExecutionService {
     private final Clock clock;
 
     /** Điều phối một bước đã nhận, chỉ lưu kết quả nếu worker còn quyền. */
-    public void execute(NodeTask task, JourneyGraph graph, boolean bypassWait) {
+    public void execute(NodeTask task, JourneyGraph graph) {
         var node =
                 graph.nodes().stream()
                         .filter(item -> item.id().equals(task.nodeId()))
@@ -51,13 +51,8 @@ public class JourneyNodeExecutionService {
                 case Recurring ignored ->
                         advance(task, graph, JourneyGraph.NEXT, "STARTER_COMPLETED", null);
                 case WaitDuration wait ->
-                        wait(
-                                task,
-                                graph,
-                                now,
-                                duration(wait, now, graph.metadata().timeZone()),
-                                bypassWait);
-                case WaitUntilTime wait -> wait(task, graph, now, wait.untilAt(), bypassWait);
+                        wait(task, graph, now, duration(wait, now, graph.metadata().timeZone()));
+                case WaitUntilTime wait -> wait(task, graph, now, wait.untilAt());
                 case CheckCondition check -> condition(task, graph, check);
                 case CheckInteraction check -> interaction(task, graph, check);
                 case Send send -> send(task, graph, send);
@@ -84,9 +79,8 @@ public class JourneyNodeExecutionService {
         }
     }
 
-    private void wait(
-            NodeTask task, JourneyGraph graph, Instant now, Instant until, boolean bypassWait) {
-        if (!bypassWait && task.waitStartedAt() == null && until.isAfter(now)) {
+    private void wait(NodeTask task, JourneyGraph graph, Instant now, Instant until) {
+        if (!task.bypassWait() && task.waitStartedAt() == null && until.isAfter(now)) {
             runtime.defer(task, until, now, true, false);
             return;
         }
@@ -94,7 +88,7 @@ public class JourneyNodeExecutionService {
                 task,
                 graph,
                 JourneyGraph.NEXT,
-                bypassWait ? "WAIT_BYPASSED" : "WAIT_COMPLETED",
+                task.bypassWait() ? "WAIT_BYPASSED" : "WAIT_COMPLETED",
                 null);
     }
 

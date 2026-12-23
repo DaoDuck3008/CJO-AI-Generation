@@ -127,7 +127,8 @@ export function useJourneyRuntime(id: string) {
     refetchInterval: (query) =>
       busy(query.state.data?.state ?? observed?.state) ? 1000 : false,
   });
-  const execution = poll.data ?? observed;
+  // Khi view báo xong trước, poll bị tắt và giữ mãi trạng thái RUNNING đã lưu.
+  const execution = busy(observed?.state) ? (poll.data ?? observed) : observed;
   const finished = execution?.finishedAt;
   useEffect(() => {
     if (!finished) return;
@@ -152,8 +153,8 @@ export function useJourneyRuntime(id: string) {
         title: `${label}?`,
         message:
           current.action === "START"
-            ? `Mở kỳ ${runtimeMinute(current.scheduledAt)} và chạy qua các bước chờ. Việc gửi tin có thể diễn ra ngay.`
-            : `Cho ${current.waiting} khách đang chờ đi tiếp mà không đợi đến hạn. Hệ thống có thể gửi tin ngay.`,
+            ? `Mở kỳ ${runtimeMinute(current.scheduledAt)} ngay bây giờ. Tin ở trước bước chờ đầu tiên được gửi luôn, sau đó khách dừng ở bước chờ.`
+            : `Cho ${current.waiting} khách đang chờ qua bước chờ hiện tại. Hệ thống có thể gửi tin ngay, rồi khách dừng ở bước chờ kế tiếp nếu có.`,
         status: "alert",
         confirmLabel: label,
       })
@@ -241,6 +242,13 @@ export function useJourneyRuntime(id: string) {
         >
           <CalendarClock size={13} aria-hidden="true" />
           Kỳ {runtimeMinute(current.scheduledAt)}
+        </span>
+      )}
+      {!running && current && !current.available && (
+        <span>
+          {current.action === "START"
+            ? "Không còn kỳ nào để mở. Đặt giờ bắt đầu mới rồi phát hành lại."
+            : current.waiting === 0 && "Không có khách đang chờ"}
         </span>
       )}
       {execution?.runId && (

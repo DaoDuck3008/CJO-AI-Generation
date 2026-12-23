@@ -85,5 +85,5 @@ Không phát hành được thường do:
 - **Tạm dừng**: ngừng ghi danh và ngừng bước mới, khách giữ nguyên tiến độ.
 - **Bật lại**: cho chạy tiếp.
 - **Dừng hẳn**: kết thúc các lượt đang chạy, không chạy tiếp được.
-- **Bắt đầu ngay** hoặc **Cho khách qua chờ**: chạy sớm, có thể gửi tin ngay. Chỉ hiện khi bộ thực thi đang bật.
+- **Bắt đầu ngay**: mở kỳ sớm, gửi các tin trước bước chờ đầu tiên rồi dừng ở bước chờ. **Cho khách qua chờ**: mỗi lần bấm cho khách qua bước chờ hiện tại và chạy tới bước chờ kế tiếp. Cả hai có thể gửi tin ngay. Chỉ hiện khi bộ thực thi đang bật.
 - **Lịch sử kỳ chạy**: xem từng kỳ, bao nhiêu khách đang chạy, hoàn tất, lỗi.

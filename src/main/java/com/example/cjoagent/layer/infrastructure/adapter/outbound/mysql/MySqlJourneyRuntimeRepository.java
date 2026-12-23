@@ -247,7 +247,10 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                 .findFirst();
     }
 
-    /** Nhận một bước đủ điều kiện, giữ nguyên trạng thái nghiệp vụ khi cấp lease. */
+    /**
+     * Nhận một bước đủ điều kiện, giữ nguyên trạng thái nghiệp vụ khi cấp lease. Lần tiếp tục chỉ cho
+     * qua bước chờ có trước khi bấm, bước chờ khách vừa tới vẫn tính đủ thời gian.
+     */
     @Override
     @Transactional
     public Optional<NodeTask> claim(
@@ -256,14 +259,17 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
         var rows =
                 jdbc.query(
                         """
-                        SELECT p.*,r.journey_id FROM journey_node_profile_status p JOIN journey_runs r ON r.id=p.journey_run_id
+                        SELECT p.*,r.journey_id,passed.id IS NOT NULL AS bypass_wait
+                        FROM journey_node_profile_status p JOIN journey_runs r ON r.id=p.journey_run_id
                         JOIN journeys j ON j.id=r.journey_id
+                        LEFT JOIN journey_manual_executions passed ON passed.id=? AND passed.action='CONTINUE'
+                            AND p.node_type IN ('WAIT_DURATION','WAIT_UNTIL_TIME') AND p.created_at<passed.started_at
                         WHERE j.status='ACTIVE' AND p.status='NOT_SENT' AND (p.lease_until IS NULL OR p.lease_until<=?)
                             AND ((? IS NULL AND NOT EXISTS(SELECT 1 FROM journey_manual_executions e
                                   WHERE e.journey_id=j.id AND e.state IN ('QUEUED','RUNNING')))
                               OR (p.journey_run_id=? AND EXISTS(SELECT 1 FROM journey_manual_executions e
                                   WHERE e.id=? AND e.journey_run_id=p.journey_run_id AND e.state='RUNNING')))
-                            AND ((? IS NOT NULL AND p.node_type IN ('WAIT_DURATION','WAIT_UNTIL_TIME'))
+                            AND (passed.id IS NOT NULL
                               OR ((p.due_at<=? OR p.due_at=p.created_at) AND p.due_at<=?))
                             AND NOT EXISTS(SELECT 1 FROM journey_node_profile_status x
                                 WHERE x.enrollment_id=p.enrollment_id AND x.step_no>p.step_no)
@@ -281,11 +287,12 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
                                         r.getString("profile_id"),
                                         instant(r, "wait_started_at"),
                                         r.getInt("failure_count"),
-                                        executionId),
+                                        executionId,
+                                        r.getBoolean("bypass_wait")),
+                        asString(executionId),
                         Timestamp.from(now),
                         asString(runId),
                         asString(runId),
-                        asString(executionId),
                         asString(executionId),
                         Timestamp.from(dueCutoff),
                         Timestamp.from(now));

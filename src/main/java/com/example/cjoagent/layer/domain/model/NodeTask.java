@@ -3,6 +3,9 @@ package com.example.cjoagent.layer.domain.model;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * @param bypassWait khách đang đứng ở bước chờ này khi người vận hành bấm cho qua
+ */
 public record NodeTask(
         UUID id,
         UUID journeyId,
@@ -14,4 +17,5 @@ public record NodeTask(
         String profileId,
         Instant waitStartedAt,
         int failureCount,
-        UUID executionId) {}
+        UUID executionId,
+        boolean bypassWait) {}

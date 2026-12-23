@@ -48,7 +48,7 @@ public class JourneyWorkerService {
             }
             var task = claimed.get();
             try {
-                execution.execute(task, runtime.graph(task.runId()), executionId != null);
+                execution.execute(task, runtime.graph(task.runId()));
             } catch (RuntimeException ex) {
                 if (executionId != null) {
                     throw ex;

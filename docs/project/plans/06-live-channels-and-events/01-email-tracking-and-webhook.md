@@ -155,7 +155,7 @@ Mục 4 cần API key, webhook secret, URL công khai và sự cho phép của n
 
 - Phiên bản 1 của mẫu demo không có nút. Journey ghim phiên bản này và kiểm tra `CLICKED` cần chọn phiên bản 2 trước khi phát hành lại. Journey đang phát hành vẫn chạy.
 - Khi MySQL tắt, webhook trả 503 sau khoảng 30 giây do thời gian chờ kết nối, sát hạn 30 giây của Resend. Dù hết hạn hay nhận 503, Resend đều gửi lại.
-- Thao tác chạy sớm đi qua cả node chờ lẫn node kiểm tra trong một lượt, nên không có thời gian để bấm nút. Để thử nút, cho kỳ chạy theo lịch, bấm khi khách đang ở node chờ rồi dùng thao tác tiếp tục.
+- Để thử nút, dùng **Bắt đầu ngay**, bấm nút trong email khi khách đang ở node chờ rồi dùng **Cho khách qua chờ**.
 
 ## Thứ tự và phụ thuộc
 
