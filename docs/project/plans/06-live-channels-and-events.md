@@ -1,6 +1,6 @@
 # 06. Gửi Email/ZNS và nhận sự kiện thật
 
-**Trạng thái — Đang thực hiện.** Đã thêm sender Resend, còn nghiệm thu giao tin thật và tích hợp webhook. Hợp đồng sender/attempt/event từ phase 05, resource từ phase 03. Có thể làm kết nối và kiểm thử hợp đồng song song. Nghiệm thu thật phụ thuộc quyền gửi, template và người thử được phép nhận.
+**Trạng thái — Đang thực hiện.** Đã thêm sender Resend, đã có webhook Resend, còn nghiệm thu giao tin thật. Hợp đồng sender/attempt/event từ phase 05, resource từ phase 03. Có thể làm kết nối và kiểm thử hợp đồng song song. Nghiệm thu thật phụ thuộc quyền gửi, template và người thử được phép nhận.
 
 1. Chốt Email provider theo tài nguyên thực tế. Ưu tiên Resend nếu tên miền xác thực và thử được nhiều hộp thư. Dùng Brevo dự phòng. Tích hợp gửi email có biến và phản hồi trạng thái. Lưu ID provider và đối chiếu với attempt nội bộ.
 2. Tích hợp Zalo trực tiếp theo hợp đồng đã kiểm tra. Dùng template đã duyệt, kiểm tra tham số và số thử trước khi gửi. Lưu ID tin nhắn và lấy trạng thái bằng webhook hoặc truy vấn theo khả năng tài khoản/provider.

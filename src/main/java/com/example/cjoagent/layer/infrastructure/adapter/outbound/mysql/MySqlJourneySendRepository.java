@@ -234,6 +234,43 @@ public class MySqlJourneySendRepository implements JourneySendRepositoryPort {
                 Timestamp.from(now));
     }
 
+    /** Chỉ lần gọi còn IN_FLIGHT hoặc UNKNOWN đổi trạng thái, nên webhook lặp hay trễ vô hại. */
+    @Override
+    @Transactional
+    public boolean recordDelivery(UUID operation, DeliveryEvent event, Instant now) {
+        var op = load("id", operation);
+        if (op == null) {
+            return false;
+        }
+        if (event.type() != null) {
+            jdbc.update(
+                    """
+                    INSERT INTO journey_events
+                        (id,enrollment_id,operation_id,source,source_event_id,event_type,occurred_at,received_at)
+                    SELECT ?,p.enrollment_id,o.id,'RESEND',?,?,?,? FROM send_operations o
+                    JOIN journey_node_profile_status p ON p.id=o.task_id WHERE o.id=?
+                    ON DUPLICATE KEY UPDATE id=journey_events.id
+                    """,
+                    UUID.randomUUID().toString(),
+                    event.sourceEventId(),
+                    event.type(),
+                    Timestamp.from(event.occurredAt()),
+                    Timestamp.from(now),
+                    operation.toString());
+        }
+        if (event.outcome() != null && List.of("IN_FLIGHT", "UNKNOWN").contains(op.state())) {
+            var code =
+                    event.outcome() == Outcome.ACCEPTED ? "RESEND_ACCEPTED" : "RESEND_SEND_FAILED";
+            record(
+                    op,
+                    UUID.fromString(last(op).path("id").asText()),
+                    new JourneyChannelSenderPort.Result(
+                            event.outcome(), event.providerRequestId(), code),
+                    now);
+        }
+        return true;
+    }
+
     @Override
     @Transactional
     public UUID testEvent(

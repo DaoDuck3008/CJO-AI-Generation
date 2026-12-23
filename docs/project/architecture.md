@@ -51,7 +51,7 @@ Xem [schema logic MySQL](mysql-schema.md) cho quan hệ, khóa và bất biến 
 ## Tích hợp
 
 - **DeepSeek.** Trợ lý dùng chung toàn hệ thống và có thể làm việc với nhiều Journey trong một cuộc hội thoại. Dùng API Chat Completions và Spring RestClient. Backend khai báo `tools`, nhận `tool_calls`, kiểm tra quyền và tham số, gọi service Java đã đăng ký, nối message `tool` với `tool_call_id` tương ứng và gửi tiếp lịch sử trong request mới. Giới hạn số lượt và thời gian. Tách bản đề xuất của AI khỏi bản nháp được người dùng áp dụng và cấu hình đang phát hành.
-- **Email.** Dùng API gửi và webhook. Ưu tiên Resend Free nếu dùng được tên miền đã xác thực, giữ Brevo Free làm phương án dự phòng. Ứng dụng ghi sự kiện mở thư và bấm nút từ ảnh và link theo dõi của mình. Các đường dẫn công khai chạy ở cổng riêng (mặc định 8086), API quản trị không phục vụ trên cổng này.
+- **Email.** Dùng API gửi và webhook. Ưu tiên Resend Free nếu dùng được tên miền đã xác thực, giữ Brevo Free làm phương án dự phòng. Ứng dụng ghi sự kiện mở thư và bấm nút từ ảnh và link theo dõi của mình. Webhook Resend xác thực bằng chữ ký Svix, cập nhật trạng thái giao tin và đối soát lần gửi chưa rõ kết quả. Các đường dẫn công khai chạy ở cổng riêng (mặc định 8086), API quản trị không phục vụ trên cổng này.
 - **ZNS.** Chọn tích hợp trực tiếp Zalo. Cần quyền OA và ứng dụng, credential, template đã duyệt và người nhận thử đủ điều kiện. Kiểm tra hợp đồng API và cách nhận hoặc truy vấn trạng thái trước khi triển khai.
 
 ## Đối chiếu source

@@ -42,7 +42,7 @@ public class PublicEndpointConfiguration {
 
     static final class PublicPortFilter extends OncePerRequestFilter {
         /** So trên URI gốc để đường dẫn mã hóa hoặc chứa ".." không lọt qua. */
-        private static final Pattern ALLOWED = Pattern.compile("/[ot]/[A-Za-z0-9_-]{1,64}");
+        private static final Pattern TRACKING = Pattern.compile("/[ot]/[A-Za-z0-9_-]{1,64}");
 
         private final int port;
 
@@ -54,14 +54,19 @@ public class PublicEndpointConfiguration {
         protected void doFilterInternal(
                 HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
-            if (request.getLocalPort() == port
-                    && !(ALLOWED.matcher(request.getRequestURI()).matches()
-                            && ("GET".equals(request.getMethod())
-                                    || "HEAD".equals(request.getMethod())))) {
+            if (request.getLocalPort() == port && !allowed(request)) {
                 response.setStatus(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
             chain.doFilter(request, response);
+        }
+
+        private static boolean allowed(HttpServletRequest request) {
+            return switch (request.getMethod()) {
+                case "GET", "HEAD" -> TRACKING.matcher(request.getRequestURI()).matches();
+                case "POST" -> "/webhooks/resend".equals(request.getRequestURI());
+                default -> false;
+            };
         }
     }
 }

@@ -40,6 +40,17 @@ public interface JourneySendRepositoryPort {
         }
     }
 
+    /**
+     * @param type loại lưu vào journey_events, null khi chỉ dùng để đối soát
+     * @param outcome kết quả đối soát, null khi sự kiện không cho biết lần gửi thành hay lỗi
+     */
+    record DeliveryEvent(
+            String sourceEventId,
+            String type,
+            Outcome outcome,
+            String providerRequestId,
+            Instant occurredAt) {}
+
     record Signal(String eventId, boolean matched) {}
 
     boolean hasOperation(UUID task);
@@ -52,6 +63,9 @@ public interface JourneySendRepositoryPort {
 
     /** Ghi sự kiện của khách theo token và trả link đã lưu. Token lạ trả rỗng. */
     Optional<TrackingLink> track(String token, TrackingLink.Kind kind, Instant now);
+
+    /** Ghi trạng thái giao tin và đối soát lần gửi chưa rõ kết quả. Lần gửi lạ trả false. */
+    boolean recordDelivery(UUID operation, DeliveryEvent event, Instant now);
 
     UUID testEvent(
             UUID journey,

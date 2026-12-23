@@ -1,6 +1,6 @@
 # 06.1. Theo dõi mở thư, bấm nút và trạng thái giao Email
 
-**Trạng thái: Đang thực hiện.** Cụ thể hóa bước 3 và 4 của [Phase 06](../06-live-channels-and-events.md) cho kênh Email. Người dùng đã chốt hai loại sự kiện `VIEWED` và `CLICKED` ngày 22/12/2026. Bước 1–4 và 6 đã triển khai, xem [kết quả](#kết-quả-triển-khai).
+**Trạng thái: Đang thực hiện.** Cụ thể hóa bước 3 và 4 của [Phase 06](../06-live-channels-and-events.md) cho kênh Email. Người dùng đã chốt hai loại sự kiện `VIEWED` và `CLICKED` ngày 22/12/2026. Bước 1–6 đã triển khai, còn nghiệm thu với email thật (bước 7), xem [kết quả](#kết-quả-triển-khai).
 
 ## Mục tiêu
 
@@ -97,7 +97,7 @@ Mỗi lần gửi chỉ lưu lần mở và lần bấm đầu tiên, đủ cho 
 
 ### 5. Webhook Resend
 
-- `POST /webhooks/resend`, đọc raw body và giới hạn kích thước. Secret lấy từ `RESEND_WEBHOOK_SECRET`. Khi thiếu secret, từ chối mọi request.
+- `POST /webhooks/resend`, đọc raw body và giới hạn kích thước. Secret lấy từ biến môi trường `RESEND_WEBHOOK_SECRET` hoặc `resend.webhook` trong file cấu hình local. Khi thiếu secret, từ chối mọi request.
 - Xác thực chữ ký theo Svix: HMAC-SHA256 trên `id.timestamp.body`, khóa là phần base64 sau `whsec_`, so khớp hằng thời gian với từng chữ ký `v1`. Chấp nhận lệch giờ tối đa 5 phút, đây là mức CJO tự chọn vì tài liệu không nêu con số.
 - `ResendEmailSender` thêm tag `operation_id` bằng `idempotencyKey`, vốn trùng ID operation.
 - Trả 401 khi chữ ký sai, 5xx khi lưu lỗi để Resend gửi lại, 2xx cho sự kiện trùng, không hỗ trợ hoặc không thuộc môi trường này.
@@ -127,7 +127,7 @@ Mục 4 cần API key, webhook secret, URL công khai và sự cho phép của n
 
 - V25 đổi tên sự kiện trong dữ liệu cũ, V26 tạo `tracking_links`.
 - `EmailTracking` gắn ảnh và nút. `JourneyGraphValidator` báo `TRACKING_BUTTON_REQUIRED` và `TRACKING_URL_REQUIRED`: cảnh báo ở bản nháp, chặn khi phát hành.
-- `EmailTrackingController` nhận `/o/{token}` và `/t/{token}`. `PublicEndpointConfiguration` mở cổng công khai và chỉ cho hai đường dẫn này đi qua. Khi làm webhook cần thêm `/webhooks/resend` vào danh sách.
+- `EmailTrackingController` nhận `/o/{token}` và `/t/{token}`. `PublicEndpointConfiguration` mở cổng công khai và chỉ cho hai đường dẫn này đi qua.
 - `track` khóa dòng `send_operations` trước khi ghi, vì nhiều request mở cùng link đồng thời từng gây deadlock trong lần thử đầu.
 - Cấu hình: `CJO_PUBLIC_BASE_URL` (trống thì không gắn theo dõi) và `CJO_PUBLIC_PORT` (mặc định 8086).
 
@@ -140,11 +140,21 @@ Mục 4 cần API key, webhook secret, URL công khai và sự cho phép của n
 - `R__seed_tracking_buttons.sql` thêm phiên bản 2 có nút cho hai mẫu Email demo còn ở phiên bản 1 và chưa sửa. Nút **Xem lịch** dùng tạm `https://example.com/`.
 - Đã thử trên trình duyệt: chèn nút, báo lỗi trang đích và nội dung xem trước, không lưu mẫu. Đã thử seed trên DB mới, chạy lặp và mẫu đã sửa. Kịch bản bước 1–4 chạy lại đạt.
 
-**Chưa kiểm chứng:** build frontend (bỏ qua vì chạy quá lâu), nhãn nguồn trên màn tiến độ khách, email thật, tunnel và gửi lại sau lỗi tạm thời.
+**Bước 5 (23/12/2026):**
+
+- `ResendWebhook` kiểm chữ ký và phân loại sự kiện, `ResendWebhookController` nhận `POST /webhooks/resend` trên cổng công khai, tối đa 256 KB. `recordDelivery` ghi sự kiện và đối soát trong một transaction, có khóa dòng `send_operations`.
+- Mã trả về: 204 khi xong hoặc bỏ qua, 401 khi chữ ký sai hay thiếu secret, 400 khi body đã ký không phải JSON, 413 khi quá lớn, 503 khi chưa lưu được.
+- `email.sent` chỉ dùng để đối soát, không tạo dòng trong `journey_events`. `email.failed` lưu thành `SEND_FAILED`.
+- `ResendEmailSender` gắn tag `operation_id`. Tài liệu Resend cho phép chữ cái ASCII, số, `_`, `-` và tối đa 256 ký tự, nên UUID hợp lệ.
+- Tiến độ khách có nhãn cho các trạng thái giao tin mới.
+- Đã thử: `mvn clean verify`, typecheck frontend, vector mẫu của Svix, request tự ký qua HTTP trên DB thử (body bị sửa, lệch giờ, lặp và đồng thời, sai thứ tự, lần gửi lạ, DB tắt) và tag gửi tới máy chủ Resend giả. Kịch bản bước 1–4 chạy lại đạt.
+
+**Chưa kiểm chứng:** build frontend (bỏ qua vì chạy quá lâu), nhãn nguồn và nhãn giao tin trên màn tiến độ khách, webhook do Resend gọi, email thật, tunnel và gửi lại sau lỗi tạm thời.
 
 **Lưu ý khi dùng:**
 
 - Phiên bản 1 của mẫu demo không có nút. Journey ghim phiên bản này và kiểm tra `CLICKED` cần chọn phiên bản 2 trước khi phát hành lại. Journey đang phát hành vẫn chạy.
+- Khi MySQL tắt, webhook trả 503 sau khoảng 30 giây do thời gian chờ kết nối, sát hạn 30 giây của Resend. Dù hết hạn hay nhận 503, Resend đều gửi lại.
 - Thao tác chạy sớm đi qua cả node chờ lẫn node kiểm tra trong một lượt, nên không có thời gian để bấm nút. Để thử nút, cho kỳ chạy theo lịch, bấm khi khách đang ở node chờ rồi dùng thao tác tiếp tục.
 
 ## Thứ tự và phụ thuộc
@@ -171,4 +181,4 @@ Bước 1 → 2 → 3 → 4 là phần tối thiểu để `VIEWED` và `CLICKED
 
 Đọc ngày 22/12/2026: [loại sự kiện](https://resend.com/docs/webhooks/event-types) · [payload](https://resend.com/docs/webhooks/emails/delivered) · [gửi lại webhook](https://resend.com/docs/webhooks/retries-and-replays) · [xác thực](https://resend.com/docs/webhooks/verify-webhooks-requests) · [thuật toán ký Svix](https://docs.svix.com/receiving/verifying-payloads/how-manual) · [theo dõi mở và click của Resend](https://resend.com/docs/dashboard/domains/tracking).
 
-Tài liệu đã đọc không nêu bảo đảm thứ tự sự kiện, nên thiết kế không phụ thuộc thứ tự. Giới hạn ký tự của tag và hành vi `Idempotency-Key` khi payload đổi cần kiểm tra lại lúc triển khai.
+Tài liệu đã đọc không nêu bảo đảm thứ tự sự kiện, nên thiết kế không phụ thuộc thứ tự. Đọc ngày 23/12/2026: [giới hạn của tag](https://resend.com/docs/api-reference/emails/send-email) · [`Idempotency-Key`](https://resend.com/docs/dashboard/emails/idempotency-keys), Resend trả 409 khi payload đổi dưới cùng khóa.

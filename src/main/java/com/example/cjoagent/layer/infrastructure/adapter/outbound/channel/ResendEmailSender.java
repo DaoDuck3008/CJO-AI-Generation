@@ -15,6 +15,7 @@ import com.example.cjoagent.layer.application.port.outbound.JourneyChannelSender
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.Message;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.Outcome;
 import com.example.cjoagent.layer.application.service.JourneyEmailSettings;
+import com.example.cjoagent.layer.application.service.ResendWebhook;
 import com.fasterxml.jackson.databind.JsonNode;
 
 @Component
@@ -78,7 +79,14 @@ public class ResendEmailSender {
                         "subject",
                         subject,
                         "html",
-                        html);
+                        html,
+                        "tags",
+                        List.of(
+                                Map.of(
+                                        "name",
+                                        ResendWebhook.OPERATION_TAG,
+                                        "value",
+                                        message.idempotencyKey().toString())));
         var token = apiKey.strip();
         try {
             var response =

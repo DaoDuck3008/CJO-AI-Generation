@@ -58,6 +58,8 @@ Backend áp dụng Flyway V13 khi khởi động. Migration chuyển graph lịc
 
 Đặt `CJO_PUBLIC_BASE_URL` để gắn ảnh và nút theo dõi vào email. Để trống thì email được gửi nguyên bản. Khi thử trên máy với kết nối giả lập, dùng `http://127.0.0.1:8086`. Khi gửi thật, dùng URL HTTPS của tunnel trỏ vào cổng 8086. Không trỏ tunnel vào cổng 8085 vì API quản trị không có đăng nhập. Khi chạy nhiều instance trên một máy, đặt `CJO_PUBLIC_PORT` khác nhau.
 
+Để nhận trạng thái giao tin, khai báo `<URL công khai>/webhooks/resend` trên trang Webhooks của Resend, chọn các sự kiện `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` và `email.suppressed`. Đặt secret `whsec_...` vào `RESEND_WEBHOOK_SECRET` hoặc `resend.webhook` trong `application-local.yml`. Thiếu secret thì mọi webhook bị từ chối.
+
 Dùng **Chèn nút theo dõi** trong trình soạn mẫu Email, hoặc tự đánh dấu tối đa một nút trong HTML, ví dụ `<a data-cjo-track href="https://...">Xác nhận lịch</a>`. Bỏ `href` để hiện trang "Đã xác nhận" của CJO.
 
 ### Nhập hồ sơ
