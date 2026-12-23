@@ -63,43 +63,9 @@ Compose đã khởi động cả ba dịch vụ trong project thử với cổng
 
 Flyway vẫn cảnh báo phiên bản thư viện hiện tại chưa được nhà cung cấp kiểm chứng với MySQL 8.4. Các lần kiểm thử local trên MySQL 8.4.13 đều đạt. Tài khoản gửi, mẫu duyệt và URL công khai vẫn cần bằng chứng tại các phase sử dụng.
 
-## Chạy lại smoke test MySQL
+## Smoke test MySQL
 
-Dùng JDK 21 và project Compose riêng. Test chỉ khởi động khi `CJO_DB_NAME` có tiền tố `cjo_phase02_` và luôn kết nối qua địa chỉ local. Bộ sinh bản nháp trong test trả dữ liệu mẫu.
-
-```powershell
-$env:CJO_DB_NAME = 'cjo_phase02_smoke'
-$env:CJO_DB_PORT = '33316'
-$env:CJO_DB_USERNAME = 'cjo_phase02'
-$env:CJO_DB_PASSWORD = 'phase02-local-test'
-$smokeProject = "cjo-phase02-smoke-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
-docker compose -p $smokeProject up -d --wait mysql
-mvn '-Dtest=MySqlSmokeTest' test
-```
-
-Để tái hiện schema lịch sử, dùng volume thử trống riêng ở cổng `33317`. Bước nạp dữ liệu chạy một lần trước khi khởi động Spring.
-
-```powershell
-$env:CJO_DB_NAME = 'cjo_phase02_legacy'
-$env:CJO_DB_PORT = '33317'
-$legacyProject = "cjo-phase02-legacy-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
-docker compose -p $legacyProject up -d --wait mysql
-$legacySchema = git show ea1e485:src/main/resources/schema.sql
-if ($LASTEXITCODE -ne 0) { throw 'Thiếu schema lịch sử trong Git' }
-$legacyRows = Get-Content -Raw -Encoding UTF8 src/test/resources/mysql/legacy-poc-data.sql
-($legacySchema -join [Environment]::NewLine) + [Environment]::NewLine + $legacyRows |
-    docker compose -p $legacyProject exec -T -e "MYSQL_PWD=$env:CJO_DB_PASSWORD" mysql mysql --default-character-set=utf8mb4 -u $env:CJO_DB_USERNAME $env:CJO_DB_NAME
-if ($LASTEXITCODE -ne 0) { throw 'Nạp schema hoặc fixture thất bại' }
-$env:CJO_DB_BASELINE_EXISTING = 'true'
-try {
-    mvn '-Dtest=MySqlSmokeTest' test
-} finally {
-    Remove-Item Env:CJO_DB_BASELINE_EXISTING
-}
-mvn '-Dtest=MySqlSmokeTest#migratesHistoricalPocSchemaAndPreservesLegacyRows' test
-```
-
-Dùng `docker compose -p $smokeProject down` và `docker compose -p $legacyProject down` sau khi thu kết quả để dọn container và network của hai project thử.
+Các ca `MySqlSmokeTest` đã gỡ khỏi repo và cấu hình không còn đọc biến `CJO_*`, nên không chạy lại được bằng lệnh cũ. Xem lệnh và fixture trong lịch sử Git của tệp này.
 
 ## Ca kiểm tra cần chuyển tiếp
 

@@ -2,12 +2,12 @@ services:
   mysql:
     image: mysql:8.4.13
     environment:
-      MYSQL_DATABASE: ${CJO_DB_NAME:-cjo_ai_agent}
-      MYSQL_USER: ${CJO_DB_USERNAME:-cjo_agent}
-      MYSQL_PASSWORD: ${CJO_DB_PASSWORD:-cjo-local-dev}
+      MYSQL_DATABASE: cjo_ai_agent
+      MYSQL_USER: cjo_agent
+      MYSQL_PASSWORD: cjo-local-dev
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     ports:
-      - "127.0.0.1:${CJO_DB_PORT:-33306}:3306"
+      - "127.0.0.1:33306:3306"
     healthcheck:
       test:
         [
@@ -28,9 +28,9 @@ services:
       xpack.security.enabled: "false"
       xpack.ml.enabled: "false"
       node.store.allow_mmap: "false"
-      ES_JAVA_OPTS: ${CJO_ES_JAVA_OPTS:--Xms512m -Xmx512m}
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
     ports:
-      - "127.0.0.1:${CJO_ES_PORT:-39200}:9200"
+      - "127.0.0.1:39200:9200"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS --max-time 6 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=4s' | grep -q '\"timed_out\":false'"]
       interval: 5s
@@ -44,7 +44,7 @@ services:
     image: redis:7.4.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "127.0.0.1:${CJO_REDIS_PORT:-36379}:6379"
+      - "127.0.0.1:36379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s

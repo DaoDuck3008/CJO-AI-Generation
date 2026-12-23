@@ -42,7 +42,7 @@ public class ResendWebhook {
     private final Clock clock;
 
     public ResendWebhook(
-            @Value("${RESEND_WEBHOOK_SECRET:${resend.webhook:}}") String secret,
+            @Value("${resend.webhook:}") String secret,
             JourneySendRepositoryPort sending,
             ObjectMapper json,
             Clock clock) {

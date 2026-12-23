@@ -131,7 +131,7 @@ function ConnectionRecord({ id, editable }: { id: number; editable: boolean }) {
           ["Mã kết nối", item.code],
           ["Kênh", item.channel],
           ["Nhà cung cấp", item.provider],
-          ["Tên biến môi trường", item.secretRef || "—"],
+          ["Tên khóa trong cấu hình", item.secretRef || "—"],
           ["Trạng thái cấu hình", <ConnectionStatus status={item.status} />],
         ]}
       />

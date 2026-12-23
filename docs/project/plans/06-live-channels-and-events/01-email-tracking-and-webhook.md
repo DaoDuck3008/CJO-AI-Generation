@@ -87,7 +87,7 @@ Mỗi lần gửi chỉ lưu lần mở và lần bấm đầu tiên, đủ cho 
 
 ### 4. Endpoint công khai
 
-- Mở thêm connector Tomcat tại `127.0.0.1:${CJO_PUBLIC_PORT:8086}`. Filter trả 404 cho mọi đường dẫn khác trên cổng này, gồm `/api/**` và `/actuator/**`.
+- Mở thêm connector Tomcat tại `127.0.0.1`, cổng `cjo.public.port` (8086). Filter trả 404 cho mọi đường dẫn khác trên cổng này, gồm `/api/**` và `/actuator/**`.
 - `GET /o/{token}`: ghi `VIEWED` rồi trả ảnh trong suốt 1×1. Token sai vẫn trả ảnh và không ghi gì.
 - `GET /t/{token}`: ghi `VIEWED` và `CLICKED`, sau đó trả 302 tới `target_url` hoặc trang "Đã xác nhận" nếu không có trang đích. Token sai trả trang 404 chung.
 - Spring tự ánh xạ `HEAD` vào `GET`, nên xử lý `HEAD` riêng và không ghi sự kiện.
@@ -97,7 +97,7 @@ Mỗi lần gửi chỉ lưu lần mở và lần bấm đầu tiên, đủ cho 
 
 ### 5. Webhook Resend
 
-- `POST /webhooks/resend`, đọc raw body và giới hạn kích thước. Secret lấy từ biến môi trường `RESEND_WEBHOOK_SECRET` hoặc `resend.webhook` trong file cấu hình local. Khi thiếu secret, từ chối mọi request.
+- `POST /webhooks/resend`, đọc raw body và giới hạn kích thước. Secret lấy từ `resend.webhook` trong `application-local.yml`. Khi thiếu secret, từ chối mọi request.
 - Xác thực chữ ký theo Svix: HMAC-SHA256 trên `id.timestamp.body`, khóa là phần base64 sau `whsec_`, so khớp hằng thời gian với từng chữ ký `v1`. Chấp nhận lệch giờ tối đa 5 phút, đây là mức CJO tự chọn vì tài liệu không nêu con số.
 - `ResendEmailSender` thêm tag `operation_id` bằng `idempotencyKey`, vốn trùng ID operation.
 - Trả 401 khi chữ ký sai, 5xx khi lưu lỗi để Resend gửi lại, 2xx cho sự kiện trùng, không hỗ trợ hoặc không thuộc môi trường này.
@@ -129,7 +129,7 @@ Mục 4 cần API key, webhook secret, URL công khai và sự cho phép của n
 - `EmailTracking` gắn ảnh và nút. `JourneyGraphValidator` báo `TRACKING_BUTTON_REQUIRED` và `TRACKING_URL_REQUIRED`: cảnh báo ở bản nháp, chặn khi phát hành.
 - `EmailTrackingController` nhận `/o/{token}` và `/t/{token}`. `PublicEndpointConfiguration` mở cổng công khai và chỉ cho hai đường dẫn này đi qua.
 - `track` khóa dòng `send_operations` trước khi ghi, vì nhiều request mở cùng link đồng thời từng gây deadlock trong lần thử đầu.
-- Cấu hình: `CJO_PUBLIC_BASE_URL` (trống thì không gắn theo dõi) và `CJO_PUBLIC_PORT` (mặc định 8086).
+- Cấu hình: `cjo.public.base-url` (trống thì không gắn theo dõi) và `cjo.public.port` (mặc định 8086).
 
 **Đã kiểm chứng:** `mvn clean verify` và typecheck frontend đạt. Chạy app trên MySQL, Redis và chỉ mục ES thử riêng, qua HTTP: hai nhánh của `CLICKED` và `VIEWED`, nút có và không có trang đích, 8 request bấm đồng thời, `HEAD`, bấm muộn, token lạ, cổng công khai từ chối API quản trị và V25 trên dữ liệu mang tên cũ. Lần gửi Resend được thử bằng cách đổi chế độ của một lần gửi giả lập trong DB, không gọi Resend.
 

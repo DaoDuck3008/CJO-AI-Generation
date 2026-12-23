@@ -101,7 +101,7 @@ export function ConnectionEditor({ item }: { item?: Connection }) {
             {
               name: "Tên kết nối",
               code: "Mã kết nối",
-              secretRef: "Tên biến môi trường",
+              secretRef: "Tên khóa trong cấu hình",
             }[key]
           }
           <input

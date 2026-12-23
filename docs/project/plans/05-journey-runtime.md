@@ -12,4 +12,4 @@
 4. [Điều khiển và phát hành lại](05-journey-runtime/04-runtime-controls-and-publishing.md).
 5. [Theo dõi và nghiệm thu](05-journey-runtime/05-monitoring-and-acceptance.md).
 
-Các migration V9–V12 giữ lịch sử nâng cấp. V13 chuyển dữ liệu và áp dụng schema gọn. Bật `CJO_RUNTIME_ENABLED=true` để chạy mô phỏng. `CJO_RUNTIME_CRON` mặc định chạy đầu mỗi giờ UTC.
+Các migration V9–V12 giữ lịch sử nâng cấp. V13 chuyển dữ liệu và áp dụng schema gọn. Runtime bật qua `cjo.runtime.enabled`. `cjo.runtime.cron` mặc định chạy đầu mỗi giờ UTC.

@@ -9,8 +9,7 @@ public class JourneyEmailSettings {
     private final String from;
 
     public JourneyEmailSettings(
-            @Value("${resend.enabled:${CJO_RESEND_ENABLED:false}}") boolean live,
-            @Value("${resend.from:${RESEND_FROM:}}") String from) {
+            @Value("${resend.enabled:false}") boolean live, @Value("${resend.from:}") String from) {
         this.live = live;
         this.from = from.strip();
     }

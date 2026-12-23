@@ -12,13 +12,13 @@
 
 | Plan | Trạng thái |
 | --- | --- |
-| [06.1. Theo dõi mở thư, bấm nút và trạng thái giao Email](06-live-channels-and-events/01-email-tracking-and-webhook.md) | Đang thực hiện, xong bước 1–4 và 6 |
+| [06.1. Theo dõi mở thư, bấm nút và trạng thái giao Email](06-live-channels-and-events/01-email-tracking-and-webhook.md) | Đang thực hiện, xong bước 1–6 |
 
 ## Chạy Email Resend
 
-Kết nối dùng kênh EMAIL, nhà cung cấp `RESEND` và tắt **Giả lập**. Điền tên biến môi trường `RESEND_API_KEY`. Có thể dùng `RESEND_API_KEY_TEAM_A` cho kết nối khác, cùng adapter. Với tên mặc định, adapter cũng đọc được thuộc tính Spring `resend.api-key`. Các kết nối giả lập vẫn dùng adapter cũ.
+Kết nối dùng kênh EMAIL, nhà cung cấp `RESEND` và tắt **Giả lập**. Giữ tên khóa mặc định `RESEND_API_KEY` và đặt khóa ở `resend.api-key` trong `application-local.yml`. Kết nối khác có thể dùng tên như `RESEND_API_KEY_TEAM_A`, khai báo cùng tên trong file này. Các kết nối giả lập vẫn dùng adapter cũ.
 
-Đặt `CJO_RUNTIME_ENABLED=true` và `CJO_RESEND_ENABLED=true` trên backend. Đặt `RESEND_FROM` là địa chỉ gửi hợp lệ. Node Email lấy địa chỉ nhận từ trường email của hồ sơ trong Journey. Key lấy từ môi trường và không lưu trong DB. Với địa chỉ gửi mặc định của Resend, chỉ dùng hộp thư thử phù hợp với tài khoản. [Điều kiện sender thử](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
+Đặt `resend.enabled: true` và `resend.from` là địa chỉ gửi hợp lệ trong `application-local.yml`. Node Email lấy địa chỉ nhận từ trường email của hồ sơ trong Journey. Key lấy từ cấu hình và không lưu trong DB. Với địa chỉ gửi mặc định của Resend, chỉ dùng hộp thư thử phù hợp với tài khoản. [Điều kiện sender thử](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
 
 Node Email render subject và HTML từ phiên bản mẫu đã ghim. Operation giữ người nhận, nội dung, địa chỉ gửi, chế độ và tên biến key. Adapter gửi `POST /emails` với cùng `Idempotency-Key` khi thử lại. Lịch sử attempt ghi ID thật Resend trả về. ACCEPTED nghĩa Resend đã tiếp nhận. HTTP 429 đi theo retry có giới hạn. Timeout, HTTP 408, 409, 5xx và phản hồi thành công thiếu ID chờ đối soát, chưa gửi lại. Webhook giao tin và luồng đối soát thật vẫn thuộc bước sau. [API gửi](https://resend.com/docs/api-reference/emails/send-email)
 
