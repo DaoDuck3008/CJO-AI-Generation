@@ -2,6 +2,10 @@
 
 Màn published giữ điều khiển Journey và đường vào lịch sử. Lịch sử có số khớp, ghi danh, bỏ qua, đang chạy và kết thúc. Chi tiết kỳ đọc canvas từ snapshot của kỳ. Drawer khách đọc các dòng bước, nhánh và lý do từ `journey_node_profile_status`, rồi đọc operation, lần thử JSON và sự kiện. Các API `/runs`, `/runs/{runId}/graph` và `/enrollments` giữ đường dẫn hiện có.
 
+Danh sách khách và drawer hiện họ tên, email đọc từ hồ sơ hiện tại trong ES. Khi ES lỗi, tiến độ vẫn xem được và thiếu hai trường này. Drawer gộp bước, lần gửi và sự kiện vào một dòng thời gian, kèm địa chỉ đã gửi và chi tiết lỗi.
+
+Log viết bằng tiếng Anh, ghi ra console và `_local/logs/cjo.log`.
+
 Health và metrics đọc MySQL, Redis và ES. Số bước đến hạn dựa trên `NOT_SENT` và `due_at`. Có thể tạo sự kiện mô phỏng từ drawer. Worker xử lý quyết định ở lượt quét kế.
 
 **Điều kiện nghiệm thu.** Kiểm migration từ V12 có dữ liệu, chạy kỳ với dữ liệu ES thử, chuyển WAIT qua lần quét sau, dừng/tiếp tục, phân nhánh và đọc timeline. Giữ bằng chứng kiểm thử và nêu các ca chưa đo.

@@ -1,5 +1,6 @@
 package com.example.cjoagent.layer.application.port.outbound;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +14,9 @@ public interface ProfileIndex {
     void ensureMapping(List<CdpField> fields);
 
     Optional<Document> find(String id);
+
+    /** Đọc nhiều hồ sơ một lượt. Hồ sơ không còn thì vắng trong kết quả. */
+    List<Document> findAll(Collection<String> ids);
 
     boolean write(Document document, Document previous);
 

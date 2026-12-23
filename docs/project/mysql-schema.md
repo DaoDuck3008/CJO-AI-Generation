@@ -35,7 +35,7 @@ Khi phát hành, ghi đè graph chạy và sao chép điều kiện Segment cùn
 | Bảng | Dữ liệu chính | Bất biến |
 | --- | --- | --- |
 | `journey_runs` | Mốc kỳ dự kiến, thời điểm bắt đầu, trạng thái, dấu phát hành, snapshot graph, số khớp và bỏ qua | Unique theo Journey và mốc. Snapshot phục vụ worker và canvas lịch sử. |
-| `journey_node_profile_status` | Hồ sơ, kỳ, ID nhóm lượt, số bước, node, trạng thái, hạn, lease, nhánh, lý do, sự kiện | Unique theo kỳ, hồ sơ và số bước. Cập nhật bước và tạo bước kế cùng transaction. |
+| `journey_node_profile_status` | Hồ sơ, kỳ, ID nhóm lượt, số bước, node, trạng thái, hạn, lease, nhánh, mã lý do, chi tiết lỗi (`reason_detail`, không chứa giá trị hồ sơ), sự kiện | Unique theo kỳ, hồ sơ và số bước. Cập nhật bước và tạo bước kế cùng transaction. |
 | `send_operations` | Người nhận, nội dung, trạng thái, khóa gửi ổn định, JSON các lần thử | Một operation mỗi bước gửi. Ghi durable dấu bắt đầu trước khi gọi adapter. |
 | `journey_events` | Sự kiện `VIEWED`, `CLICKED` (nguồn `LINK`), trạng thái giao tin (nguồn `RESEND`) và sự kiện giả lập theo lượt hồ sơ và operation | Unique theo nguồn và mã sự kiện. Giữ FK tới operation. |
 | `tracking_links` | Token, operation, loại (`VIEW` cho ảnh, `CLICK` cho nút) và trang đích tùy chọn | Token duy nhất. Mỗi operation có tối đa một dòng mỗi loại, tạo cùng transaction với operation. |

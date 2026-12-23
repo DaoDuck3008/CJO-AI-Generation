@@ -1,6 +1,6 @@
 server:
   address: 127.0.0.1
-  port: ${CJO_SERVER_PORT:8085}
+  port: 8085
 
 spring:
   profiles:
@@ -13,8 +13,8 @@ spring:
     name: cjo-ai-agent
   data:
     redis:
-      host: ${CJO_REDIS_HOST:127.0.0.1}
-      port: ${CJO_REDIS_PORT:36379}
+      host: 127.0.0.1
+      port: 36379
       repositories:
         enabled: false
       connect-timeout: 2s
@@ -24,14 +24,14 @@ spring:
       pool:
         size: 3
   datasource:
-    url: ${CJO_DB_URL:jdbc:mysql://127.0.0.1:${CJO_DB_PORT:33306}/${CJO_DB_NAME:cjo_ai_agent}}
-    username: ${CJO_DB_USERNAME:cjo_agent}
-    password: ${CJO_DB_PASSWORD:cjo-local-dev}
+    url: jdbc:mysql://127.0.0.1:33306/cjo_ai_agent
+    username: cjo_agent
+    password: cjo-local-dev
   sql:
     init:
       mode: never
   flyway:
-    baseline-on-migrate: ${CJO_DB_BASELINE_EXISTING:false}
+    baseline-on-migrate: false
     baseline-version: 0
     clean-disabled: true
     validate-migration-naming: true
@@ -45,24 +45,32 @@ management:
 cjo:
   frontend-url: http://127.0.0.1:3000
   public:
-    base-url: ${CJO_PUBLIC_BASE_URL:}
-    port: ${CJO_PUBLIC_PORT:8086}
+    base-url:
+    port: 8086
   runtime:
     enabled: true
-    cron: "${CJO_RUNTIME_CRON:0 0 * * * *}"
-    task-lease: ${CJO_TASK_LEASE:PT30S}
-    catch-up-window: ${CJO_CATCH_UP_WINDOW:PT3H}
+    cron: "0 0 * * * *"
+    task-lease: PT30S
+    catch-up-window: PT3H
   profiles:
-    elastic-url: ${CJO_ES_URL:http://127.0.0.1:${CJO_ES_PORT:39200}}
-    index: ${CJO_PROFILE_INDEX:cjo-profiles-v1}
-    storage: ${CJO_CSV_STORAGE:r2}
-    local-dir: ${CJO_CSV_LOCAL_DIR:_local/profile-csv}
+    elastic-url: http://127.0.0.1:39200
+    index: cjo-profiles-v1
+    storage: r2
+    local-dir: _local/profile-csv
     r2:
-      endpoint: ${CJO_R2_ENDPOINT:}
-      bucket: ${CJO_R2_BUCKET:}
-      access-key: ${CJO_R2_ACCESS_KEY_ID:}
-      secret-key: ${CJO_R2_SECRET_ACCESS_KEY:}
+      endpoint:
+      bucket:
+      access-key:
+      secret-key:
+
 logging:
+  file:
+    name: _local/logs/cjo.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 14
+      total-size-cap: 200MB
   pattern:
     level: "%5p [requestId=%X{requestId}]"
 
@@ -71,6 +79,7 @@ resend:
   api-key:
   from:
   allowed_recipients:
+  webhook:
 
 ---
 spring:

@@ -64,7 +64,7 @@ const labels: Record<NodeType, string> = {
   ZNS: "ZNS",
 };
 
-const visuals = {
+export const visuals = {
   SCHEDULED: {
     name: "STARTER",
     icon: CalendarClock,

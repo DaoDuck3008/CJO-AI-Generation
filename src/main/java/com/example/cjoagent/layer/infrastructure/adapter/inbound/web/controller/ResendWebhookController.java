@@ -44,11 +44,11 @@ public class ResendWebhookController {
                         case MALFORMED -> HttpStatus.BAD_REQUEST;
                     };
             if (status == HttpStatus.UNAUTHORIZED) {
-                log.warn("Từ chối webhook Resend: chữ ký hoặc thời điểm không hợp lệ.");
+                log.warn("Resend webhook rejected: invalid signature or timestamp.");
             }
             return ResponseEntity.status(status).build();
         } catch (DataAccessException | TransactionException ex) {
-            log.error("Chưa ghi được webhook Resend.", ex);
+            log.error("Resend webhook not recorded.", ex);
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
     }

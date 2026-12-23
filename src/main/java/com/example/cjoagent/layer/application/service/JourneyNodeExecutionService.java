@@ -20,6 +20,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 public class JourneyNodeExecutionService {
+    private static final int MAX_DETAIL = 500;
+
     private final JourneyRetryPolicy retry;
     private final SendPayloads payloads;
     private final EmailTracking tracking;
@@ -74,8 +76,11 @@ public class JourneyNodeExecutionService {
             }
         } catch (ProfileImports.Missing ex) {
             fail(task, "PROFILE_NOT_FOUND");
-        } catch (JourneyRequestException | ProfileValues.Invalid | IllegalArgumentException ex) {
-            fail(task, "NODE_CONFIGURATION_INVALID");
+        } catch (JourneyRequestException | ProfileValues.Invalid ex) {
+            fail(task, "NODE_CONFIGURATION_INVALID", ex.getMessage());
+        } catch (IllegalArgumentException ex) {
+            // Thông điệp của thư viện có thể kèm giá trị hồ sơ nên chỉ ghi loại lỗi.
+            fail(task, "NODE_CONFIGURATION_INVALID", ex.getClass().getSimpleName());
         }
     }
 
@@ -192,8 +197,19 @@ public class JourneyNodeExecutionService {
                             new ChannelResources.TemplateInput(
                                     template.channel(), template.code(), template.content()),
                             profile);
-            if (preview.values().stream().anyMatch(value -> value.issue() != null)) {
-                fail(task, "TEMPLATE_VARIABLE_INVALID");
+            var issues =
+                    preview.values().stream()
+                            .filter(value -> value.issue() != null)
+                            .map(
+                                    value ->
+                                            value.name()
+                                                    + (ChannelResources.MISSING_VALUE.equals(
+                                                                    value.issue())
+                                                            ? ":MISSING"
+                                                            : ":INVALID"))
+                            .collect(Collectors.joining(","));
+            if (!issues.isEmpty()) {
+                fail(task, "TEMPLATE_VARIABLE_INVALID", issues);
                 return;
             }
             List<TrackingLink> links = List.of();
@@ -230,10 +246,10 @@ public class JourneyNodeExecutionService {
             sending.record(result.attemptId(), response, responseAt);
             switch (response.outcome()) {
                 case ACCEPTED -> advance(task, graph, JourneyGraph.NEXT, "SEND_ACCEPTED", null);
-                case FAILED -> fail(task, "SEND_FAILED", result.attemptId(), response.code());
+                case FAILED -> fail(task, "SEND_FAILED", null, result.attemptId(), response.code());
                 case UNKNOWN -> {
                     log.error(
-                            "Chưa xác định kết quả gửi: journeyId={} runId={} taskId={}"
+                            "Send result unknown: journeyId={} runId={} taskId={}"
                                     + " attemptId={} code={}",
                             task.journeyId(),
                             task.runId(),
@@ -244,11 +260,11 @@ public class JourneyNodeExecutionService {
                 }
                 case RETRY -> {
                     if (result.attemptNo() > retry.delays().size()) {
-                        fail(task, "SEND_FAILED", result.attemptId(), response.code());
+                        fail(task, "SEND_FAILED", null, result.attemptId(), response.code());
                     } else {
                         log.warn(
-                                "Gửi lỗi tạm thời, chờ thử lại: journeyId={} runId={} taskId={}"
-                                        + " attemptId={} code={}",
+                                "Send failed temporarily, will retry: journeyId={} runId={}"
+                                        + " taskId={} attemptId={} code={}",
                                 task.journeyId(),
                                 task.runId(),
                                 task.id(),
@@ -293,7 +309,7 @@ public class JourneyNodeExecutionService {
                                 .filter(node -> node.id().equals(edge.targetNodeId()))
                                 .findFirst()
                                 .orElseThrow();
-        runtime.finish(task, new NodeDecision(edge, next, reason, eventId), clock.instant());
+        runtime.finish(task, new NodeDecision(edge, next, reason, null, eventId), clock.instant());
     }
 
     /** Node thường không có cạnh ra là bước cuối. Cổng CHECK luôn phải khai báo đích. */
@@ -305,18 +321,29 @@ public class JourneyNodeExecutionService {
     }
 
     private void fail(NodeTask task, String reason) {
-        fail(task, reason, null, reason);
+        fail(task, reason, null);
     }
 
-    private void fail(NodeTask task, String reason, UUID attemptId, String code) {
-        if (runtime.finish(task, new NodeDecision(null, null, reason, null), clock.instant())) {
+    private void fail(NodeTask task, String reason, String detail) {
+        fail(task, reason, detail, null, reason);
+    }
+
+    private void fail(NodeTask task, String reason, String detail, UUID attemptId, String code) {
+        var stored =
+                detail == null || detail.length() <= MAX_DETAIL
+                        ? detail
+                        : detail.substring(0, MAX_DETAIL);
+        if (runtime.finish(
+                task, new NodeDecision(null, null, reason, stored, null), clock.instant())) {
             log.error(
-                    "Bước thất bại: journeyId={} runId={} taskId={} attemptId={} reason={} code={}",
+                    "Step failed: journeyId={} runId={} taskId={} attemptId={} reason={}"
+                            + " detail={} code={}",
                     task.journeyId(),
                     task.runId(),
                     task.id(),
                     attemptId,
                     reason,
+                    stored,
                     code);
         }
     }

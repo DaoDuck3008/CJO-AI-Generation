@@ -54,7 +54,7 @@ public class JourneyWorkerService {
                     throw ex;
                 }
                 log.error(
-                        "Không thực thi được task {} của lượt {}",
+                        "Step execution failed: taskId={} enrollmentId={}",
                         task.id(),
                         task.enrollmentId(),
                         ex);

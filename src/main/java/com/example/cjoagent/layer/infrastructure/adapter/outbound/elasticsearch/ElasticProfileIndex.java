@@ -3,6 +3,7 @@ package com.example.cjoagent.layer.infrastructure.adapter.outbound.elasticsearch
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -122,6 +123,18 @@ public class ElasticProfileIndex implements ProfileIndex {
         } catch (RestClientException ex) {
             throw unavailable(ex);
         }
+    }
+
+    @Override
+    public List<Document> findAll(Collection<String> ids) {
+        return ids.isEmpty()
+                ? List.of()
+                : search(
+                        Map.of(
+                                "query",
+                                Map.of("terms", Map.of("profile_id", ids)),
+                                "size",
+                                ids.size()));
     }
 
     /**

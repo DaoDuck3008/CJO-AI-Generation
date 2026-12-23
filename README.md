@@ -54,6 +54,10 @@ Root layout chấp nhận khác biệt thuộc tính trên thẻ `html` bằng `
 
 Backend áp dụng Flyway V13 khi khởi động. Migration chuyển graph lịch sử, tiến độ và lần gửi sang schema mới rồi dọn các bảng runtime cũ. Dùng `SPRING_DATASOURCE_URL` để trỏ rõ tới DB thử khi kiểm tra với profile local.
 
+### Xem log
+
+Log ghi ra console và `_local/logs/cjo.log` (UTF-8), tách file khi đạt 10 MB, giữ 14 ngày và tối đa 200 MB. Khi chạy nhiều instance trên một máy, đặt `LOGGING_FILE_NAME` khác nhau.
+
 ### Theo dõi mở thư và bấm nút
 
 Đặt `CJO_PUBLIC_BASE_URL` để gắn ảnh và nút theo dõi vào email. Để trống thì email được gửi nguyên bản. Khi thử trên máy với kết nối giả lập, dùng `http://127.0.0.1:8086`. Khi gửi thật, dùng URL HTTPS của tunnel trỏ vào cổng 8086. Không trỏ tunnel vào cổng 8085 vì API quản trị không có đăng nhập. Khi chạy nhiều instance trên một máy, đặt `CJO_PUBLIC_PORT` khác nhau.

@@ -22,8 +22,11 @@ export type Run = {
 export type Enrollment = {
   id: string;
   profileId: string;
+  fullName?: string;
+  email?: string;
   state: string;
   reason?: string;
+  reasonDetail?: string;
   nodeId?: string;
   nodeType?: string;
   taskState?: string;
@@ -79,6 +82,7 @@ export type Timeline = {
     state: string;
     outcome?: string;
     reason?: string;
+    reasonDetail?: string;
     branchKey?: string;
     eventId?: string;
     decidedAt?: string;
@@ -90,6 +94,7 @@ export type Timeline = {
     state: string;
     connectorId: number;
     templateVersion: number;
+    recipient: string;
     sendMode: string;
   }[];
   attempts: {
@@ -97,6 +102,8 @@ export type Timeline = {
     operationId: string;
     attemptNo: number;
     state: string;
+    startedAt?: string;
+    finishedAt?: string;
     resultCode?: string;
     providerRequestId?: string;
   }[];
@@ -166,7 +173,7 @@ export const runtimeLabels: Record<string, string> = {
   WAIT_COMPLETED: "Đã qua mốc chờ",
   STARTER_COMPLETED: "Đã khởi phát",
   GRAPH_END: "Kết thúc Journey",
-  SEND_ACCEPTED: "Adapter đã nhận yêu cầu",
+  SEND_ACCEPTED: "Đã nhận yêu cầu gửi",
   SEND_FAILED: "Gửi thất bại",
   RESEND_ACCEPTED: "Resend đã tiếp nhận",
   RESEND_SEND_FAILED: "Resend báo gửi thất bại",
@@ -194,6 +201,19 @@ export const runtimeLabels: Record<string, string> = {
 };
 export function runtimeLabel(value?: string) {
   return value ? (runtimeLabels[value] ?? value) : "—";
+}
+/** Phần làm rõ lý do lỗi. Biến mẫu lưu dạng "ten_bien:MISSING", phần khác là câu có sẵn. */
+export function reasonDetail(reason?: string, detail?: string) {
+  if (!detail || reason !== "TEMPLATE_VARIABLE_INVALID") return detail;
+  return detail
+    .split(",")
+    .map((item) => {
+      const [name, issue] = item.split(":");
+      return issue === "MISSING"
+        ? `Hồ sơ chưa có giá trị cho biến ${name}`
+        : `Giá trị của biến ${name} không đúng kiểu`;
+    })
+    .join(". ");
 }
 /** Mốc lịch và mốc phát hành chỉ cần đến phút. */
 export function runtimeMinute(value?: string | null) {

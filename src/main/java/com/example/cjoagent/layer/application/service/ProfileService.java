@@ -1,5 +1,6 @@
 package com.example.cjoagent.layer.application.service;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -323,6 +324,14 @@ public class ProfileService {
         return index.find(id)
                 .map(document -> profile(document, repository.fields(false)))
                 .orElseThrow(ProfileImports.Missing::new);
+    }
+
+    /** Đọc nhiều hồ sơ theo ID. Hồ sơ đã xóa thì vắng trong kết quả. */
+    public Map<String, Profile> getAll(Collection<String> ids) {
+        var fields = repository.fields(false);
+        return index.findAll(ids).stream()
+                .map(document -> profile(document, fields))
+                .collect(Collectors.toMap(Profile::id, Function.identity()));
     }
 
     /** Ghi bản cập nhật từ dòng CSV với dấu thao tác riêng cho lần đối soát sau. */

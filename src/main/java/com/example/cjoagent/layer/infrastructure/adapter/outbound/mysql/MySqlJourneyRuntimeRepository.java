@@ -348,13 +348,14 @@ public class MySqlJourneyRuntimeRepository implements JourneyRuntimeRepositoryPo
         jdbc.update(
                 """
                 UPDATE journey_node_profile_status SET status=?,processed_at=?,claim_token=NULL,lease_until=NULL,
-                branch_key=?,next_node_id=?,reason_code=?,event_id=? WHERE id=?
+                branch_key=?,next_node_id=?,reason_code=?,reason_detail=?,event_id=? WHERE id=?
                 """,
                 edge == null ? "FAILED" : "SENT",
                 Timestamp.from(now),
                 edge == null ? null : edge.branchKey(),
                 next == null ? null : next.id().toString(),
                 decision.reason(),
+                decision.detail(),
                 decision.eventId(),
                 task.id().toString());
         if (next != null) {

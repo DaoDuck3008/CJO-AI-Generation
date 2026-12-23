@@ -49,7 +49,7 @@ public class JourneySchedulerService {
             try {
                 scan(id, now);
             } catch (RuntimeException ex) {
-                log.error("Không xét được lịch Journey {}", id, ex);
+                log.error("Schedule scan failed: journeyId={}", id, ex);
             }
         }
     }
@@ -198,7 +198,10 @@ public class JourneySchedulerService {
             if (execution != null) {
                 throw ex;
             }
-            log.warn("Journey {} chưa đọc đủ hồ sơ kỳ {}", journey, selected);
+            log.warn(
+                    "Audience not fully read, will retry: journeyId={} scheduledAt={}",
+                    journey,
+                    selected);
             return;
         }
         runtime.recordRun(

@@ -35,7 +35,7 @@ public class EmailTrackingController {
             try {
                 sending.track(token, Kind.VIEW, clock.instant());
             } catch (DataAccessException | TransactionException ex) {
-                log.error("Chưa ghi được sự kiện mở thư.", ex);
+                log.error("Email view event not recorded.", ex);
             }
         }
         return respond(HttpStatus.OK).contentType(MediaType.IMAGE_GIF).body(PIXEL);
@@ -58,7 +58,7 @@ public class EmailTrackingController {
                     ? page(HttpStatus.OK, "Đã xác nhận", "Cảm ơn bạn. Bạn có thể đóng trang này.")
                     : respond(HttpStatus.FOUND).location(URI.create(target)).build();
         } catch (DataAccessException | TransactionException ex) {
-            log.error("Chưa ghi được sự kiện bấm nút.", ex);
+            log.error("Email click event not recorded.", ex);
             return page(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "Chưa mở được liên kết",

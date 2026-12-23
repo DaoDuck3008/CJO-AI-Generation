@@ -85,7 +85,7 @@ public class ResendWebhook {
                         new DeliveryEvent(id, stored, outcome, emailId, occurredAt(event, now)),
                         now);
         if (!known) {
-            log.info("Bỏ qua webhook Resend của lần gửi không có tại đây: type={}", type);
+            log.info("Resend webhook ignored, send operation not found: type={}", type);
         }
         return Status.DONE;
     }
@@ -145,7 +145,7 @@ public class ResendWebhook {
         } catch (IllegalArgumentException ignored) {
             // Báo chung bên dưới, không ghi giá trị secret.
         }
-        log.error("Webhook secret của Resend sai định dạng, mọi webhook sẽ bị từ chối.");
+        log.error("Resend webhook secret is malformed, all webhooks will be rejected.");
         return null;
     }
 

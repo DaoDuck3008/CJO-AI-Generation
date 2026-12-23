@@ -40,6 +40,7 @@ import { apiRequest } from "@/lib/api/client";
 import { journeysApi, readJourneyProblem } from "@/lib/api/journeys";
 import {
   journeyRuntimePath,
+  reasonDetail,
   runtimeLabel,
   runtimeMinute,
   runtimeTime,
@@ -302,7 +303,8 @@ export function JourneyRunDetail({ id, runId }: { id: string; runId: string }) {
               <thead>
                 <tr>
                   {[
-                    "Mã hồ sơ",
+                    "Khách",
+                    "Email",
                     "Trạng thái",
                     "Bước hiện tại",
                     "Đến hạn",
@@ -320,15 +322,28 @@ export function JourneyRunDetail({ id, runId }: { id: string; runId: string }) {
                     <td className={cell}>
                       <button
                         type="button"
-                        title={`Xem hành trình của ${person.profileId}`}
-                        className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-primary hover:underline"
+                        title={`Xem tiến độ của ${person.fullName ?? person.profileId}`}
+                        className="flex items-center gap-1.5 text-left font-medium text-primary hover:underline"
                         onClick={() => setSelected(person.id)}
                       >
-                        <User size={14} aria-hidden="true" />
-                        {person.profileId.length > 16
-                          ? `${person.profileId.slice(0, 16)}…`
-                          : person.profileId}
+                        <User
+                          size={14}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
+                        {person.fullName ?? "Không đọc được hồ sơ"}
                       </button>
+                      <span
+                        title={person.profileId}
+                        className="ml-5 font-mono text-xs text-muted"
+                      >
+                        {person.profileId.length > 12
+                          ? `${person.profileId.slice(0, 12)}…`
+                          : person.profileId}
+                      </span>
+                    </td>
+                    <td className={`${cell} break-all`}>
+                      {person.email ?? "—"}
                     </td>
                     <td className={cell}>
                       <RuntimeBadge state={person.state} />
@@ -343,6 +358,11 @@ export function JourneyRunDetail({ id, runId }: { id: string; runId: string }) {
                     </td>
                     <td className={`${cell} text-muted`}>
                       {runtimeLabel(person.reason)}
+                      {person.reasonDetail && (
+                        <span className="block text-xs">
+                          {reasonDetail(person.reason, person.reasonDetail)}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

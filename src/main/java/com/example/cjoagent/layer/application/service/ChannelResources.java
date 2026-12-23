@@ -77,6 +77,8 @@ public class ChannelResources {
             String button,
             List<Variable> variables) {}
 
+    static final String MISSING_VALUE = "Hồ sơ thiếu giá trị";
+
     public record TemplateInput(Channel channel, String code, Content content) {}
 
     public record Template(long id, Channel channel, String code, int version, Content content) {}
@@ -391,7 +393,7 @@ public class ChannelResources {
             var field = fields.get(variable.fieldId());
             var raw = profile.attributes().get(field.code());
             String value = Objects.toString(raw, "");
-            String issue = value.isBlank() && variable.required() ? "Hồ sơ thiếu giá trị" : null;
+            String issue = value.isBlank() && variable.required() ? MISSING_VALUE : null;
             if (!value.isBlank()) {
                 try {
                     ProfileValues.encode(field, value);

@@ -195,7 +195,7 @@ public class JourneyManualExecutionService {
         } catch (com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Unavailable ex) {
             finish(job, "ES_UNAVAILABLE");
         } catch (RuntimeException ex) {
-            log.error("Lỗi lần kích hoạt Journey {}", job.id(), ex);
+            log.error("Manual execution failed: executionId={}", job.id(), ex);
             finish(job, "EXECUTION_FAILED");
         }
     }

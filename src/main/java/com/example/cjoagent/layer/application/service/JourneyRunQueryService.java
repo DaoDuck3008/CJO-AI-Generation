@@ -8,10 +8,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import com.example.cjoagent.layer.application.port.outbound.JourneyRuntimeRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
 import com.example.cjoagent.layer.domain.model.JourneyGraph;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class JourneyRunQueryService {
@@ -32,7 +35,7 @@ public class JourneyRunQueryService {
                     + PERSON_STATE
                     + """
                      AS state,p.node_id AS nodeId,p.id AS taskId,p.due_at AS dueAt,
-                     p.node_type AS nodeType,p.status AS taskState,p.reason_code AS reason
+                     p.node_type AS nodeType,p.status AS taskState,p.reason_code AS reason,p.reason_detail AS reasonDetail
                      FROM journey_node_profile_status p WHERE p.journey_run_id=? AND
                     """
                     + LATEST;
@@ -53,6 +56,7 @@ public class JourneyRunQueryService {
                     """;
     private final JdbcTemplate jdbc;
     private final JourneyRuntimeRepositoryPort runtime;
+    private final ProfileService profiles;
     private final Clock clock;
 
     public record Page(List<Map<String, Object>> items, Integer nextOffset) {}
@@ -138,7 +142,9 @@ public class JourneyRunQueryService {
         append(query, args, " AND (" + PERSON_STATE + ")=?", state);
         append(query, args, " AND p.node_id=?", node == null ? null : node.toString());
         append(query, args, " AND LOCATE(?,p.profile_id)>0", search);
-        return page(query, args, " ORDER BY p.profile_id,p.enrollment_id", offset, limit);
+        var page = page(query, args, " ORDER BY p.profile_id,p.enrollment_id", offset, limit);
+        addContacts(page.items());
+        return page;
     }
 
     /** Đọc các bước của khách và các lần gửi ghi trong JSON của từng operation. */
@@ -153,12 +159,13 @@ public class JourneyRunQueryService {
                                         JourneyRequestException.missing(
                                                 "ENROLLMENT_NOT_FOUND",
                                                 "Không tìm thấy lượt khách."));
+        addContacts(List.of(person));
         var tasks =
                 jdbc.queryForList(
                         """
                         SELECT id,step_no AS stepNo,node_id AS nodeId,node_type AS nodeType,status AS state,
                         due_at AS dueAt,wait_started_at AS waitStartedAt,failure_count AS readRetries,
-                        branch_key AS branchKey,next_node_id AS toNodeId,reason_code AS reason,processed_at AS decidedAt,event_id AS eventId
+                        branch_key AS branchKey,next_node_id AS toNodeId,reason_code AS reason,reason_detail AS reasonDetail,processed_at AS decidedAt,event_id AS eventId
                         FROM journey_node_profile_status WHERE enrollment_id=? ORDER BY step_no
                         """,
                         id);
@@ -166,7 +173,7 @@ public class JourneyRunQueryService {
                 jdbc.queryForList(
                         """
                                 SELECT o.id,o.task_id AS taskId,o.state,o.connector_id AS connectorId,
-                                o.template_id AS templateId,o.template_version AS templateVersion,o.prepared_at AS preparedAt,
+                                o.template_id AS templateId,o.template_version AS templateVersion,o.recipient,o.prepared_at AS preparedAt,
                         COALESCE(JSON_UNQUOTE(JSON_EXTRACT(o.prepared_payload,'$.route.mode')),'SIMULATED') AS sendMode
                                 FROM send_operations o JOIN journey_node_profile_status p ON p.id=o.task_id
                                 WHERE p.enrollment_id=? ORDER BY p.step_no
@@ -193,6 +200,25 @@ public class JourneyRunQueryService {
                         """,
                         id);
         return new Timeline(person, tasks, sends, attempts, events);
+    }
+
+    /** Tên và email đọc từ hồ sơ hiện tại. Khi ES lỗi, tiến độ vẫn xem được và chỉ thiếu hai trường này. */
+    private void addContacts(List<Map<String, Object>> people) {
+        try {
+            var found =
+                    profiles.getAll(
+                            people.stream().map(row -> (String) row.get("profileId")).toList());
+            for (var person : people) {
+                var profile = found.get((String) person.get("profileId"));
+                if (profile != null) {
+                    person.put("fullName", profile.attributes().get("full_name"));
+                    person.put("email", profile.attributes().get("email"));
+                }
+            }
+        } catch (ProfileIndex.Unavailable ex) {
+            // Màn này tự tải lại vài giây một lần nên không ghi kèm stack trace.
+            log.warn("Customer contacts unavailable, showing progress without them.");
+        }
     }
 
     private Map<String, Object> findRun(UUID journey, UUID run) {
