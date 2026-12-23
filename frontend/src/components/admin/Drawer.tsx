@@ -7,9 +7,11 @@ interface DrawerProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Thanh thao tác luôn nằm ở đáy khi nội dung dài. */
+  footer?: ReactNode;
 }
 
-export function Drawer({ title, onClose, children }: DrawerProps) {
+export function Drawer({ title, onClose, children, footer }: DrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -51,7 +53,16 @@ export function Drawer({ title, onClose, children }: DrawerProps) {
           <X size={18} aria-hidden="true" />
         </button>
       </div>
-      <div className="space-y-4 p-4">{children}</div>
+      <div
+        className={`space-y-4 p-4 ${footer ? "min-h-[calc(100dvh-7.5rem)]" : ""}`}
+      >
+        {children}
+      </div>
+      {footer && (
+        <div className="sticky bottom-0 z-10 flex h-16 items-center justify-end gap-2 border-t border-line bg-surface px-4">
+          {footer}
+        </div>
+      )}
     </dialog>
   );
 }

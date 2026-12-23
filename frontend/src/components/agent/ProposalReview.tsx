@@ -175,8 +175,6 @@ export function ProposalReview({
     value: editing?.schedule ?? defaultScheduleValue(),
     onChange: (schedule) =>
       editing && setProposalDraft(id, { ...editing, schedule }),
-    onApply: (graph, schedule) =>
-      editing && setProposalDraft(id, { ...editing, graph, schedule }),
     disabled: save.isPending,
   });
   // Đề xuất đã đóng ở nơi khác thì bản đang sửa không còn lưu được.
@@ -331,14 +329,15 @@ export function ProposalReview({
             focus={focus}
             highlighted={selected}
             onChange={(graph) => {
-              const added = !findStarter(editing.graph) && findStarter(graph);
               setProposalDraft(id, {
                 ...editing,
                 graph,
-                schedule: added ? scheduleOf(graph) : editing.schedule,
+                schedule: findStarter(graph)
+                  ? scheduleOf(graph)
+                  : editing.schedule,
               });
             }}
-            starterFields={starterSchedule.fields}
+            starterForm={starterSchedule.form}
           />
         ) : shown.nodes.length > 0 ? (
           <JourneyCanvas

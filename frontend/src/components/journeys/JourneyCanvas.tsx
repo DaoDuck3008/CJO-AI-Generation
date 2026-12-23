@@ -24,6 +24,7 @@ import {
   useUpdateNodeInternals,
   type Node,
   type NodeProps,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -41,10 +42,16 @@ import {
   Pencil,
   Trash2,
   CircleStop,
+  LoaderCircle,
 } from "lucide-react";
 import { Drawer } from "@/components/admin/Drawer";
 import { NodeFields } from "@/components/journeys/NodeFields";
-import { input, secondary, squareButton } from "@/components/ui/styles";
+import {
+  input,
+  primary,
+  secondary,
+  squareButton,
+} from "@/components/ui/styles";
 import type {
   JourneyGraph,
   JourneyNode,
@@ -129,6 +136,15 @@ const diffStyles = {
 export type CanvasInsets = { top: number; right: number; bottom: number };
 export type CanvasFocus = { id: string; at: number };
 export type CanvasHandle = { addStep: () => void };
+/** Form lịch của bước bắt đầu. Trang giữ giá trị nhập, sơ đồ quyết định lúc chốt. */
+export type StarterForm = {
+  fields: ReactNode;
+  differs: (graph: JourneyGraph) => boolean;
+  resolve: (graph: JourneyGraph) => Promise<JourneyGraph | null>;
+  reset: (graph: JourneyGraph) => void;
+};
+/** Bản sao đang sửa trong drawer, chỉ ghi vào sơ đồ khi người dùng chốt. */
+type Working = { graph: JourneyGraph; initial: JourneyGraph; adding: boolean };
 
 /** Giữ sơ đồ trong vùng không bị thanh nổi che và đưa bước được chọn vào giữa. */
 function CanvasView({
@@ -345,6 +361,10 @@ function branchPosition(
 
 const nodeTypes = { journey: JourneyNodeCard, branchEnd: BranchEnd };
 const minZoom = 1.5;
+const cardSize = { width: 180, height: 72 };
+const slots = [0, -110, 110, -220, 220]
+  .flatMap((y) => [0, -230, 230, -460, 460].map((x) => ({ x, y })))
+  .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
 
 function makeNode(
   type: NodeType,
@@ -374,6 +394,7 @@ export function JourneyCanvas({
   diff,
   onInspect,
   starterFields,
+  starterForm,
   interactionSources,
   ref,
   runtimeMetrics,
@@ -390,7 +411,9 @@ export function JourneyCanvas({
   diff?: CanvasDiff;
   /** Trả true khi trang tự xử lý bước được bấm thay cho drawer chi tiết. */
   onInspect?: (nodeId: string) => boolean;
+  /** Nội dung chỉ đọc của bước bắt đầu. */
   starterFields?: ReactNode;
+  starterForm?: StarterForm;
   /** Bước gửi nguồn do lần kiểm tra gần nhất suy ra. */
   interactionSources?: Record<string, string>;
   ref?: Ref<CanvasHandle>;
@@ -398,7 +421,15 @@ export function JourneyCanvas({
 }) {
   const confirm = useConfirm();
   const [selected, setSelected] = useState("");
-  const [editing, setEditing] = useState(false);
+  const [working, setWorking] = useState<Working | null>(null);
+  const [committing, setCommitting] = useState(false);
+  const flow = useRef<Pick<
+    ReactFlowInstance,
+    "screenToFlowPosition" | "getZoom" | "setCenter"
+  > | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const editing = working !== null;
+  const shown = working?.graph ?? graph;
   const [dragPositions, setDragPositions] = useState<
     Map<string, JourneyNode["position"]>
   >(() => new Map());
@@ -432,6 +463,7 @@ export function JourneyCanvas({
   const [palette, setPalette] = useState<Branch | "standalone" | null>(null);
   const openPalette = useCallback((branch: Branch | "standalone") => {
     setSelected("");
+    setWorking(null);
     setActions(undefined);
     setPalette(branch);
   }, []);
@@ -442,7 +474,7 @@ export function JourneyCanvas({
   );
   const touched = useRef(false);
   const wide = inspectReadOnly || Boolean(insets);
-  const node = graph.nodes.find((item) => item.id === selected);
+  const node = shown.nodes.find((item) => item.id === selected);
   const hasStarter = graph.nodes.some(
     (item) => item.type === "SCHEDULED" || item.type === "RECURRING",
   );
@@ -637,9 +669,9 @@ export function JourneyCanvas({
               x: source.position.x + 290,
               y: source.position.y + portIndex * 125,
             }
-          : { x: 80, y: 80 + graph.nodes.length * 125 };
+          : freeSpot();
     const added = makeNode(type, position);
-    onChange?.({
+    const next: JourneyGraph = {
       ...graph,
       nodes: [...graph.nodes, added],
       edges: branch
@@ -648,14 +680,144 @@ export function JourneyCanvas({
             { ...branch, targetNodeId: added.id, terminal: false },
           ]
         : graph.edges,
-    });
+    };
     setPalette(null);
-    setEditing(true);
-    setSelected(added.id);
+    startEditing(added.id, next, true);
   }
 
-  function setBranch(sourceNodeId: string, branchKey: string, target: string) {
-    const edges = graph.edges.filter(
+  /** Vùng sơ đồ người dùng đang nhìn thấy, trừ phần bị các khối nổi che. */
+  function visibleArea() {
+    const bounds = frame.current?.getBoundingClientRect();
+    if (!bounds || !flow.current) return;
+    const start = flow.current.screenToFlowPosition({
+      x: bounds.left,
+      y: bounds.top + (insets?.top ?? 0),
+    });
+    const end = flow.current.screenToFlowPosition({
+      x: bounds.right - (insets?.right ?? 0),
+      y: bounds.bottom - (insets?.bottom ?? 0),
+    });
+    return { start, end };
+  }
+
+  function inside(
+    position: JourneyNode["position"],
+    area: NonNullable<ReturnType<typeof visibleArea>>,
+  ) {
+    return (
+      position.x >= area.start.x &&
+      position.y >= area.start.y &&
+      position.x + cardSize.width <= area.end.x &&
+      position.y + cardSize.height <= area.end.y
+    );
+  }
+
+  /** Tâm khung nhìn, hoặc chỗ trống gần nhất nếu tâm đã có bước khác. */
+  function freeSpot() {
+    const area = visibleArea();
+    if (!area) return { x: 80, y: 80 + graph.nodes.length * 125 };
+    const center = {
+      x: Math.round((area.start.x + area.end.x - cardSize.width) / 2),
+      y: Math.round((area.start.y + area.end.y - cardSize.height) / 2),
+    };
+    return (
+      slots
+        .map(({ x, y }) => ({ x: center.x + x, y: center.y + y }))
+        .find(
+          (spot) =>
+            inside(spot, area) &&
+            graph.nodes.every(
+              ({ position }) =>
+                Math.abs(position.x - spot.x) >= cardSize.width + 20 ||
+                Math.abs(position.y - spot.y) >= cardSize.height + 20,
+            ),
+        ) ?? center
+    );
+  }
+
+  /** Bước thêm từ một nhánh đứng cạnh bước nguồn, nên có thể nằm ngoài khung nhìn. */
+  function reveal(position: JourneyNode["position"]) {
+    touched.current = true;
+    const area = visibleArea();
+    if (!area || !flow.current || inside(position, area)) return;
+    const zoom = flow.current.getZoom();
+    void flow.current.setCenter(
+      position.x + cardSize.width / 2 + (insets?.right ?? 0) / 2 / zoom,
+      position.y +
+        cardSize.height / 2 +
+        ((insets?.bottom ?? 0) - (insets?.top ?? 0)) / 2 / zoom,
+      {
+        zoom,
+        duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? 0
+          : 300,
+      },
+    );
+  }
+
+  function startEditing(id: string, initial = graph, adding = false) {
+    const step = initial.nodes.find((item) => item.id === id);
+    if (step?.type === "SCHEDULED" || step?.type === "RECURRING")
+      starterForm?.reset(initial);
+    setWorking({ graph: initial, initial, adding });
+    setSelected(id);
+  }
+
+  function edit(next: JourneyGraph) {
+    setWorking((current) => current && { ...current, graph: next });
+  }
+
+  const dirty =
+    working !== null &&
+    (JSON.stringify(working.graph) !== JSON.stringify(working.initial) ||
+      (starter && Boolean(starterForm?.differs(working.graph))));
+
+  async function closeStep() {
+    if (committing) return;
+    if (
+      dirty &&
+      !(await confirm({
+        status: "alert",
+        title: working?.adding ? "Bỏ bước đang thêm?" : "Bỏ thay đổi?",
+        message: working?.adding
+          ? "Bước này chưa được thêm vào sơ đồ."
+          : "Các thay đổi vừa nhập chưa được ghi vào sơ đồ.",
+        confirmLabel: "Bỏ",
+        cancelLabel: "Tiếp tục sửa",
+      }))
+    )
+      return;
+    if (working && starter) starterForm?.reset(graph);
+    setWorking(null);
+    setSelected("");
+  }
+
+  async function commitStep() {
+    if (!working || !node || committing) return;
+    let next: JourneyGraph | null = working.graph;
+    if (starter && starterForm) {
+      setCommitting(true);
+      try {
+        next = await starterForm.resolve(next);
+      } finally {
+        setCommitting(false);
+      }
+      // Form lịch tự hiện lỗi tại ô nhập.
+      if (!next) return;
+    }
+    onChange?.(next);
+    if (working.adding) reveal(node.position);
+    setWorking(null);
+    setSelected("");
+  }
+
+  function withBranch(
+    current: JourneyGraph,
+    sourceNodeId: string,
+    branchKey: string,
+    target: string,
+  ): JourneyGraph {
+    const edges = current.edges.filter(
       (edge) =>
         edge.sourceNodeId !== sourceNodeId || edge.branchKey !== branchKey,
     );
@@ -667,7 +829,7 @@ export function JourneyCanvas({
         terminal: target === "terminal",
       });
     }
-    onChange?.({ ...graph, edges });
+    return { ...current, edges };
   }
 
   return (
@@ -679,11 +841,15 @@ export function JourneyCanvas({
       }
     >
       <div
+        ref={frame}
         className={
           insets ? "h-full" : "h-96 overflow-hidden rounded border border-line"
         }
       >
         <ReactFlow
+          onInit={(instance) => {
+            flow.current = instance;
+          }}
           nodes={flowNodes}
           edges={flowEdges}
           onNodeClick={
@@ -693,7 +859,7 @@ export function JourneyCanvas({
                   if (item.type === "branchEnd") return;
                   if (onInspect?.(item.id)) return;
                   setActions(undefined);
-                  setEditing(false);
+                  setWorking(null);
                   setSelected(item.id);
                 }
           }
@@ -756,10 +922,13 @@ export function JourneyCanvas({
           }
           onConnect={(connection) => {
             if (connection.sourceHandle)
-              setBranch(
-                connection.source,
-                connection.sourceHandle,
-                connection.target,
+              onChange?.(
+                withBranch(
+                  graph,
+                  connection.source,
+                  connection.sourceHandle,
+                  connection.target,
+                ),
               );
           }}
           deleteKeyCode={null}
@@ -813,8 +982,7 @@ export function JourneyCanvas({
             onClick={() => {
               actionTrigger.current?.focus();
               setActions(undefined);
-              setEditing(true);
-              setSelected(actionNode.id);
+              startEditing(actionNode.id);
             }}
           >
             <Pencil size={16} aria-hidden="true" />
@@ -866,17 +1034,50 @@ export function JourneyCanvas({
       )}
       {node && (
         <Drawer
-          title={`${visuals[node.type].name} · ${editing ? "Chỉnh sửa" : "Chi tiết"}`}
-          onClose={() => setSelected("")}
+          title={`${visuals[node.type].name} · ${working ? (working.adding ? "Thêm mới" : "Chỉnh sửa") : "Chi tiết"}`}
+          onClose={() => void closeStep()}
+          footer={
+            working && (
+              <>
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={committing}
+                  onClick={() => void closeStep()}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={committing || (!working.adding && !dirty)}
+                  onClick={() => void commitStep()}
+                >
+                  {committing ? (
+                    <LoaderCircle
+                      size={15}
+                      className="motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : working.adding ? (
+                    <Plus size={15} aria-hidden="true" />
+                  ) : (
+                    <Pencil size={15} aria-hidden="true" />
+                  )}
+                  {working.adding ? "Thêm mới" : "Chỉnh sửa"}
+                </button>
+              </>
+            )
+          }
         >
           {!readOnly && !editing && (
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 className={secondary}
-                onClick={() => setEditing(true)}
+                onClick={() => startEditing(node.id)}
               >
-                <Pencil size={15} aria-hidden="true" /> Chỉnh sửa
+                <Pencil size={15} aria-hidden="true" /> Sửa bước
               </button>
               {!starter && (
                 <button
@@ -895,7 +1096,7 @@ export function JourneyCanvas({
             </div>
           )}
           <fieldset
-            disabled={!editing}
+            disabled={!editing || committing}
             className="min-w-0 space-y-4 text-sm disabled:[&_button]:hidden disabled:[&_input]:bg-canvas disabled:[&_select]:bg-canvas"
           >
             <label className="grid gap-1">
@@ -904,9 +1105,9 @@ export function JourneyCanvas({
                 className={input}
                 value={node.label}
                 onChange={(event) =>
-                  onChange?.({
-                    ...graph,
-                    nodes: graph.nodes.map((item) =>
+                  edit({
+                    ...shown,
+                    nodes: shown.nodes.map((item) =>
                       item.id === node.id
                         ? { ...item, label: event.target.value }
                         : item,
@@ -918,18 +1119,18 @@ export function JourneyCanvas({
             {node.type === "CHECK_INTERACTION" && interactionSources && (
               <p className="text-sm">
                 Bước gửi nguồn:{" "}
-                {graph.nodes.find(
+                {shown.nodes.find(
                   (step) => step.id === interactionSources[node.id],
                 )?.label ?? "Chưa xác định"}
               </p>
             )}
-            {starter && starterFields}
+            {starter && (starterForm?.fields ?? starterFields)}
             <NodeFields
               node={node}
               update={(updated) =>
-                onChange?.({
-                  ...graph,
-                  nodes: graph.nodes.map((item) =>
+                edit({
+                  ...shown,
+                  nodes: shown.nodes.map((item) =>
                     item.id === updated.id ? updated : item,
                   ),
                 })
@@ -937,7 +1138,7 @@ export function JourneyCanvas({
               removePath={async (pathId) => {
                 if (node.type !== "CHECK_CONDITION") return;
                 if (
-                  graph.edges.some(
+                  shown.edges.some(
                     (edge) =>
                       edge.sourceNodeId === node.id &&
                       edge.branchKey === pathId,
@@ -951,9 +1152,9 @@ export function JourneyCanvas({
                   }))
                 )
                   return;
-                onChange?.({
-                  ...graph,
-                  nodes: graph.nodes.map((item) =>
+                edit({
+                  ...shown,
+                  nodes: shown.nodes.map((item) =>
                     item.id === node.id
                       ? {
                           ...node,
@@ -965,7 +1166,7 @@ export function JourneyCanvas({
                         }
                       : item,
                   ),
-                  edges: graph.edges.filter(
+                  edges: shown.edges.filter(
                     (edge) =>
                       edge.sourceNodeId !== node.id ||
                       edge.branchKey !== pathId,
@@ -974,7 +1175,7 @@ export function JourneyCanvas({
               }}
             />
             {getOutputPorts(node).map((port) => {
-              const edge = graph.edges.find(
+              const edge = shown.edges.find(
                 (item) =>
                   item.sourceNodeId === node.id &&
                   item.branchKey === port.branchKey,
@@ -988,12 +1189,19 @@ export function JourneyCanvas({
                       edge?.terminal ? "terminal" : (edge?.targetNodeId ?? "")
                     }
                     onChange={(event) =>
-                      setBranch(node.id, port.branchKey, event.target.value)
+                      edit(
+                        withBranch(
+                          shown,
+                          node.id,
+                          port.branchKey,
+                          event.target.value,
+                        ),
+                      )
                     }
                   >
                     <option value="">Chưa nối</option>
                     <option value="terminal">Kết thúc</option>
-                    {graph.nodes
+                    {shown.nodes
                       .filter(
                         (item) =>
                           item.id !== node.id &&

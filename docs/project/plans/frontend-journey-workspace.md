@@ -31,7 +31,9 @@ Route `/agent/proposals`, mục **Đề xuất AI** trong nhóm Chiến dịch. 
 
 - `JourneyWorkspace.tsx` chứa khung chung, dùng bởi `ProposalReview.tsx` và `JourneyDetail.tsx`. `JourneyCanvas` bỏ thanh công cụ và chân trang riêng, nhận `ref` để mở bảng thêm bước.
 - Trang bản nháp có tên Journey, trạng thái chạy, pill thông tin và một nút lưu. Nút Phát hành ghi rõ lý do bị khóa, gồm trường hợp Journey đang chạy. Lỗi kiểm tra và lỗi phát hành nằm ở bảng bên phải. Kết quả kiểm tra hết hiệu lực khi sơ đồ đổi.
-- Sơ đồ tự canh vừa khi mở và giữ góc nhìn sau khi người dùng tự di chuyển. Drawer chi tiết bước có nút Chỉnh sửa và Xóa.
+- Sơ đồ tự canh vừa khi mở và giữ góc nhìn sau khi người dùng tự di chuyển. Drawer chi tiết bước có nút **Sửa bước** và Xóa.
+- Drawer thêm hoặc sửa bước làm việc trên bản sao của sơ đồ. Chỉ nút **Thêm mới** hoặc **Chỉnh sửa** mới ghi vào sơ đồ, đóng khi còn thay đổi thì hỏi lại. Form lịch của bước bắt đầu theo cùng cách này, thay nút Áp dụng lịch riêng.
+- Bước thêm từ thanh công cụ nằm ở tâm vùng đang nhìn, hoặc chỗ trống gần nhất. Bước thêm từ một nhánh nằm cạnh bước nguồn và sơ đồ tự di chuyển tới nếu chỗ đó ngoài khung nhìn.
 - Thông báo toast chuyển xuống góc phải dưới trên toàn ứng dụng.
 
 ## Kết quả bước 2

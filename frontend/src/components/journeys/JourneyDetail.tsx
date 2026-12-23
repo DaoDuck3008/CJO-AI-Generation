@@ -213,15 +213,10 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
     },
   });
 
-  const starter = findStarter(localGraph);
   const starterSchedule = useStarterSchedule({
     graph: localGraph,
     value: schedule,
     onChange: setSchedule,
-    onApply: (graph, value) => {
-      setLocalGraph(graph);
-      setSchedule(value);
-    },
     disabled: saveDraft.isPending,
   });
   const scheduleChanged = starterSchedule.changed;
@@ -351,10 +346,10 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
           highlighted={sidebar && issues.length ? focus?.id : undefined}
           interactionSources={result?.sources}
           onChange={(graph) => {
-            if (!starter && findStarter(graph)) setSchedule(scheduleOf(graph));
+            if (findStarter(graph)) setSchedule(scheduleOf(graph));
             setLocalGraph(graph);
           }}
-          starterFields={starterSchedule.fields}
+          starterForm={starterSchedule.form}
         />
       )}
       bar={
@@ -408,7 +403,7 @@ export function JourneyDetail({ journeyId }: { journeyId: string }) {
                 spinning={check.isPending}
                 label={
                   scheduleChanged
-                    ? "Áp dụng lịch trong bước bắt đầu rồi mới kiểm tra"
+                    ? "Chốt lịch trong bước bắt đầu rồi mới kiểm tra"
                     : "Kiểm tra sơ đồ"
                 }
                 disabled={check.isPending || scheduleChanged}

@@ -43,8 +43,8 @@ Cách 2, nhờ trợ lý: mô tả điều bạn muốn, ví dụ "gửi email n
 
 Mở Journey ở trạng thái bản nháp:
 
-- **Thêm bước** để thêm bước mới. Bấm vào một bước để xem và chỉnh sửa. Nối bước bằng cách kéo từ điểm ra của bước này sang bước kia.
-- Lịch bắt đầu chỉnh trong bước bắt đầu. **Xem các kỳ sắp tới** để kiểm tra, rồi **Áp dụng lịch vào sơ đồ**.
+- **Thêm bước** để thêm bước mới. Bấm vào một bước để xem, bấm **Sửa bước** để sửa. Nội dung chỉ ghi vào sơ đồ khi bấm **Thêm mới** hoặc **Chỉnh sửa** ở cuối khung. Nối bước bằng cách kéo từ điểm ra của bước này sang bước kia.
+- Lịch bắt đầu chỉnh trong bước bắt đầu. **Xem các kỳ sắp tới** để kiểm tra, rồi bấm **Chỉnh sửa** (hoặc **Thêm mới** với bước vừa thêm) để ghi vào sơ đồ.
 - **Kiểm tra sơ đồ** để tìm chỗ còn thiếu.
 - **Lưu bản nháp**. Chưa lưu thì không phát hành được.
 

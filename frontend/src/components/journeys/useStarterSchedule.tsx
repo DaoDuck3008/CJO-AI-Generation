@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Calendar, Check } from "lucide-react";
+import { Calendar } from "lucide-react";
 import {
   JourneyScheduleFields,
   resolveScheduleConfiguration,
@@ -10,7 +10,7 @@ import {
   type JourneyScheduleValue,
 } from "@/components/journeys/JourneyScheduleFields";
 import { Notice } from "@/components/ui/Notice";
-import { primary, secondary } from "@/components/ui/styles";
+import { secondary } from "@/components/ui/styles";
 import { apiRequest } from "@/lib/api/client";
 import type { JourneyGraph } from "@/lib/api/journeyGraph";
 import { readJourneyProblem } from "@/lib/api/journeys";
@@ -79,14 +79,11 @@ export function useStarterSchedule({
   graph,
   value,
   onChange,
-  onApply,
   disabled = false,
 }: {
   graph: JourneyGraph | null;
   value: JourneyScheduleValue;
   onChange: (value: JourneyScheduleValue) => void;
-  /** Nhận sơ đồ đã ghi lịch khi người dùng bấm áp dụng ngay trong form. */
-  onApply: (graph: JourneyGraph, value: JourneyScheduleValue) => void;
   disabled?: boolean;
 }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -114,25 +111,28 @@ export function useStarterSchedule({
       );
     },
   });
-  const changed =
-    graph !== null &&
-    JSON.stringify(value) !== JSON.stringify(scheduleOf(graph));
+  const differs = (target: JourneyGraph) =>
+    JSON.stringify(value) !== JSON.stringify(scheduleOf(target));
+  const changed = graph !== null && differs(graph);
 
   /** Ghi lịch đang nhập vào sơ đồ. Trả null khi lịch còn lỗi. */
-  async function resolve(): Promise<JourneyGraph | null> {
-    if (!graph || !changed) return graph;
+  async function resolve(target = graph): Promise<JourneyGraph | null> {
+    if (!target || !differs(target)) return target;
     setErrors({});
     setOffsetOptions({});
-    const result = await applySchedule(graph, value);
+    const result = await applySchedule(target, value);
     if (result.graph) return result.graph;
     setErrors(result.errors);
     setOffsetOptions(result.offsetOptions);
     return null;
   }
 
-  async function applyToGraph() {
-    const next = await resolve();
-    if (next) onApply(next, scheduleOf(next));
+  /** Đưa form về đúng lịch của sơ đồ khi mở hoặc hủy sửa bước bắt đầu. */
+  function reset(target: JourneyGraph) {
+    setErrors({});
+    setOffsetOptions({});
+    preview.reset();
+    onChange(scheduleOf(target));
   }
 
   const fields = (
@@ -157,15 +157,6 @@ export function useStarterSchedule({
         >
           <Calendar size={15} aria-hidden="true" />
           {preview.isPending ? "Đang tính lịch…" : "Xem các kỳ sắp tới"}
-        </button>
-        <button
-          type="button"
-          className={primary}
-          disabled={!changed || disabled}
-          onClick={() => void applyToGraph()}
-        >
-          <Check size={15} aria-hidden="true" />
-          Áp dụng lịch vào sơ đồ
         </button>
       </div>
 
@@ -203,5 +194,5 @@ export function useStarterSchedule({
     </>
   );
 
-  return { changed, resolve, fields };
+  return { changed, resolve, form: { fields, differs, resolve, reset } };
 }
