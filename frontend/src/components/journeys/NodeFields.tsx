@@ -1,6 +1,6 @@
-import { ArrowUp, GitBranchPlus, Plus, Trash2 } from "lucide-react";
-import { input, secondary, squareButton } from "@/components/ui/styles";
-import { profileApi } from "@/lib/api/profiles";
+import { ArrowRight, ArrowUp, GitBranchPlus, Plus, Trash2 } from "lucide-react";
+import { input, panel, secondary, squareButton } from "@/components/ui/styles";
+import { fieldLabels, profileApi } from "@/lib/api/profiles";
 import { operators, type Condition, type Operator } from "@/lib/api/segments";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -35,7 +35,7 @@ export function NodeFields({
   const fields = useQuery({
     queryKey: ["journey-fields"],
     queryFn: profileApi.fields,
-    enabled: node.type === "CHECK_CONDITION",
+    enabled: node.type === "CHECK_CONDITION" || !!channel,
   });
   const send =
     node.type === "EMAIL" || node.type === "ZNS" ? node.configuration : null;
@@ -466,18 +466,57 @@ export function NodeFields({
             </select>
           </label>
           {pinned.data && (
-            <div className="w-full text-sm">
-              <p>
-                {pinned.data.content.name} · v{pinned.data.version}
-              </p>
-              <ul>
-                {pinned.data.content.variables.map((variable) => (
-                  <li key={variable.name}>
-                    {variable.name} → {variable.fieldId}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <section className={`${panel} overflow-hidden sm:col-span-2`}>
+              <header className="flex items-start justify-between gap-3 border-b border-line bg-surface-subtle px-3 py-2">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold">
+                    Dữ liệu điền vào mẫu
+                  </h3>
+                  <p className="break-words text-xs text-muted">
+                    {pinned.data.content.name}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
+                  Phiên bản {pinned.data.version}
+                </span>
+              </header>
+              {pinned.data.content.variables.length === 0 ? (
+                <p className="px-3 py-2.5 text-sm text-muted">
+                  Mẫu này không dùng biến.
+                </p>
+              ) : (
+                <dl className="divide-y divide-line text-sm">
+                  {pinned.data.content.variables.map((variable) => (
+                    <div
+                      key={variable.name}
+                      className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-3 py-2.5"
+                    >
+                      <dt className="min-w-0">
+                        <code className="break-all rounded bg-neutral-soft px-1.5 py-0.5 text-xs text-neutral">
+                          {variable.name}
+                        </code>
+                      </dt>
+                      <ArrowRight
+                        size={14}
+                        aria-hidden="true"
+                        className="text-muted"
+                      />
+                      <dd className="min-w-0">
+                        <span className="block break-words font-medium">
+                          {fields.data?.find(
+                            ({ id }) => id === variable.fieldId,
+                          )?.label ?? `#${variable.fieldId}`}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {fieldLabels[variable.type]}
+                          {variable.required && " · Bắt buộc"}
+                        </span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </section>
           )}
           {pinned.error && (
             <p role="alert">Không đọc được phiên bản mẫu đã chọn.</p>
