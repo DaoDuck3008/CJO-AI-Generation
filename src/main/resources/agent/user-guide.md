@@ -16,6 +16,8 @@ Thứ tự làm việc:
 
 Bản nháp là bản đang soạn, chưa chạy. Chỉ bản đã phát hành mới chạy và gửi tin.
 
+Kênh gửi hiện dùng được là **Email**. **ZNS hiện chưa khả dụng**: màn hình vẫn có mẫu và bước ZNS, nhưng hệ thống chưa gửi được tin ZNS thật tới khách.
+
 ## khach-hang
 
 - **Tổng quan**: số hồ sơ, Segment, Campaign và mẫu gửi.
@@ -25,7 +27,9 @@ Bản nháp là bản đang soạn, chưa chạy. Chỉ bản đã phát hành m
 
 ## mau-tin
 
-Vào **Tài nguyên gửi**. Cần có kết nối gửi (Email hoặc ZNS), sau đó tạo mẫu tin: đặt tên, soạn nội dung, **Thêm biến** cho phần thay theo từng khách, xem phần **Xem trước**, rồi **Lưu mẫu**. Với Email, bấm **Chèn nút theo dõi** để thêm nút như "Xác nhận lịch": nhập chữ trên nút và trang đích. Để trống trang đích thì khách thấy trang "Đã xác nhận". Mỗi email có tối đa một nút theo dõi. **Gửi thử** dùng dữ liệu của hồ sơ đang chọn, kết nối thật chỉ gửi tới địa chỉ được cho phép. Kết nối có nút **Kiểm tra cấu hình**. Mẫu xem được các phiên bản cũ. Gửi ZNS thật hiện chưa dùng được.
+Vào **Tài nguyên gửi**. Cần có kết nối gửi (Email hoặc ZNS), sau đó tạo mẫu tin: đặt tên, soạn nội dung, **Thêm biến** cho phần thay theo từng khách, xem phần **Xem trước**, rồi **Lưu mẫu**. Với Email, bấm **Chèn nút theo dõi** để thêm nút như "Xác nhận lịch": nhập chữ trên nút và trang đích. Để trống trang đích thì khách thấy trang "Đã xác nhận". Mỗi email có tối đa một nút theo dõi. **Gửi thử** dùng dữ liệu của hồ sơ đang chọn, kết nối thật chỉ gửi tới địa chỉ được cho phép. Kết nối có nút **Kiểm tra cấu hình**. Mẫu xem được các phiên bản cũ.
+
+**ZNS hiện chưa khả dụng.** Bạn có thể soạn trước mẫu ZNS, còn kết nối giả lập chỉ mô phỏng việc gửi, khách không nhận được tin. Khi cần gửi tin thật, hãy dùng Email.
 
 ## tao-journey
 
@@ -56,7 +60,8 @@ Tên trong ngoặc là tên hiện trên bảng **Thêm bước**.
 
 - **Bắt đầu theo lịch** (STARTER): chạy một lần vào thời điểm đã chọn.
 - **Bắt đầu định kỳ** (STARTER · RECURRING): lặp hằng ngày, hằng tuần hoặc hằng tháng.
-- **Email**, **ZNS**: gửi tin theo mẫu đã chọn.
+- **Email**: gửi email theo mẫu đã chọn.
+- **ZNS**: gửi tin ZNS theo mẫu đã chọn. Hiện chưa khả dụng. Với kết nối thật, bước này báo lỗi và lượt của khách dừng tại đó. Hãy dùng bước **Email**.
 - **Chờ theo thời lượng** (WAIT DURATION): chờ một khoảng, ví dụ 2 ngày.
 - **Chờ tới thời điểm** (WAIT UNTIL TIME): chờ đến đúng ngày giờ.
 - **Kiểm tra điều kiện** (CHECK CONDITION): chia khách theo thông tin hồ sơ. Khách đi theo nhánh khớp đầu tiên, không khớp nhánh nào thì theo nhánh **Mặc định**.
