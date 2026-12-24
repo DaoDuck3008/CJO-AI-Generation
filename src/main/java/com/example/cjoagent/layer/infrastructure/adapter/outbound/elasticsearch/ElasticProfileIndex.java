@@ -18,7 +18,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.SegmentFilter;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -26,7 +26,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Component
-public class ElasticProfileIndex implements ProfileIndex {
+public class ElasticProfileIndex implements ProfileIndexPort {
     private final RestClient client;
     private final ObjectMapper mapper;
     private final String index;

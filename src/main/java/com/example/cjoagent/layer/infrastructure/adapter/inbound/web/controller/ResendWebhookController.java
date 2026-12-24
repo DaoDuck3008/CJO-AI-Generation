@@ -8,7 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.*;
 
-import com.example.cjoagent.layer.application.service.ResendWebhook;
+import com.example.cjoagent.layer.application.service.ResendWebhookService;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ResendWebhookController {
     private static final int MAX_BODY = 256 * 1024;
 
-    private final ResendWebhook webhook;
+    private final ResendWebhookService webhook;
 
     /** Đọc thẳng nội dung gốc và chặn body quá lớn trước khi tính chữ ký. */
     @PostMapping("/webhooks/resend")

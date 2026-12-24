@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.domain.model.JourneyRuntimeState;
 
 import lombok.RequiredArgsConstructor;

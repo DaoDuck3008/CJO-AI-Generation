@@ -13,15 +13,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.PublicationFilter;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.Sort;
 import com.example.cjoagent.layer.application.service.CampaignService;
 import com.example.cjoagent.layer.application.service.JourneyDraftService;
-import com.example.cjoagent.layer.application.service.JourneyRequestException;
 import com.example.cjoagent.layer.domain.model.Campaign;
 import com.example.cjoagent.layer.domain.model.Journey;
 import com.example.cjoagent.layer.domain.model.PageQuery.Direction;
 import com.example.cjoagent.layer.domain.model.PageResult;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.CampaignRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.PageParameters;
 
 import lombok.RequiredArgsConstructor;
 
@@ -52,7 +54,7 @@ public class CampaignController {
 
     /** Tạo một Campaign độc lập với wizard Journey. */
     @PostMapping
-    public ResponseEntity<Campaign> create(@RequestBody CampaignInput input) {
+    public ResponseEntity<Campaign> create(@RequestBody CampaignRequest input) {
         var campaign = campaigns.create(input.name());
         return ResponseEntity.created(URI.create("/api/v1/campaigns/" + campaign.id()))
                 .body(campaign);
@@ -66,7 +68,7 @@ public class CampaignController {
 
     /** Đổi tên Campaign. */
     @PutMapping("/{id}")
-    public Campaign update(@PathVariable UUID id, @RequestBody CampaignInput input) {
+    public Campaign update(@PathVariable UUID id, @RequestBody CampaignRequest input) {
         return campaigns.update(id, input.name());
     }
 
@@ -95,6 +97,4 @@ public class CampaignController {
         return journeys.listByCampaign(
                 id, PageParameters.parse(q, page, pageSize, direction), sortColumn, filter);
     }
-
-    public record CampaignInput(String name) {}
 }

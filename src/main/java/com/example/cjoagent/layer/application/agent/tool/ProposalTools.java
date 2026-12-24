@@ -7,9 +7,9 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.example.cjoagent.layer.application.agent.AgentProposalService;
 import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry.Parameter;
 import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry.Tool;
+import com.example.cjoagent.layer.application.service.AgentProposalService;
 import com.example.cjoagent.layer.domain.model.AgentProposal;
 import com.example.cjoagent.layer.domain.model.AgentTurn;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation;

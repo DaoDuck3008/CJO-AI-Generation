@@ -23,14 +23,21 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.ContactFilter;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Sort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort.ContactFilter;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort.Sort;
 import com.example.cjoagent.layer.application.service.JourneyRunQueryService;
 import com.example.cjoagent.layer.application.service.ProfileImportService;
 import com.example.cjoagent.layer.application.service.ProfileService;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.CreateFieldRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.CreateProfileRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.DeleteProfilesRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.UpdateFieldRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.UpdateProfileRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.DeletedProfilesResponse;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.LocalOperationLog;
 
 import lombok.RequiredArgsConstructor;
 
@@ -83,10 +90,10 @@ public class ProfileController {
 
     /** Xóa nhiều hồ sơ đã chọn. */
     @PostMapping("/delete")
-    public Deleted deleteAll(@RequestBody DeleteInput input) {
+    public DeletedProfilesResponse deleteAll(@RequestBody DeleteProfilesRequest input) {
         var deleted = profiles.deleteAll(input.ids());
         LocalOperationLog.completed("delete_many", "profile", deleted);
-        return new Deleted(deleted);
+        return new DeletedProfilesResponse(deleted);
     }
 
     /** Liệt kê các lượt Journey đã ghi nhận của một hồ sơ. */
@@ -94,10 +101,6 @@ public class ProfileController {
     public List<Map<String, Object>> journeys(@PathVariable String id) {
         return runs.history(profileId(id));
     }
-
-    public record DeleteInput(List<String> ids) {}
-
-    public record Deleted(int deleted) {}
 
     /** Đọc chi tiết theo ID hồ sơ dạng SHA-256 trong Elasticsearch. */
     @GetMapping("/{id}")
@@ -108,7 +111,7 @@ public class ProfileController {
     /** Tạo hồ sơ thủ công từ mã ngoài và dữ liệu thuộc tính, trả HTTP 201 khi đã lưu. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ProfileService.Profile create(@RequestBody CreateProfile request) {
+    public ProfileService.Profile create(@RequestBody CreateProfileRequest request) {
         var result = profiles.create(request.externalId(), request.attributes());
         LocalOperationLog.completed("create", "profile", result.id());
         return result;
@@ -117,7 +120,7 @@ public class ProfileController {
     /** Cập nhật các thuộc tính được gửi theo ID hồ sơ hiện có. */
     @PatchMapping("/{id}")
     public ProfileService.Profile update(
-            @PathVariable String id, @RequestBody UpdateProfile request) {
+            @PathVariable String id, @RequestBody UpdateProfileRequest request) {
         var result = profiles.update(profileId(id), request.attributes());
         LocalOperationLog.completed("update", "profile", result.id());
         return result;
@@ -141,7 +144,7 @@ public class ProfileController {
     /** Thêm định nghĩa thuộc tính và trả lại ID do MySQL cấp. */
     @PostMapping("/fields")
     @ResponseStatus(HttpStatus.CREATED)
-    public CdpField addField(@RequestBody CreateField request) {
+    public CdpField addField(@RequestBody CreateFieldRequest request) {
         var field =
                 profiles.addField(
                         request.code(), request.label(), request.type(), request.required());
@@ -160,7 +163,7 @@ public class ProfileController {
     /** Nhận CSV và trả đợt ở trạng thái xem trước để người dùng kiểm tra lỗi trước khi xác nhận. */
     @PostMapping(path = "/imports", consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
-    public ProfileImports.Batch upload(@RequestPart("file") MultipartFile upload)
+    public ProfileImportRepositoryPort.Batch upload(@RequestPart("file") MultipartFile upload)
             throws IOException {
         try (var stream = upload.getInputStream()) {
             var batch = imports.upload(stream, upload.getOriginalFilename());
@@ -181,7 +184,7 @@ public class ProfileController {
     /** Yêu cầu nạp bộ hồ sơ mẫu theo phiên bản hiện hành, trả HTTP 202 để theo dõi tiến độ. */
     @PostMapping("/imports/seed")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public ProfileImports.Batch seed() {
+    public ProfileImportRepositoryPort.Batch seed() {
         var batch = imports.seed();
         LocalOperationLog.completed("request_seed", "profile_import", batch.id());
         return batch;
@@ -189,7 +192,7 @@ public class ProfileController {
 
     /** Đọc trạng thái và thông tin ánh xạ cột của đợt nhập theo UUID. */
     @GetMapping("/imports/{id}")
-    public ProfileImports.Batch getImport(@PathVariable UUID id) {
+    public ProfileImportRepositoryPort.Batch getImport(@PathVariable UUID id) {
         return imports.get(id);
     }
 
@@ -213,7 +216,7 @@ public class ProfileController {
 
     /** Đổi tên hiển thị và cờ bắt buộc của thuộc tính. */
     @PutMapping("/fields/{fieldId}")
-    public CdpField updateField(@PathVariable long fieldId, @RequestBody UpdateField input) {
+    public CdpField updateField(@PathVariable long fieldId, @RequestBody UpdateFieldRequest input) {
         var field = profiles.updateField(fieldId, input.label(), input.required());
         LocalOperationLog.completed("update", "cdp_field", fieldId);
         return field;
@@ -227,12 +230,10 @@ public class ProfileController {
         LocalOperationLog.completed("delete", "cdp_field", fieldId);
     }
 
-    public record UpdateField(String label, boolean required) {}
-
     /** Đưa đợt đã xem trước vào hàng đợi, trả HTTP 202 trước khi worker nhập hồ sơ. */
     @PostMapping("/imports/{id}/confirm")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public ProfileImports.Batch confirm(@PathVariable UUID id) {
+    public ProfileImportRepositoryPort.Batch confirm(@PathVariable UUID id) {
         var batch = imports.confirm(id);
         LocalOperationLog.completed("request_import_confirmation", "profile_import", batch.id());
         return batch;
@@ -244,10 +245,4 @@ public class ProfileController {
         }
         return value;
     }
-
-    public record CreateProfile(String externalId, Map<String, String> attributes) {}
-
-    public record UpdateProfile(Map<String, String> attributes) {}
-
-    public record CreateField(String code, String label, CdpField.Type type, boolean required) {}
 }

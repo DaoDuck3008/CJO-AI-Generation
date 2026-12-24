@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import com.example.cjoagent.layer.application.agent.AgentConversationService.TurnSubmitted;
-import com.example.cjoagent.layer.application.agent.AgentTurnService;
 import com.example.cjoagent.layer.application.port.outbound.AgentTurnRepositoryPort;
+import com.example.cjoagent.layer.application.service.AgentConversationService.TurnSubmitted;
+import com.example.cjoagent.layer.application.service.AgentTurnService;
 
 import lombok.RequiredArgsConstructor;
 

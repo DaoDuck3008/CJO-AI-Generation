@@ -14,9 +14,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.cjoagent.layer.application.agent.AgentProposalService;
+import com.example.cjoagent.layer.application.service.AgentProposalService;
 import com.example.cjoagent.layer.domain.model.AgentProposal;
 import com.example.cjoagent.layer.domain.model.PageQuery.Direction;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.ApplyProposalRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.UpdateProposalRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.JourneyGraphRequestReader;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.LocalOperationLog;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.PageParameters;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
@@ -61,7 +66,7 @@ public class AgentProposalController {
     @PutMapping("/{id}")
     public AgentProposalService.ProposalView update(
             @PathVariable UUID id, @RequestBody JsonNode body) {
-        var input = reader.read(body, UpdateRequest.class, "");
+        var input = reader.read(body, UpdateProposalRequest.class, "");
         if (input == null || input.revision() == null) {
             throw reader.invalidJson("revision", null);
         }
@@ -81,14 +86,10 @@ public class AgentProposalController {
     /** Áp dụng đề xuất vào bản nháp và trả Journey cùng revision. */
     @PostMapping("/{id}/apply")
     public AgentProposalService.Applied apply(@PathVariable UUID id, @RequestBody JsonNode body) {
-        var input = reader.read(body, ApplyRequest.class, "");
+        var input = reader.read(body, ApplyProposalRequest.class, "");
         if (input == null || input.revision() == null) {
             throw reader.invalidJson("revision", null);
         }
         return proposals.apply(id, input.revision(), MDC.get("requestId"));
     }
-
-    private record UpdateRequest(Long revision, JsonNode graph) {}
-
-    private record ApplyRequest(Long revision) {}
 }

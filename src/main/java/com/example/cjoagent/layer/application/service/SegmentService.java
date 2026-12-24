@@ -15,6 +15,8 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.cjoagent.layer.application.support.ResourceUsage;
+import com.example.cjoagent.layer.application.validation.ProfileConditionValidator;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
 import com.example.cjoagent.layer.domain.model.SegmentFilter;

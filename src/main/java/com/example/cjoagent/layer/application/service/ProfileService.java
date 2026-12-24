@@ -10,10 +10,12 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports.Work;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Document;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort.Work;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort.Document;
+import com.example.cjoagent.layer.application.support.ResourceUsage;
+import com.example.cjoagent.layer.application.validation.ProfileConditionValidator;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.ProfileValues;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
@@ -21,11 +23,12 @@ import com.example.cjoagent.layer.domain.model.SegmentFilter;
 
 @Service
 public class ProfileService {
-    private final ProfileImports repository;
-    private final ProfileIndex index;
+    private final ProfileImportRepositoryPort repository;
+    private final ProfileIndexPort index;
     private final ResourceUsage usage;
 
-    public ProfileService(ProfileImports repository, ProfileIndex index, ResourceUsage usage) {
+    public ProfileService(
+            ProfileImportRepositoryPort repository, ProfileIndexPort index, ResourceUsage usage) {
         this.repository = repository;
         this.index = index;
         this.usage = usage;
@@ -102,7 +105,8 @@ public class ProfileService {
                     var allFields = repository.fields(false);
                     var patch = attributePatch(rawValues, activeFields);
                     index.ensureMapping(allFields);
-                    var previous = index.find(id).orElseThrow(ProfileImports.Missing::new);
+                    var previous =
+                            index.find(id).orElseThrow(ProfileImportRepositoryPort.Missing::new);
                     var operation = "manual:" + UUID.randomUUID();
                     return profile(
                             write(
@@ -122,7 +126,8 @@ public class ProfileService {
         manualWrite(
                 work -> {
                     index.ensureMapping(repository.fields(false));
-                    var previous = index.find(id).orElseThrow(ProfileImports.Missing::new);
+                    var previous =
+                            index.find(id).orElseThrow(ProfileImportRepositoryPort.Missing::new);
                     requireLock(work);
                     if (!index.delete(previous)) {
                         throw changed();
@@ -166,8 +171,8 @@ public class ProfileService {
     /** Tìm trên toàn bộ chỉ mục theo từ khóa và thông tin liên hệ, phân trang theo mã hồ sơ đã sắp xếp. */
     public Page search(
             String text,
-            ProfileIndex.ContactFilter contact,
-            ProfileIndex.Sort sort,
+            ProfileIndexPort.ContactFilter contact,
+            ProfileIndexPort.Sort sort,
             String after,
             int limit) {
         var fields = repository.fields(false);
@@ -191,7 +196,7 @@ public class ProfileService {
         if (query.after() != null && (query.after().isBlank() || query.after().length() > 255)) {
             throw new Invalid("after", "Cursor không hợp lệ.");
         }
-        ProfileIndex.Filter attributes = null;
+        ProfileIndexPort.Filter attributes = null;
         if (query.expression() != null) {
             var encoded =
                     ProfileConditionValidator.encode(
@@ -201,15 +206,17 @@ public class ProfileService {
                                             .collect(
                                                     Collectors.toMap(
                                                             CdpField::id, field -> field)));
-            attributes = new ProfileIndex.Filter(query.expression().mode(), encoded);
+            attributes = new ProfileIndexPort.Filter(query.expression().mode(), encoded);
         }
         var fields = repository.fields(false);
         index.ensureMapping(fields);
         var result =
                 index.find(
                         text,
-                        query.contact() == null ? ProfileIndex.ContactFilter.ALL : query.contact(),
-                        query.sort() == null ? ProfileIndex.Sort.EXTERNAL_ASC : query.sort(),
+                        query.contact() == null
+                                ? ProfileIndexPort.ContactFilter.ALL
+                                : query.contact(),
+                        query.sort() == null ? ProfileIndexPort.Sort.EXTERNAL_ASC : query.sort(),
                         attributes,
                         fields,
                         query.after(),
@@ -266,7 +273,8 @@ public class ProfileService {
     /** Đếm toàn bộ hồ sơ khớp điều kiện. */
     public long count(SegmentFilter.Mode mode, List<SegmentFilter.EncodedCondition> conditions) {
         index.ensureMapping(repository.fields(false));
-        return index.matchAny(List.of(new ProfileIndex.Filter(mode, conditions)), null, 1).total();
+        return index.matchAny(List.of(new ProfileIndexPort.Filter(mode, conditions)), null, 1)
+                .total();
     }
 
     /** Đổi tên hiển thị và cờ bắt buộc. Mã và kiểu được giữ vì dữ liệu ES phụ thuộc vào chúng. */
@@ -308,7 +316,7 @@ public class ProfileService {
         return fields().stream()
                 .filter(field -> field.id() == id)
                 .findFirst()
-                .orElseThrow(ProfileImports.Missing::new);
+                .orElseThrow(ProfileImportRepositoryPort.Missing::new);
     }
 
     /** Dùng phần tử đọc dư để biết có trang sau. Cursor là ID của hồ sơ cuối được trả. */
@@ -323,7 +331,7 @@ public class ProfileService {
         index.ensureMapping(repository.fields(false));
         return index.find(id)
                 .map(document -> profile(document, repository.fields(false)))
-                .orElseThrow(ProfileImports.Missing::new);
+                .orElseThrow(ProfileImportRepositoryPort.Missing::new);
     }
 
     /** Đọc nhiều hồ sơ theo ID. Hồ sơ đã xóa thì vắng trong kết quả. */
@@ -380,14 +388,15 @@ public class ProfileService {
             if (operation.startsWith("manual:")) {
                 throw previous == null ? duplicate() : changed();
             }
-            throw new ProfileIndex.Unavailable("Cần đối soát phiên bản hồ sơ trước khi ghi tiếp.");
+            throw new ProfileIndexPort.Unavailable(
+                    "Cần đối soát phiên bản hồ sơ trước khi ghi tiếp.");
         }
         return document;
     }
 
     private static void requireLock(Work work) {
         if (!work.ownsLock()) {
-            throw new ProfileIndex.Unavailable("Đã mất quyền xử lý hồ sơ.");
+            throw new ProfileIndexPort.Unavailable("Đã mất quyền xử lý hồ sơ.");
         }
     }
 
@@ -420,8 +429,8 @@ public class ProfileService {
 
     public record SearchQuery(
             String q,
-            ProfileIndex.ContactFilter contact,
-            ProfileIndex.Sort sort,
+            ProfileIndexPort.ContactFilter contact,
+            ProfileIndexPort.Sort sort,
             SegmentFilter expression,
             String after,
             Integer limit) {}

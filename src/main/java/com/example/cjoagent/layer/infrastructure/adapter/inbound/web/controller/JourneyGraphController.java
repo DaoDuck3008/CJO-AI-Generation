@@ -8,13 +8,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.cjoagent.layer.application.service.JourneyGraphValidator;
 import com.example.cjoagent.layer.application.service.JourneySchedulePreviewService;
 import com.example.cjoagent.layer.application.service.JourneyTimeService;
-import com.example.cjoagent.layer.domain.enum_constant.ActivationNodeType;
+import com.example.cjoagent.layer.application.validation.JourneyGraphValidator;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation;
-import com.example.cjoagent.layer.domain.model.JourneyGraphValidation.Mode;
 import com.example.cjoagent.layer.domain.model.JourneyNodeConfig;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.ResolveTimeRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.SchedulePreviewRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.ValidateGraphRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.ResolvedTimeResponse;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.JourneyGraphRequestReader;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
@@ -31,7 +34,7 @@ public class JourneyGraphController {
     /** Kiểm tra graph đang chỉnh và trả lỗi theo graph, node hoặc nhánh. */
     @PostMapping("/validate")
     public JourneyGraphValidation validateGraph(@RequestBody JsonNode body) {
-        var request = reader.read(body, ValidationRequest.class, "");
+        var request = reader.read(body, ValidateGraphRequest.class, "");
         if (request == null || request.mode() == null) {
             throw reader.invalidJson("mode", null);
         }
@@ -40,7 +43,7 @@ public class JourneyGraphController {
 
     /** Đổi giờ do người dùng nhập theo múi giờ của Journey. */
     @PostMapping("/resolve-time")
-    public TimeResponse resolveTime(@RequestBody JsonNode body) {
+    public ResolvedTimeResponse resolveTime(@RequestBody JsonNode body) {
         var request = reader.read(body, ResolveTimeRequest.class, "");
         if (request == null) {
             throw reader.invalidJson("", null);
@@ -48,14 +51,14 @@ public class JourneyGraphController {
         var resolved =
                 times.resolveLocalTime(
                         request.timeZone(), request.localDateTime(), request.offset());
-        return new TimeResponse(resolved.instant().toString(), resolved.offset());
+        return new ResolvedTimeResponse(resolved.instant().toString(), resolved.offset());
     }
 
     /** Xem các kỳ sắp tới mà không thay đổi bản nháp. */
     @PostMapping("/schedule-preview")
     public List<JourneySchedulePreviewService.Occurrence> previewSchedule(
             @RequestBody JsonNode body) {
-        var request = reader.read(body, ScheduleRequest.class, "");
+        var request = reader.read(body, SchedulePreviewRequest.class, "");
         if (request == null || request.starter() == null || request.starter().type() == null) {
             throw reader.invalidJson("starter", null);
         }
@@ -71,15 +74,4 @@ public class JourneyGraphController {
                 request.from() == null ? Instant.now() : request.from(),
                 request.limit() == null ? 5 : request.limit());
     }
-
-    private record ScheduleRequest(
-            String timeZone, StarterRequest starter, Instant from, Integer limit) {}
-
-    private record StarterRequest(ActivationNodeType type, JsonNode configuration) {}
-
-    public record TimeResponse(String utcIso, String offset) {}
-
-    private record ValidationRequest(Mode mode, JsonNode graph) {}
-
-    private record ResolveTimeRequest(String timeZone, String localDateTime, String offset) {}
 }

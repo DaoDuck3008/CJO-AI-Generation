@@ -10,11 +10,11 @@ import org.springframework.stereotype.Component;
 
 import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry.Parameter;
 import com.example.cjoagent.layer.application.agent.tool.AgentToolRegistry.Tool;
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort;
 import com.example.cjoagent.layer.application.service.CampaignService;
-import com.example.cjoagent.layer.application.service.ChannelResources;
-import com.example.cjoagent.layer.application.service.ChannelResources.Channel;
-import com.example.cjoagent.layer.application.service.ChannelResources.Template;
+import com.example.cjoagent.layer.application.service.ChannelResourceService;
+import com.example.cjoagent.layer.application.service.ChannelResourceService.Channel;
+import com.example.cjoagent.layer.application.service.ChannelResourceService.Template;
 import com.example.cjoagent.layer.application.service.ProfileService;
 import com.example.cjoagent.layer.application.service.SegmentService;
 import com.example.cjoagent.layer.domain.model.PageQuery;
@@ -38,7 +38,7 @@ public class CatalogTools {
     private final CampaignService campaigns;
     private final SegmentService segments;
     private final ProfileService profiles;
-    private final ChannelResources channels;
+    private final ChannelResourceService channels;
 
     /** Định nghĩa công cụ đọc danh mục cùng phép chiếu dữ liệu dành cho model. */
     List<Tool> definitions() {
@@ -140,7 +140,7 @@ public class CatalogTools {
         Integer version = input.has("version") ? input.get("version").intValue() : null;
         var template = channels.template(input.get("id").longValue(), version);
         if (template.channel() != channel) {
-            throw new ProfileImports.Missing();
+            throw new ProfileImportRepositoryPort.Missing();
         }
         return new TemplateDetail(summarize(template), template.content().variables());
     }
@@ -212,7 +212,7 @@ public class CatalogTools {
             long id, String code, String name, int version, long connectorId) {}
 
     private record TemplateDetail(
-            TemplateSummary template, List<ChannelResources.Variable> variables) {}
+            TemplateSummary template, List<ChannelResourceService.Variable> variables) {}
 
     private record ConnectionSummary(
             long id, String code, String name, String provider, boolean demo, String status) {}

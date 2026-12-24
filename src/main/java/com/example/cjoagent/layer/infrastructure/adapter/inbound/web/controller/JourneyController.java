@@ -1,7 +1,6 @@
 package com.example.cjoagent.layer.infrastructure.adapter.inbound.web.controller;
 
 import java.net.URI;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -16,13 +15,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.service.JourneyDraftService;
-import com.example.cjoagent.layer.application.service.JourneyRequestException;
-import com.example.cjoagent.layer.domain.enum_constant.ActivationNodeType;
 import com.example.cjoagent.layer.domain.model.Journey;
-import com.example.cjoagent.layer.domain.model.JourneyGraph.Edge;
-import com.example.cjoagent.layer.domain.model.JourneyGraph.Position;
 import com.example.cjoagent.layer.domain.model.JourneyGraphValidation.Issue;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.CreateJourneyRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.SaveDraftRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.CreatedJourneyResponse;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.JourneyDraftResponse;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.JourneyGraphResponse;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.JourneyNodeResponse;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.JourneyGraphRequestReader;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.RequiredArgsConstructor;
@@ -36,7 +39,7 @@ public class JourneyController {
 
     /** Tạo Journey từ wizard, có thể tạo Campaign trong cùng giao dịch. */
     @PostMapping
-    public ResponseEntity<CreatedJourney> create(@RequestBody JsonNode body) {
+    public ResponseEntity<CreatedJourneyResponse> create(@RequestBody JsonNode body) {
         var input = reader.read(body, CreateJourneyRequest.class, "");
         if (input == null || input.id() == null) {
             throw reader.invalidJson("id", null);
@@ -55,7 +58,7 @@ public class JourneyController {
                         MDC.get("requestId"));
         return ResponseEntity.created(URI.create("/api/v1/journeys/" + created.journey().id()))
                 .body(
-                        new CreatedJourney(
+                        new CreatedJourneyResponse(
                                 created.journey(),
                                 toView(created.saved().draft(), created.saved().issues()),
                                 created.saved().issues()));
@@ -69,19 +72,19 @@ public class JourneyController {
 
     /** Đọc graph bản nháp và revision hiện hành. */
     @GetMapping("/{id}/draft")
-    public DraftView getDraft(@PathVariable UUID id) {
+    public JourneyDraftResponse getDraft(@PathVariable UUID id) {
         return toView(journeys.getDraft(id), List.of());
     }
 
     /** Mở bản nháp đang có hoặc sao chép cấu hình đã phát hành. */
     @PostMapping("/{id}/draft/open")
-    public DraftView openDraft(@PathVariable UUID id) {
+    public JourneyDraftResponse openDraft(@PathVariable UUID id) {
         return toView(journeys.openDraft(id, MDC.get("requestId")), List.of());
     }
 
     /** Lưu graph nếu revision gửi lên vẫn khớp. */
     @PutMapping("/{id}/draft")
-    public DraftView saveDraft(@PathVariable UUID id, @RequestBody JsonNode body) {
+    public JourneyDraftResponse saveDraft(@PathVariable UUID id, @RequestBody JsonNode body) {
         var input = reader.read(body, SaveDraftRequest.class, "");
         if (input == null || input.revision() == null) {
             throw reader.invalidJson("revision", null);
@@ -98,20 +101,20 @@ public class JourneyController {
         return toView(saved.draft(), saved.issues());
     }
 
-    private static DraftView toView(Journey.Draft draft, List<Issue> issues) {
+    private static JourneyDraftResponse toView(Journey.Draft draft, List<Issue> issues) {
         var graph = draft.graph();
         var metadata = graph.metadata();
         var segmentIds = metadata.segmentIds() == null ? List.<Long>of() : metadata.segmentIds();
-        return new DraftView(
+        return new JourneyDraftResponse(
                 draft.journeyId(),
                 draft.revision(),
-                new GraphView(
+                new JourneyGraphResponse(
                         metadata.timeZone(),
                         segmentIds,
                         graph.nodes().stream()
                                 .map(
                                         node ->
-                                                new NodeView(
+                                                new JourneyNodeResponse(
                                                         node.id(),
                                                         node.type(),
                                                         node.label() == null ? "" : node.label(),
@@ -124,32 +127,4 @@ public class JourneyController {
                 draft.updatedAt(),
                 issues);
     }
-
-    public record CreatedJourney(Journey journey, DraftView draft, List<Issue> issues) {}
-
-    public record DraftView(
-            UUID journeyId,
-            long revision,
-            GraphView graph,
-            Instant updatedAt,
-            List<Issue> issues) {}
-
-    public record GraphView(
-            String timeZone, List<Long> segmentIds, List<NodeView> nodes, List<Edge> edges) {}
-
-    public record NodeView(
-            UUID id,
-            ActivationNodeType type,
-            String label,
-            Position position,
-            Object configuration) {}
-
-    private record CreateJourneyRequest(
-            UUID id,
-            UUID campaignId,
-            CampaignController.CampaignInput newCampaign,
-            String name,
-            JsonNode graph) {}
-
-    private record SaveDraftRequest(Long revision, JsonNode graph) {}
 }

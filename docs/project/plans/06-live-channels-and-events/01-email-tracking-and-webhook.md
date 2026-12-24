@@ -142,7 +142,7 @@ Mục 4 cần API key, webhook secret, URL công khai và sự cho phép của n
 
 **Bước 5 (23/12/2026):**
 
-- `ResendWebhook` kiểm chữ ký và phân loại sự kiện, `ResendWebhookController` nhận `POST /webhooks/resend` trên cổng công khai, tối đa 256 KB. `recordDelivery` ghi sự kiện và đối soát trong một transaction, có khóa dòng `send_operations`.
+- `ResendWebhookService` kiểm chữ ký và phân loại sự kiện, `ResendWebhookController` nhận `POST /webhooks/resend` trên cổng công khai, tối đa 256 KB. `recordDelivery` ghi sự kiện và đối soát trong một transaction, có khóa dòng `send_operations`.
 - Mã trả về: 204 khi xong hoặc bỏ qua, 401 khi chữ ký sai hay thiếu secret, 400 khi body đã ký không phải JSON, 413 khi quá lớn, 503 khi chưa lưu được.
 - `email.sent` chỉ dùng để đối soát, không tạo dòng trong `journey_events`. `email.failed` lưu thành `SEND_FAILED`.
 - `ResendEmailSender` gắn tag `operation_id`. Tài liệu Resend cho phép chữ cái ASCII, số, `_`, `-` và tối đa 256 ký tự, nên UUID hợp lệ.

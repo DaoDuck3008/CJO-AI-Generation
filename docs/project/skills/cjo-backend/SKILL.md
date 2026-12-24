@@ -18,6 +18,8 @@ description: Implement, refactor, or review Spring Boot backend in cjo-ai-agent 
 ## Ranh giới và hợp đồng API
 
 - Theo cấu trúc `layer/domain`, `layer/application` và `layer/infrastructure`. Controller giải mã request và response; service điều phối nghiệp vụ; outbound port và adapter thực hiện I/O. Dùng lại cấu trúc và phương thức hiện có trước khi thêm abstraction hoặc thư viện.
+- Mỗi thư mục chỉ chứa đúng loại file của nó. Trong `application`: `service` cho lớp `@Service` tên `*Service`, `validation` cho validator, `exception` cho exception dùng chung, `support` cho helper, `port/outbound` cho interface tên `*Port`, `agent/tool` cho công cụ của trợ lý. Trong `adapter/inbound/web`: `controller`, `dto/request`, `dto/response`, `handler`, `filter`, `support`.
+- Khai báo request/response của controller thành record riêng tên `*Request`/`*Response` trong `dto`. Record kết quả của service có thể khai báo trong service sở hữu nó.
 - Giữ tương thích API nghiệp vụ và dữ liệu Journey khi thay mô hình editor. Khi đổi DTO, kiểm tra client, Jackson, enum và các payload đã lưu.
 - Lỗi HTTP dùng `ApiExceptionHandler` và `application/problem+json`, gồm code, detail, instance và requestId. Giữ field hoặc fieldErrors cho lỗi nhập liệu. `RequestIdFilter` đặt X-Request-Id và MDC. Graph validation trả issues có nodeId, branchKey, path để UI gắn đúng chỗ. Theo hợp đồng cụ thể của endpoint trong plan khi chọn status.
 - Lỗi kỹ thuật 5xx ghi exception đầy đủ ở nơi xử lý cuối. Lỗi 4xx dự kiến ghi tóm tắt. Tác vụ nền ghi ID đợt nhập, draft, Journey hoặc lần gửi phù hợp. Giữ secret và dữ liệu liên hệ thô ngoài log. Profile local dùng màu console.

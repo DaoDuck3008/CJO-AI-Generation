@@ -8,8 +8,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.port.outbound.*;
-import com.example.cjoagent.layer.application.service.JourneyRequestException;
 import com.example.cjoagent.layer.domain.model.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.*;

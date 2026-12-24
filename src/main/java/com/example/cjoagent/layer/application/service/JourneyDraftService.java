@@ -9,12 +9,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
+import com.example.cjoagent.layer.application.exception.JourneyRequestException.Kind;
 import com.example.cjoagent.layer.application.port.outbound.JourneyGraphRepositoryPort;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.AuditAction;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.PublicationFilter;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort.Sort;
-import com.example.cjoagent.layer.application.service.JourneyRequestException.Kind;
+import com.example.cjoagent.layer.application.validation.JourneyGraphValidator;
 import com.example.cjoagent.layer.domain.model.Journey;
 import com.example.cjoagent.layer.domain.model.JourneyGraph;
 import com.example.cjoagent.layer.domain.model.JourneyGraph.Metadata;

@@ -8,8 +8,12 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.port.outbound.*;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.*;
+import com.example.cjoagent.layer.application.support.EmailTracking;
+import com.example.cjoagent.layer.application.support.SendPayloads;
+import com.example.cjoagent.layer.application.validation.ProfileConditionValidator;
 import com.example.cjoagent.layer.domain.model.*;
 import com.example.cjoagent.layer.domain.model.JourneyNodeConfig.*;
 
@@ -29,8 +33,8 @@ public class JourneyNodeExecutionService {
     private final JourneySendRepositoryPort sending;
     private final JourneyChannelSenderPort sender;
     private final ProfileService profiles;
-    private final ProfileIndex index;
-    private final ChannelResources channels;
+    private final ProfileIndexPort index;
+    private final ChannelResourceService channels;
     private final Clock clock;
 
     /** Điều phối một bước đã nhận, chỉ lưu kết quả nếu worker còn quyền. */
@@ -57,9 +61,9 @@ public class JourneyNodeExecutionService {
                 case CheckInteraction check -> interaction(task, graph, check);
                 case Send send -> send(task, graph, send);
             };
-        } catch (ProfileIndex.Unavailable ex) {
+        } catch (ProfileIndexPort.Unavailable ex) {
             return retryOrFail(task, "PROFILE_READ_RETRIES_EXHAUSTED", null);
-        } catch (ProfileImports.Missing ex) {
+        } catch (ProfileImportRepositoryPort.Missing ex) {
             return fail(task, "PROFILE_NOT_FOUND");
         } catch (JourneyRequestException | ProfileValues.Invalid ex) {
             return fail(task, "NODE_CONFIGURATION_INVALID", ex.getMessage());
@@ -115,7 +119,8 @@ public class JourneyNodeExecutionService {
     }
 
     private StepOutcome condition(NodeTask task, JourneyGraph graph, CheckCondition check) {
-        var profile = index.find(task.profileId()).orElseThrow(ProfileImports.Missing::new);
+        var profile =
+                index.find(task.profileId()).orElseThrow(ProfileImportRepositoryPort.Missing::new);
         var fields =
                 profiles.fields().stream()
                         .collect(Collectors.toMap(CdpField::id, Function.identity()));
@@ -188,14 +193,15 @@ public class JourneyNodeExecutionService {
         if (!sending.hasOperation(task.id())) {
             var template = channels.template(config.templateId(), config.templateVersion());
             var profile = profiles.get(task.profileId());
-            var contact = template.channel() == ChannelResources.Channel.EMAIL ? "email" : "phone";
+            var contact =
+                    template.channel() == ChannelResourceService.Channel.EMAIL ? "email" : "phone";
             var recipient = Objects.toString(profile.attributes().get(contact), "").strip();
             if (recipient.isBlank() || recipient.length() > 255) {
                 return fail(task, "RECIPIENT_MISSING");
             }
             var preview =
                     channels.renderForProfile(
-                            new ChannelResources.TemplateInput(
+                            new ChannelResourceService.TemplateInput(
                                     template.channel(), template.code(), template.content()),
                             profile);
             var issues =
@@ -204,7 +210,7 @@ public class JourneyNodeExecutionService {
                             .map(
                                     value ->
                                             value.name()
-                                                    + (ChannelResources.MISSING_VALUE.equals(
+                                                    + (ChannelResourceService.MISSING_VALUE.equals(
                                                                     value.issue())
                                                             ? ":MISSING"
                                                             : ":INVALID"))
@@ -213,10 +219,10 @@ public class JourneyNodeExecutionService {
                 return fail(task, "TEMPLATE_VARIABLE_INVALID", issues);
             }
             List<TrackingLink> links = List.of();
-            if (template.channel() == ChannelResources.Channel.EMAIL && tracking.enabled()) {
+            if (template.channel() == ChannelResourceService.Channel.EMAIL && tracking.enabled()) {
                 var tracked = tracking.apply(preview.body());
                 preview =
-                        new ChannelResources.Preview(
+                        new ChannelResourceService.Preview(
                                 preview.title(), tracked.html(), preview.values());
                 links = tracked.links();
             }

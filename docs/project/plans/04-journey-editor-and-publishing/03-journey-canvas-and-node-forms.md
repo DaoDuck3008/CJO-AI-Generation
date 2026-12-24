@@ -33,7 +33,7 @@ Dựng được Journey từ bản nháp bằng kéo thả hoặc nút thêm bư
 | --- | --- |
 | `application/service/JourneySchedulePreviewService.java` | Tạo `nextOccurrences(starter, zone, fromInclusive, limit)`. Dùng `Instant` để sắp xếp và gộp mốc trùng. Tính lịch ngày/tuần theo giờ địa phương. Với lịch tháng, lấy ngày từ mốc neo gốc và lấy ngày cuối tháng khi thiếu ngày neo. Ví dụ 31/01 → 28/02 → 31/03 trong năm thường. Tính kỳ bắt đầu từ mốc neo và `fromInclusive` để tránh quét lịch cũ dài. Giới hạn số mốc trả về và dừng trước các mốc sau `endAt`. |
 | `JourneyGraphController.java` hoặc controller lịch đặt cạnh nó | Thêm `POST /api/v1/journey-graphs/schedule-preview`, nhận `{ timeZone, starter: { type, configuration }, from?, limit? }` và trả mốc ISO UTC kèm offset hiển thị. Dùng reader Bước 2 và tái sử dụng kiểm tra cấu hình Starter của validator. Dùng clock có thể cố định trong kiểm thử. Với DST khi sinh lịch, dịch mốc trong khoảng giờ bị thiếu theo độ dài chuyển giờ và chọn offset sớm hơn khi trùng giờ, giữ nguyên mốc giờ đã chọn cho các kỳ sau. Ghi cùng kỳ nếu xảy ra trùng `Instant`. |
-| `JourneyGraphValidator.validate()`, `ChannelResources.template(id, version)` | Chỉ sửa hợp đồng chung nếu phát hiện sai lệch qua kiểm thử UI. Dùng kết quả validator cho nguồn tương tác và dữ liệu mẫu đã có cho mapping. Giữ các endpoint catalog hiện có và regression PoC. |
+| `JourneyGraphValidator.validate()`, `ChannelResourceService.template(id, version)` | Chỉ sửa hợp đồng chung nếu phát hiện sai lệch qua kiểm thử UI. Dùng kết quả validator cho nguồn tương tác và dữ liệu mẫu đã có cho mapping. Giữ các endpoint catalog hiện có và regression PoC. |
 
 ## Nghiệm thu
 

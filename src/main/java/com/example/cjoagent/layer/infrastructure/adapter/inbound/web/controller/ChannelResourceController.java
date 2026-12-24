@@ -5,9 +5,12 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import com.example.cjoagent.layer.application.service.ChannelResources;
-import com.example.cjoagent.layer.application.service.ChannelResources.*;
+import com.example.cjoagent.layer.application.service.ChannelResourceService;
+import com.example.cjoagent.layer.application.service.ChannelResourceService.*;
 import com.example.cjoagent.layer.application.service.TemplateTestService;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.PreviewTemplateRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.TestTemplateRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.LocalOperationLog;
 
 import lombok.RequiredArgsConstructor;
 
@@ -15,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class ChannelResourceController {
-    private final ChannelResources resources;
+    private final ChannelResourceService resources;
     private final TemplateTestService tests;
 
     /** Liệt kê kết nối Email và ZNS, kèm trạng thái và tên biến môi trường tham chiếu. */
@@ -70,7 +73,7 @@ public class ChannelResourceController {
 
     /** Gửi thử mẫu đang soạn với dữ liệu của một hồ sơ. */
     @PostMapping("/message-templates/test-send")
-    public TemplateTestService.TestResult testSend(@RequestBody TestInput input) {
+    public TemplateTestService.TestResult testSend(@RequestBody TestTemplateRequest input) {
         if (input.template() == null) {
             throw new com.example.cjoagent.layer.domain.model.ProfileValues.Invalid(
                     "template", "Cần có cấu hình mẫu.");
@@ -79,8 +82,6 @@ public class ChannelResourceController {
         LocalOperationLog.completed("test_send", "message_template", input.template().code());
         return result;
     }
-
-    public record TestInput(TemplateInput template, String profileId, String recipient) {}
 
     /** Liệt kê phiên bản hiện hành của các mẫu thuộc kênh yêu cầu. */
     @GetMapping("/message-templates")
@@ -119,13 +120,11 @@ public class ChannelResourceController {
 
     /** Render cấu hình mẫu gửi trong request với mã hồ sơ mẫu để người dùng kiểm tra biến. */
     @PostMapping("/message-templates/preview")
-    public Preview preview(@RequestBody PreviewInput input) {
+    public Preview preview(@RequestBody PreviewTemplateRequest input) {
         if (input.template() == null) {
             throw new com.example.cjoagent.layer.domain.model.ProfileValues.Invalid(
                     "template", "Cần có cấu hình mẫu.");
         }
         return resources.preview(input.template(), input.profileId());
     }
-
-    public record PreviewInput(TemplateInput template, String profileId) {}
 }

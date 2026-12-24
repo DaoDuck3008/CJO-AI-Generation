@@ -14,8 +14,8 @@ import org.springframework.web.client.*;
 import com.example.cjoagent.layer.application.port.outbound.JourneyChannelSenderPort.Result;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.Message;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.Outcome;
-import com.example.cjoagent.layer.application.service.JourneyEmailSettings;
-import com.example.cjoagent.layer.application.service.ResendWebhook;
+import com.example.cjoagent.layer.application.service.ResendWebhookService;
+import com.example.cjoagent.layer.application.support.JourneyEmailSettings;
 import com.fasterxml.jackson.databind.JsonNode;
 
 @Component
@@ -84,7 +84,7 @@ public class ResendEmailSender {
                         List.of(
                                 Map.of(
                                         "name",
-                                        ResendWebhook.OPERATION_TAG,
+                                        ResendWebhookService.OPERATION_TAG,
                                         "value",
                                         message.idempotencyKey().toString())));
         var token = apiKey.strip();

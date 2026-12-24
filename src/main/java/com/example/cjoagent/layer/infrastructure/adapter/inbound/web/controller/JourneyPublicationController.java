@@ -6,6 +6,9 @@ import org.slf4j.MDC;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.cjoagent.layer.application.service.JourneyPublicationService;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.PreviewAudienceRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.PreviewMessageRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.PublishJourneyRequest;
 
 import lombok.RequiredArgsConstructor;
 
@@ -17,7 +20,7 @@ public class JourneyPublicationController {
 
     @PostMapping("/preview/audience")
     public JourneyPublicationService.Audience audience(
-            @PathVariable UUID id, @RequestBody AudienceRequest request) {
+            @PathVariable UUID id, @RequestBody PreviewAudienceRequest request) {
         return publications.previewAudience(
                 id,
                 request.revision(),
@@ -28,14 +31,14 @@ public class JourneyPublicationController {
 
     @PostMapping("/preview/message")
     public JourneyPublicationService.MessagePreview message(
-            @PathVariable UUID id, @RequestBody MessageRequest request) {
+            @PathVariable UUID id, @RequestBody PreviewMessageRequest request) {
         return publications.previewMessage(
                 id, request.revision(), request.nodeId(), request.externalId());
     }
 
     @PostMapping("/publish")
     public JourneyPublicationService.Published publish(
-            @PathVariable UUID id, @RequestBody PublishRequest request) {
+            @PathVariable UUID id, @RequestBody PublishJourneyRequest request) {
         return publications.publish(id, request.revision(), MDC.get("requestId"));
     }
 
@@ -43,11 +46,4 @@ public class JourneyPublicationController {
     public JourneyPublicationService.Published published(@PathVariable UUID id) {
         return publications.published(id);
     }
-
-    public record AudienceRequest(
-            long revision, String cursor, String audienceKey, Integer limit) {}
-
-    public record MessageRequest(long revision, UUID nodeId, String externalId) {}
-
-    public record PublishRequest(long revision) {}
 }

@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.example.cjoagent.layer.application.port.outbound.*;
+import com.example.cjoagent.layer.application.validation.ProfileConditionValidator;
 import com.example.cjoagent.layer.domain.model.*;
 
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +29,7 @@ public class JourneySchedulerService {
     private final JourneyPublicationService publications;
     private final JourneySchedulePreviewService schedules;
     private final ProfileService profiles;
-    private final ProfileIndex index;
+    private final ProfileIndexPort index;
     private final JourneyScanLockPort locks;
     private final Clock clock;
     private final Duration catchUp;
@@ -38,7 +39,7 @@ public class JourneySchedulerService {
             JourneyPublicationService publications,
             JourneySchedulePreviewService schedules,
             ProfileService profiles,
-            ProfileIndex index,
+            ProfileIndexPort index,
             JourneyScanLockPort locks,
             Clock clock,
             @Value("${cjo.runtime.catch-up-window:PT3H}") Duration catchUp) {
@@ -239,14 +240,14 @@ public class JourneySchedulerService {
                 graph.metadata().segmentSnapshots().values().stream()
                         .map(
                                 e ->
-                                        new ProfileIndex.Filter(
+                                        new ProfileIndexPort.Filter(
                                                 e.mode(),
                                                 ProfileConditionValidator.encode(e, fields)))
                         .toList();
         var matches = new LinkedHashSet<String>();
         try {
             index.scanAudience(filters, 500, matches::addAll);
-        } catch (ProfileIndex.Unavailable ex) {
+        } catch (ProfileIndexPort.Unavailable ex) {
             runtime.recordRun(
                     journey,
                     published.publicationId(),

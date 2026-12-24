@@ -8,10 +8,14 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort;
-import com.example.cjoagent.layer.application.service.JourneyRequestException;
 import com.example.cjoagent.layer.application.service.JourneyRuntimeControlService;
 import com.example.cjoagent.layer.domain.model.JourneyRuntimeState;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.ExecuteJourneyRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.RuntimeActionRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.TestEventRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.JourneyRuntimeResponse;
 
 @RestController
 @RequestMapping("/api/v1/journeys/{id}")
@@ -37,9 +41,9 @@ public class JourneyRuntimeController {
     }
 
     @GetMapping("/runtime")
-    public RuntimeView runtime(@PathVariable UUID id) {
+    public JourneyRuntimeResponse runtime(@PathVariable UUID id) {
         var state = controls.state(id);
-        return new RuntimeView(
+        return new JourneyRuntimeResponse(
                 state.publicationId(),
                 state.runtimeRevision(),
                 state.status(),
@@ -57,7 +61,7 @@ public class JourneyRuntimeController {
     @PostMapping("/executions")
     @ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
     public com.example.cjoagent.layer.domain.model.JourneyManualExecution execute(
-            @PathVariable UUID id, @RequestBody Execute request) {
+            @PathVariable UUID id, @RequestBody ExecuteJourneyRequest request) {
         requireRuntime();
         return manual.request(id, request.action(), request.scheduledAt(), MDC.get("requestId"));
     }
@@ -75,12 +79,9 @@ public class JourneyRuntimeController {
         }
     }
 
-    public record Execute(
-            com.example.cjoagent.layer.domain.model.JourneyManualExecution.Action action,
-            java.time.Instant scheduledAt) {}
-
     @PostMapping("/runtime/actions")
-    public JourneyRuntimeState act(@PathVariable UUID id, @RequestBody Control request) {
+    public JourneyRuntimeState act(
+            @PathVariable UUID id, @RequestBody RuntimeActionRequest request) {
         return controls.apply(
                 id,
                 request.publicationId(),
@@ -91,7 +92,9 @@ public class JourneyRuntimeController {
 
     @PostMapping("/runs/{runId}/test-events")
     public Map<String, UUID> event(
-            @PathVariable UUID id, @PathVariable UUID runId, @RequestBody TestEvent request) {
+            @PathVariable UUID id,
+            @PathVariable UUID runId,
+            @RequestBody TestEventRequest request) {
         if (!simulate) {
             throw JourneyRequestException.missing(
                     "SIMULATION_DISABLED", "Chế độ kiểm thử runtime chưa bật.");
@@ -107,19 +110,4 @@ public class JourneyRuntimeController {
                         request.sourceEventId(),
                         clock.instant()));
     }
-
-    public record RuntimeView(
-            UUID publicationId,
-            long runtimeRevision,
-            String status,
-            java.util.List<String> availableActions,
-            boolean simulation) {}
-
-    public record Control(
-            UUID publicationId,
-            Long expectedRuntimeRevision,
-            JourneyRuntimeControlService.Action action) {}
-
-    public record TestEvent(
-            UUID enrollmentId, UUID operationId, String eventType, String sourceEventId) {}
 }

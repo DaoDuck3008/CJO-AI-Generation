@@ -9,10 +9,10 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
-import com.example.cjoagent.layer.application.service.JourneyGraphJsonReader.InvalidGraphJson;
-import com.example.cjoagent.layer.application.service.JourneyRequestException;
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort;
 import com.example.cjoagent.layer.application.service.SegmentService;
+import com.example.cjoagent.layer.application.support.JourneyGraphJsonReader.InvalidGraphJson;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -121,7 +121,7 @@ public class AgentToolRegistry {
                         default -> tool.handler().apply(input);
                     };
             return json.valueToTree(Map.of("ok", true, "data", result));
-        } catch (SegmentService.NotFound | ProfileImports.Missing ex) {
+        } catch (SegmentService.NotFound | ProfileImportRepositoryPort.Missing ex) {
             return error("RESOURCE_NOT_FOUND", "Không tìm thấy tài nguyên phù hợp.");
         } catch (InvalidGraphJson ex) {
             return json.valueToTree(

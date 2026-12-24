@@ -6,9 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.cjoagent.layer.application.service.ProfileService;
-import com.example.cjoagent.layer.application.service.ResourceUsage;
 import com.example.cjoagent.layer.application.service.SegmentService;
+import com.example.cjoagent.layer.application.support.ResourceUsage;
 import com.example.cjoagent.layer.domain.model.SegmentFilter;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.response.SegmentCountResponse;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.support.LocalOperationLog;
 
 import lombok.RequiredArgsConstructor;
 
@@ -66,11 +68,9 @@ public class SegmentController {
 
     /** Đếm hồ sơ khớp biểu thức truyền vào. */
     @PostMapping("/preview/count")
-    public Count count(@RequestBody SegmentFilter expression) {
-        return new Count(segments.count(expression));
+    public SegmentCountResponse count(@RequestBody SegmentFilter expression) {
+        return new SegmentCountResponse(segments.count(expression));
     }
-
-    public record Count(long total) {}
 
     /** Truy vấn hồ sơ khớp với biểu thức truyền vào, dùng ID hồ sơ làm cursor phân trang. */
     @PostMapping("/preview")

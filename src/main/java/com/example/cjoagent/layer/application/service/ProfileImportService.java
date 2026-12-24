@@ -16,12 +16,13 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStorage;
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports.Batch;
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports.Row;
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports.Work;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStoragePort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort.Batch;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort.Row;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort.Work;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort;
+import com.example.cjoagent.layer.application.support.ProfileCsv;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.ProfileValues;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
@@ -33,15 +34,15 @@ import lombok.extern.slf4j.Slf4j;
 public class ProfileImportService {
     private static final String SEED_VERSION = "profiles-v1";
     private static final int CHUNK = 100;
-    private final ProfileImports repository;
-    private final OriginalCsvStorage storage;
-    private final ProfileIndex index;
+    private final ProfileImportRepositoryPort repository;
+    private final OriginalCsvStoragePort storage;
+    private final ProfileIndexPort index;
     private final ProfileService profiles;
 
     public ProfileImportService(
-            ProfileImports repository,
-            OriginalCsvStorage storage,
-            ProfileIndex index,
+            ProfileImportRepositoryPort repository,
+            OriginalCsvStoragePort storage,
+            ProfileIndexPort index,
             ProfileService profiles) {
         this.repository = repository;
         this.storage = storage;
@@ -61,7 +62,7 @@ public class ProfileImportService {
             }
             return save(id, "CSV", null, baseName(fileName), bytes, fields, parsed);
         } catch (IOException ex) {
-            throw new ProfileIndex.Unavailable("Không lưu được CSV gốc.", ex);
+            throw new ProfileIndexPort.Unavailable("Không lưu được CSV gốc.", ex);
         }
     }
 
@@ -278,7 +279,7 @@ public class ProfileImportService {
                         batch.id(),
                         UUID.randomUUID());
             }
-        } catch (ProfileIndex.Unavailable ex) {
+        } catch (ProfileIndexPort.Unavailable ex) {
             if (work.ownsLock()) {
                 work.waitToRetry(batch.id(), ex.getMessage());
             }
@@ -399,7 +400,7 @@ public class ProfileImportService {
 
     public record Rows(List<RowView> items, Integer nextCursor) {}
 
-    private static class UncheckedSource extends ProfileIndex.Unavailable {
+    private static class UncheckedSource extends ProfileIndexPort.Unavailable {
         UncheckedSource(String message, Throwable cause) {
             super(message, cause);
         }

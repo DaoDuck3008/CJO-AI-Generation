@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.domain.model.JourneyManualExecution;
 import com.example.cjoagent.layer.domain.model.JourneyManualExecution.Action;
 import com.example.cjoagent.layer.domain.model.JourneyManualExecution.State;
@@ -198,7 +199,9 @@ public class JourneyManualExecutionService {
                     job.publicationId().equals(activePublication(job.journeyId(), false))
                             ? null
                             : "JOURNEY_CHANGED");
-        } catch (com.example.cjoagent.layer.application.port.outbound.ProfileIndex.Unavailable ex) {
+        } catch (
+                com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort.Unavailable
+                        ex) {
             finish(job, "ES_UNAVAILABLE");
         } catch (RuntimeException ex) {
             log.error("Manual execution failed: executionId={}", job.id(), ex);

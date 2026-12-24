@@ -17,15 +17,15 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStorage;
-import com.example.cjoagent.layer.application.port.outbound.ProfileImports;
+import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStoragePort;
+import com.example.cjoagent.layer.application.port.outbound.ProfileImportRepositoryPort;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Repository
-public class MySqlProfileImports implements ProfileImports {
+public class MySqlProfileImports implements ProfileImportRepositoryPort {
     private static final String BATCH_SELECT =
             """
             SELECT profile_imports.*,
@@ -135,7 +135,7 @@ public class MySqlProfileImports implements ProfileImports {
     @Transactional
     public void save(Batch batch, List<Row> rows) {
         var objectKey =
-                batch.source().equals("CSV") ? OriginalCsvStorage.objectKey(batch.id()) : null;
+                batch.source().equals("CSV") ? OriginalCsvStoragePort.objectKey(batch.id()) : null;
         jdbc.update(
                 """
                 INSERT INTO profile_imports

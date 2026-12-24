@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.port.outbound.CampaignRepositoryPort;
 import com.example.cjoagent.layer.domain.model.Campaign;
 import com.example.cjoagent.layer.domain.model.PageQuery;

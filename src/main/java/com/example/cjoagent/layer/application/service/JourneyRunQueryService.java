@@ -7,8 +7,9 @@ import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRuntimeRepositoryPort;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort;
 import com.example.cjoagent.layer.domain.model.JourneyGraph;
 
 import lombok.RequiredArgsConstructor;
@@ -215,7 +216,7 @@ public class JourneyRunQueryService {
                     person.put("email", profile.attributes().get("email"));
                 }
             }
-        } catch (ProfileIndex.Unavailable ex) {
+        } catch (ProfileIndexPort.Unavailable ex) {
             // Màn này tự tải lại vài giây một lần nên không ghi kèm stack trace.
             log.warn("Customer contacts unavailable, showing progress without them.");
         }

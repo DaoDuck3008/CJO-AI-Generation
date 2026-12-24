@@ -8,18 +8,19 @@ import org.springframework.stereotype.Service;
 
 import com.example.cjoagent.layer.application.port.outbound.JourneyChannelSenderPort;
 import com.example.cjoagent.layer.application.port.outbound.JourneySendRepositoryPort.Message;
+import com.example.cjoagent.layer.application.support.SendPayloads;
 import com.example.cjoagent.layer.domain.model.ProfileValues.Invalid;
 
 /** Gửi thử một mẫu với dữ liệu của hồ sơ, không tạo lượt chạy Journey. */
 @Service
 public class TemplateTestService {
-    private final ChannelResources channels;
+    private final ChannelResourceService channels;
     private final SendPayloads payloads;
     private final JourneyChannelSenderPort sender;
     private final String allowedRecipients;
 
     public TemplateTestService(
-            ChannelResources channels,
+            ChannelResourceService channels,
             SendPayloads payloads,
             JourneyChannelSenderPort sender,
             @Value("${resend.allowed_recipients:}") String allowedRecipients) {
@@ -36,7 +37,7 @@ public class TemplateTestService {
      * {@code resend.allowed_recipients}.
      */
     public TestResult send(
-            ChannelResources.TemplateInput input, String profileId, String recipient) {
+            ChannelResourceService.TemplateInput input, String profileId, String recipient) {
         var preview = channels.preview(input, profileId);
         if (preview.values().stream().anyMatch(value -> value.issue() != null)) {
             throw new Invalid("profileId", "Hồ sơ thiếu hoặc sai giá trị của biến trong mẫu.");
@@ -44,7 +45,7 @@ public class TemplateTestService {
         var connection = channels.connection(input.content().connectorId());
         var target = recipient == null ? "" : recipient.strip();
         if (!connection.demo()) {
-            if (!ChannelResources.liveSupported(connection)) {
+            if (!ChannelResourceService.liveSupported(connection)) {
                 throw new Invalid("connectorId", "Kết nối này chưa hỗ trợ gửi thật.");
             }
             if (Arrays.stream(allowedRecipients.split(","))

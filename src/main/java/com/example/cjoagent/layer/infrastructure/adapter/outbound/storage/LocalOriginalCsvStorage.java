@@ -13,11 +13,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStorage;
+import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStoragePort;
 
 @Component
 @ConditionalOnProperty(name = "cjo.profiles.storage", havingValue = "local")
-public class LocalOriginalCsvStorage implements OriginalCsvStorage {
+public class LocalOriginalCsvStorage implements OriginalCsvStoragePort {
     private final Path root;
 
     public LocalOriginalCsvStorage(@Value("${cjo.profiles.local-dir}") String root) {
@@ -52,6 +52,6 @@ public class LocalOriginalCsvStorage implements OriginalCsvStorage {
     }
 
     private Path path(UUID importId) {
-        return root.resolve(OriginalCsvStorage.objectKey(importId));
+        return root.resolve(OriginalCsvStoragePort.objectKey(importId));
     }
 }

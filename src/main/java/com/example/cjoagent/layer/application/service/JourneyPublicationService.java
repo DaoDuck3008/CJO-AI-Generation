@@ -14,10 +14,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
 import com.example.cjoagent.layer.application.port.outbound.JourneyGraphRepositoryPort;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRepositoryPort;
 import com.example.cjoagent.layer.application.port.outbound.JourneyRuntimeRepositoryPort;
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort;
+import com.example.cjoagent.layer.application.validation.JourneyGraphValidator;
+import com.example.cjoagent.layer.application.validation.ProfileConditionValidator;
 import com.example.cjoagent.layer.domain.model.CdpField;
 import com.example.cjoagent.layer.domain.model.Journey;
 import com.example.cjoagent.layer.domain.model.JourneyGraph;
@@ -41,8 +44,8 @@ public class JourneyPublicationService {
     private final JourneyGraphValidator validator;
     private final SegmentService segments;
     private final ProfileService profiles;
-    private final ProfileIndex index;
-    private final ChannelResources channels;
+    private final ProfileIndexPort index;
+    private final ChannelResourceService channels;
     private final JourneyRuntimeRepositoryPort runtime;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
@@ -56,7 +59,7 @@ public class JourneyPublicationService {
     public record Published(UUID publicationId, Instant publishedAt, JourneyGraph graph) {}
 
     public record MessagePreview(
-            ChannelResources.Channel channel, ChannelResources.Preview content) {}
+            ChannelResourceService.Channel channel, ChannelResourceService.Preview content) {}
 
     /** Đếm hồ sơ duy nhất khớp các Segment của một graph đề xuất chưa lưu. */
     public long previewAudienceTotal(JourneyGraph graph) {
@@ -156,7 +159,7 @@ public class JourneyPublicationService {
         return new MessagePreview(
                 template.channel(),
                 channels.preview(
-                        new ChannelResources.TemplateInput(
+                        new ChannelResourceService.TemplateInput(
                                 template.channel(), template.code(), template.content()),
                         externalId));
     }
@@ -347,14 +350,14 @@ public class JourneyPublicationService {
         return snapshot;
     }
 
-    private List<ProfileIndex.Filter> encode(Map<Long, SegmentFilter> snapshot) {
+    private List<ProfileIndexPort.Filter> encode(Map<Long, SegmentFilter> snapshot) {
         var fields =
                 profiles.fields().stream()
                         .collect(Collectors.toMap(CdpField::id, Function.identity()));
         return snapshot.values().stream()
                 .map(
                         expression ->
-                                new ProfileIndex.Filter(
+                                new ProfileIndexPort.Filter(
                                         expression.mode(),
                                         ProfileConditionValidator.encode(expression, fields)))
                 .toList();

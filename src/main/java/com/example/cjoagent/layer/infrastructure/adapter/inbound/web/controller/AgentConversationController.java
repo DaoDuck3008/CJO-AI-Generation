@@ -12,20 +12,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.cjoagent.layer.application.agent.AgentConversationService;
-import com.example.cjoagent.layer.application.agent.AgentConversationService.ConversationPage;
-import com.example.cjoagent.layer.application.agent.AgentConversationService.MessagePage;
-import com.example.cjoagent.layer.application.agent.AgentConversationService.TurnView;
-import com.example.cjoagent.layer.application.agent.AgentProposalService;
+import com.example.cjoagent.layer.application.service.AgentConversationService;
+import com.example.cjoagent.layer.application.service.AgentConversationService.ConversationPage;
+import com.example.cjoagent.layer.application.service.AgentConversationService.MessagePage;
+import com.example.cjoagent.layer.application.service.AgentConversationService.TurnView;
+import com.example.cjoagent.layer.application.service.AgentProposalService;
 import com.example.cjoagent.layer.domain.model.AgentConversation;
 import com.example.cjoagent.layer.domain.model.AgentTurn.Status;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.CreateConversationRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.PageContextRequest;
+import com.example.cjoagent.layer.infrastructure.adapter.inbound.web.dto.request.SubmitMessageRequest;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 import lombok.RequiredArgsConstructor;
 
@@ -48,7 +48,7 @@ public class AgentConversationController {
     /** Tạo phiên chat để các lượt tiếp theo dùng chung lịch sử. */
     @PostMapping
     public ResponseEntity<AgentConversation> create(
-            @RequestBody(required = false) @Valid CreateRequest body) {
+            @RequestBody(required = false) @Valid CreateConversationRequest body) {
         var conversation = conversations.create(body == null ? null : body.title());
         return ResponseEntity.status(201).body(conversation);
     }
@@ -73,8 +73,11 @@ public class AgentConversationController {
     /** Lưu tin và trả đường dẫn theo dõi lượt xử lý. */
     @PostMapping("/{id}/messages")
     public ResponseEntity<TurnView> submit(
-            @PathVariable UUID id, @RequestBody @Valid SubmitRequest body) {
-        var page = body.pageContext() == null ? new PageContext(null, null) : body.pageContext();
+            @PathVariable UUID id, @RequestBody @Valid SubmitMessageRequest body) {
+        var page =
+                body.pageContext() == null
+                        ? new PageContextRequest(null, null)
+                        : body.pageContext();
         return accepted(
                 id,
                 conversations.submit(
@@ -112,13 +115,4 @@ public class AgentConversationController {
                                 "/api/v1/agent/conversations/" + id + "/turns/" + view.requestId()))
                 .body(view);
     }
-
-    public record CreateRequest(@Size(max = 255) String title) {}
-
-    public record SubmitRequest(
-            @NotNull UUID requestId,
-            @NotBlank @Size(max = 8000) String content,
-            PageContext pageContext) {}
-
-    public record PageContext(UUID journeyId, UUID proposalId) {}
 }

@@ -9,7 +9,8 @@ import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
-import com.example.cjoagent.layer.application.service.JourneyRequestException.Kind;
+import com.example.cjoagent.layer.application.exception.JourneyRequestException;
+import com.example.cjoagent.layer.application.exception.JourneyRequestException.Kind;
 
 @Service
 public class JourneyTimeService {

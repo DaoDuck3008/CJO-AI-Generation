@@ -2,6 +2,8 @@
 
 Quy tắc và kết quả [chuẩn hóa backend](backend-code-style.md) đã được ghi lại cùng [skill backend](../skills/cjo-backend/SKILL.md).
 
+Cấu trúc thư mục backend hiện hành được ghi tại [sắp xếp package backend](backend-package-structure.md).
+
 Đọc [roadmap tới nghiệm thu](00-roadmap.md), [phạm vi](../scope.md) và [kiến trúc](../architecture.md) trước khi chọn phase. Phase tiếp theo là **04**, xây Journey Editor và luồng phát hành dựa trên catalog của Phase 03.
 
 | Kế hoạch                                                                                                                                           | Trạng thái     |

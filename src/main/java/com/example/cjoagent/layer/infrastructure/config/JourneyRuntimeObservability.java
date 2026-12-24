@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.example.cjoagent.layer.application.port.outbound.ProfileIndex;
+import com.example.cjoagent.layer.application.port.outbound.ProfileIndexPort;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.binder.MeterBinder;
@@ -17,12 +17,12 @@ import io.micrometer.core.instrument.binder.MeterBinder;
 @Configuration(proxyBeanMethods = false)
 public class JourneyRuntimeObservability {
     @Bean
-    HealthIndicator journeyElasticsearch(ProfileIndex index) {
+    HealthIndicator journeyElasticsearch(ProfileIndexPort index) {
         return () -> {
             try {
                 index.checkAvailability();
                 return Health.up().build();
-            } catch (ProfileIndex.Unavailable ex) {
+            } catch (ProfileIndexPort.Unavailable ex) {
                 return Health.down().build();
             }
         };

@@ -11,7 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStorage;
+import com.example.cjoagent.layer.application.port.outbound.OriginalCsvStoragePort;
 
 import jakarta.annotation.PreDestroy;
 
@@ -30,7 +30,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 @Component
 @Slf4j
 @ConditionalOnProperty(name = "cjo.profiles.storage", havingValue = "r2")
-public class R2OriginalCsvStorage implements OriginalCsvStorage {
+public class R2OriginalCsvStorage implements OriginalCsvStoragePort {
     private final S3Client client;
     private final String bucket;
 
@@ -85,7 +85,7 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
             client.putObject(
                     request ->
                             request.bucket(bucket)
-                                    .key(OriginalCsvStorage.objectKey(importId))
+                                    .key(OriginalCsvStoragePort.objectKey(importId))
                                     .ifNoneMatch("*")
                                     .contentType("text/csv"),
                     RequestBody.fromInputStream(content, contentLength));
@@ -112,7 +112,8 @@ public class R2OriginalCsvStorage implements OriginalCsvStorage {
     public InputStream open(UUID importId) throws IOException {
         try {
             return client.getObject(
-                    request -> request.bucket(bucket).key(OriginalCsvStorage.objectKey(importId)));
+                    request ->
+                            request.bucket(bucket).key(OriginalCsvStoragePort.objectKey(importId)));
         } catch (S3Exception ex) {
             String code = ex.awsErrorDetails() == null ? "" : ex.awsErrorDetails().errorCode();
             if ("NoSuchKey".equals(code) || "NotFound".equals(code)) {
